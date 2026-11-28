@@ -1,0 +1,3 @@
+/* Base styles live in glassyWeb (public/liquid-glass) + src/theme/rodi-glass.css.
+   Keep this file for scaffold-level rules only; no colours, radii or shadows here. */
+* { box-sizing: border-box; }

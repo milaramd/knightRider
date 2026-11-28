@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "side_convention_es": "Izquierda/derecha del propio vehículo, vistas desde el asiento del conductor (izquierda = lado conductor en un coche español).",
+  "diagram": {
+    "description": "Top view, front of the car at the top. x: 0 = vehicle LEFT edge, 1 = vehicle RIGHT edge. y: 0 = front, 1 = rear. Looking down with the front up, the vehicle's left is on the viewer's left.",
+    "width": 1,
+    "height": 1
+  },
+  "sides": ["LEFT", "RIGHT", "CENTER", "BOTH"],
+  "damage_types": {
+    "SCRATCH": "Rayada",
+    "SCUFF": "Rozadura",
+    "DENT": "Abolladura / golpe",
+    "CHIP": "Picotazo",
+    "CRACK": "Grieta / rotura",
+    "MISSING": "Falta pieza",
+    "FADED": "Pintura u óptica degradada",
+    "OTHER": "Otro"
+  },
+  "parts": [
+    {"part": "BUMPER_FRONT", "label_es": "Paragolpes delantero", "sided": true, "anchors": {"LEFT": [0.22, 0.02], "CENTER": [0.5, 0.01], "RIGHT": [0.78, 0.02]}},
+    {"part": "HEADLIGHT", "label_es": "Faro", "sided": true, "anchors": {"LEFT": [0.2, 0.05], "RIGHT": [0.8, 0.05], "BOTH": [0.5, 0.05]}},
+    {"part": "BONNET", "label_es": "Capó", "sided": false, "anchors": {"CENTER": [0.5, 0.17], "LEFT": [0.35, 0.17], "RIGHT": [0.65, 0.17]}},
+    {"part": "WINDSHIELD", "label_es": "Parabrisas", "sided": false, "anchors": {"CENTER": [0.5, 0.3]}},
+    {"part": "ROOF", "label_es": "Techo", "sided": false, "anchors": {"CENTER": [0.5, 0.52]}},
+    {"part": "ROOF_EDGE", "label_es": "Borde del techo", "sided": true, "anchors": {"LEFT": [0.2, 0.52], "RIGHT": [0.8, 0.52]}},
+    {"part": "REAR_WINDOW", "label_es": "Luna trasera", "sided": false, "anchors": {"CENTER": [0.5, 0.78]}},
+    {"part": "TAILGATE", "label_es": "Portón trasero", "sided": false, "anchors": {"CENTER": [0.5, 0.9], "LEFT": [0.38, 0.9], "RIGHT": [0.62, 0.9]}},
+    {"part": "TAILLIGHT", "label_es": "Piloto trasero", "sided": true, "anchors": {"LEFT": [0.18, 0.94], "RIGHT": [0.82, 0.94], "BOTH": [0.5, 0.94]}},
+    {"part": "BUMPER_REAR", "label_es": "Paragolpes trasero", "sided": true, "anchors": {"LEFT": [0.22, 0.98], "CENTER": [0.5, 0.99], "RIGHT": [0.78, 0.98]}},
+    {"part": "FENDER_FRONT", "label_es": "Aleta delantera", "sided": true, "anchors": {"LEFT": [0.05, 0.2], "RIGHT": [0.95, 0.2]}},
+    {"part": "WHEEL_FRONT", "label_es": "Rueda delantera", "sided": true, "anchors": {"LEFT": [0.02, 0.22], "RIGHT": [0.98, 0.22]}},
+    {"part": "RIM_FRONT", "label_es": "Llanta delantera", "sided": true, "anchors": {"LEFT": [0.02, 0.24], "RIGHT": [0.98, 0.24]}},
+    {"part": "MIRROR", "label_es": "Retrovisor", "sided": true, "anchors": {"LEFT": [0.0, 0.33], "RIGHT": [1.0, 0.33], "BOTH": [0.5, 0.33]}},
+    {"part": "DOOR_FRONT", "label_es": "Puerta delantera", "sided": true, "anchors": {"LEFT": [0.04, 0.42], "RIGHT": [0.96, 0.42]}},
+    {"part": "SIDE_WINDOW", "label_es": "Ventanilla", "sided": true, "anchors": {"LEFT": [0.1, 0.5], "RIGHT": [0.9, 0.5]}},
+    {"part": "SILL", "label_es": "Talonera / bajo de puerta", "sided": true, "anchors": {"LEFT": [0.06, 0.52], "RIGHT": [0.94, 0.52]}},
+    {"part": "DOOR_REAR", "label_es": "Puerta trasera", "sided": true, "anchors": {"LEFT": [0.04, 0.6], "RIGHT": [0.96, 0.6]}},
+    {"part": "QUARTER_REAR", "label_es": "Aleta trasera", "sided": true, "anchors": {"LEFT": [0.05, 0.8], "RIGHT": [0.95, 0.8]}},
+    {"part": "FUEL_FLAP", "label_es": "Tapa de combustible", "sided": true, "anchors": {"LEFT": [0.03, 0.74], "RIGHT": [0.97, 0.74]}},
+    {"part": "WHEEL_REAR", "label_es": "Rueda trasera", "sided": true, "anchors": {"LEFT": [0.02, 0.78], "RIGHT": [0.98, 0.78]}},
+    {"part": "RIM_REAR", "label_es": "Llanta trasera", "sided": true, "anchors": {"LEFT": [0.02, 0.8], "RIGHT": [0.98, 0.8]}},
+    {"part": "OTHER", "label_es": "Otra zona", "sided": false, "anchors": {"CENTER": [0.5, 0.5]}}
+  ]
+}

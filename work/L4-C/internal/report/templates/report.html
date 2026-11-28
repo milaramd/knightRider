@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.L.title}}{{with .R.Vehicle.Plate}} · {{.}}{{end}}</title>
+<style>
+  :root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #202124; }
+  body { margin: 0; padding: 16px; max-width: 760px; margin-inline: auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; border-bottom: 2px solid #202124; padding-bottom: 8px; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 20px 0 8px; }
+  .meta { font-size: .85rem; color: #5f6368; }
+  .overall { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; color: #fff; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .wheel { border: 1px solid #dadce0; border-radius: 10px; padding: 10px; break-inside: avoid; }
+  .wheel h3 { margin: 0 0 4px; font-size: .95rem; display: flex; justify-content: space-between; }
+  .badge { font-size: .72rem; color: #5f6368; }
+  .est { font-size: .72rem; background: #fff4cc; border: 1px solid #e0b000; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
+  ol.recs { padding-left: 20px; } ol.recs li { margin: 6px 0; }
+  .URGENT { color: #d62828; font-weight: 700; } .ACTION { font-weight: 600; }
+  .legend, .note { font-size: .75rem; color: #5f6368; }
+  .noprint { margin-top: 16px; }
+  @media print { .noprint { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{.L.title}}</h1>
+  <div class="meta">
+    {{with .R.Vehicle.Plate}}{{$.L.plate}}: <b>{{.}}</b> · {{end}}{{with .R.Vehicle.MakeModel}}{{.}} · {{end}}{{$.L.date}}: {{.R.RefDate}}
+  </div>
+</header>
+
+<section class="overall">
+  {{.Car}}
+  <div>
+    <div>{{.L.overall}}: <span class="pill" style="background:{{.Color}}">{{.Overall}}</span></div>
+    <p class="legend">{{.L.legend}}</p>
+    <p class="legend">{{.L.conv}}</p>
+  </div>
+</section>
+
+<h2>{{.L.recs}}</h2>
+<ol class="recs">
+{{range .Recs}}  <li class="{{.Priority}}" data-code="{{.Code}}">{{if .Estimate}}<span class="est">{{$.L.estimate}}</span>{{end}}{{.Text}}</li>
+{{else}}  <li>—</li>
+{{end}}</ol>
+
+<h2>{{.L.wheels}}</h2>
+<div class="grid">
+{{range .Wheels}}  <div class="wheel" data-pos="{{.W.WheelPos}}">
+    <h3><span>{{.Name}}</span><span class="pill" style="background:{{.Color}}">{{mm .W.MinMM}} mm</span></h3>
+    {{.Diagram}}
+    <div>{{$.L.pattern}}: {{.Pattern}}</div>
+    <div class="badge">{{.Source}}</div>
+    {{with .TyreLine}}<div class="badge">{{$.L.tyre}}: {{.}}</div>{{end}}
+  </div>
+{{end}}</div>
+
+<p class="note">{{.L.note}}</p>
+<div class="noprint"><button onclick="window.print()">{{.L.print}}</button></div>
+</body>
+</html>

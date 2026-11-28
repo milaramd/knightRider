@@ -1,0 +1,27 @@
+{
+  "video": "angel.mp4",
+  "plate": "1543 LBN",
+  "vehicle": "Renault Clio V",
+  "color": "Azul",
+  "duration_s": 30,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "sides_source": "txt",
+  "route_txt": "trasera > lateral izquierdo > frontal > lateral derecho > trasera",
+  "route_corrected": "trasera > lateral izquierdo > frontal > lateral derecho > trasera",
+  "items": [
+    {"n_txt": 1, "n_pdf": 1, "zone_txt": "Paragolpes delantero, esquina izquierda", "zone_corrected": "Paragolpes delantero, esquina izquierda",
+     "part": "BUMPER_FRONT", "alt_parts": ["FENDER_FRONT"], "side": "LEFT", "side_corrected": false, "position": "esquina",
+     "type": "SCUFF", "description_es": "Rozaduras claras bajo el faro, hacia el paso de rueda",
+     "seguridad": "Media", "gt_confidence": 0.6, "pdf_status": "PENDING", "t_ranges_s": [[10, 13]], "group_id": null},
+    {"n_txt": 2, "n_pdf": 2, "zone_txt": "Zona trasera derecha (portón/paragolpes junto al piloto)", "zone_corrected": "Zona trasera derecha, junto al piloto",
+     "part": "BUMPER_REAR", "alt_parts": ["TAILGATE", "TAILLIGHT"], "side": "RIGHT", "side_corrected": false, "position": "junto al piloto",
+     "type": "SCRATCH", "description_es": "Muchos puntos claros: pueden ser rayadas finas o suciedad",
+     "seguridad": "Baja", "gt_confidence": 0.2, "pdf_status": "PENDING", "t_ranges_s": [[25, 27]], "group_id": null}
+  ],
+  "no_damage_pdf": ["laterales", "techo", "capó", "lunas", "llantas", "ópticas"],
+  "notes": [
+    "Grabado en túnel de lavado, coche mojado y sucio: gotas y suciedad se confunden con picotazos (capó y trasera).",
+    "Resolución baja (464x832); ambos puntos a confirmar con el coche seco.",
+    "Sides: txt and pdf agree."
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "video": "bea.mp4",
+  "plate": "8333 MPP",
+  "vehicle": "Toyota C-HR 2ª generación",
+  "color": "Gris oscuro",
+  "duration_s": 27,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "sides_source": "pdf",
+  "route_txt": "frontal > lateral izquierdo > trasera > lateral derecho > frontal derecho",
+  "route_corrected": "frontal > lateral derecho > trasera > lateral izquierdo > frontal izquierdo",
+  "items": [
+    {"n_txt": 1, "n_pdf": 1, "zone_txt": "Puerta delantera derecha, zona delantera", "zone_corrected": "Puerta delantera izquierda, junto a la aleta",
+     "part": "DOOR_FRONT", "alt_parts": ["FENDER_FRONT"], "side": "LEFT", "side_corrected": true, "position": "zona delantera, junto a la aleta",
+     "type": "CHIP", "description_es": "Pequeños puntos claros (picotazos o rayadas) junto a la unión con la aleta",
+     "seguridad": "Media", "gt_confidence": 0.6, "pdf_status": "PENDING", "t_ranges_s": [[25, 27]], "group_id": null},
+    {"n_txt": 2, "n_pdf": 2, "zone_txt": "Paragolpes delantero, esquina izquierda", "zone_corrected": "Paragolpes delantero, esquina derecha",
+     "part": "BUMPER_FRONT", "alt_parts": [], "side": "RIGHT", "side_corrected": true, "position": "esquina",
+     "type": "SCRATCH", "description_es": "Posible rayada vertical junto al paso de rueda, bajo el faro",
+     "seguridad": "Media-baja", "gt_confidence": 0.4, "pdf_status": "PENDING", "t_ranges_s": [[7, 8]], "group_id": null},
+    {"n_txt": 3, "n_pdf": 3, "zone_txt": "Puerta trasera derecha, zona baja", "zone_corrected": "Puerta trasera izquierda, zona baja",
+     "part": "DOOR_REAR", "alt_parts": ["SILL"], "side": "LEFT", "side_corrected": true, "position": "zona baja",
+     "type": "DENT", "description_es": "Reflejo irregular: posible abolladura leve (puede ser el diseño de la puerta)",
+     "seguridad": "Baja", "gt_confidence": 0.2, "pdf_status": "PENDING", "t_ranges_s": [[22, 24]], "group_id": null}
+  ],
+  "no_damage_pdf": ["capó", "techo", "portón", "paragolpes trasero", "lunas", "llantas", "ópticas"],
+  "notes": [
+    "SIDES MIRRORED in bea.txt vs bea.pdf. Every left/right in the .txt (zones, route, notes) is swapped; this file uses the PDF (vehicle frame).",
+    "Check: at ~0:25 the car's front is on screen-left while the camera faces the side => vehicle LEFT side (rule in ARCHITECTURE.md).",
+    "Columnas del parking tapan parte de la aleta delantera DERECHA (0:10-0:12) (txt says izquierda, mirrored).",
+    "Luz roja del parking y formas marcadas del C-HR engañan: el punto 3 puede ser solo el diseño de la puerta.",
+    "Aquí el riesgo es pasar daños por alto, no inventarlos."
+  ]
+}

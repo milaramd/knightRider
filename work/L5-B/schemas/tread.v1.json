@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/tread.v1.json",
+  "title": "rodi.tread.v1 — L3 output, one file per tyre (1–3 images)",
+  "type": "object",
+  "required": ["schema", "level", "element", "ok", "images", "inner_mm", "center_mm", "outer_mm", "mean_mm", "min_mm", "status", "method", "confidence"],
+  "$defs": {
+    "nnum": {"type": ["number", "null"], "minimum": 0, "maximum": 20},
+    "status": {"enum": ["ILLEGAL", "CHANGE", "PLAN", "OK", null]}
+  },
+  "properties": {
+    "schema": {"const": "rodi.tread.v1"},
+    "level": {"const": 3},
+    "element": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "error": {"type": "string"},
+    "elapsed_ms": {"type": "integer"},
+    "wheel_pos": {"enum": ["FL", "FR", "RL", "RR", null]},
+    "images": {"type": "array", "items": {"type": "string"}, "minItems": 0, "maxItems": 6},
+    "inner_mm": {"$ref": "#/$defs/nnum", "description": "Inner shoulder groove (towards the car). Rounded to 0.1 mm."},
+    "center_mm": {"$ref": "#/$defs/nnum"},
+    "outer_mm": {"$ref": "#/$defs/nnum", "description": "Outer shoulder groove (sidewall with the size text visible when mounted)."},
+    "mean_mm": {"$ref": "#/$defs/nnum", "description": "Mean of the non-null zones."},
+    "min_mm": {"$ref": "#/$defs/nnum"},
+    "status": {"$ref": "#/$defs/status", "description": "From min_mm: <1.6 ILLEGAL, [1.6,3.0) CHANGE, [3.0,4.0] PLAN, >4.0 OK."},
+    "method": {"type": "string", "description": "e.g. aruco_gauge, eur1_coin, profile_card, wearbar_relative, vlm, manual."},
+    "reference": {"enum": ["ARUCO_GAUGE", "PROFILE_CARD", "EUR1_COIN", "WEAR_BAR", "NONE", null]},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["zone", "mm"],
+        "properties": {
+          "zone": {"enum": ["INNER", "CENTER", "OUTER"]},
+          "mm": {"$ref": "#/$defs/nnum"},
+          "confidence": {"type": ["number", "null"]},
+          "image": {"type": "string"},
+          "n_readings": {"type": "integer"},
+          "zone_assigned_by": {"enum": ["filename", "order", "geometry", "single_image"]}
+        }
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "debug_images": {"type": "array", "items": {"type": "string"}}
+  }
+}

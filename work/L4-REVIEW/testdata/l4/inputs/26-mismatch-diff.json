@@ -1,0 +1,5 @@
+{"schema":"rodi.report-input.v1","_note":"invented: different tyres on the front axle; 2.5 mm left/right difference on the rear",
+ "vehicle":{"plate":"5555 TST"},
+ "wheels":{"FL":{"mm":6.0,"tyre":{"width_mm":205,"aspect_pct":55,"construction":"R","rim_in":16,"load_index":91,"speed_symbol":"V","dot_week":10,"dot_year":2024}},
+           "FR":{"mm":6.0,"tyre":{"width_mm":195,"aspect_pct":65,"construction":"R","rim_in":15,"load_index":91,"speed_symbol":"H","dot_week":10,"dot_year":2024}},
+           "RL":{"mm":7.5},"RR":{"mm":5.0}}}

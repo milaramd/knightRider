@@ -1,0 +1,95 @@
+// Pure review state (the receptionist's edits). Mirrors internal/intake/dedup.go
+// (SetStatus / Merge / Unmerge / ManualDamage); the server's /l5/finalize does
+// the final numbering + summary.
+import type { Damage, DamageStatus, DamageType } from "../api/types";
+import type { Intake, Keyframe } from "./types";
+import { anchor, zoneLabel, type TapZone } from "./zonemap";
+import zones from "../../../schemas/zones.json";
+
+export type Action =
+  | { kind: "status"; n: number; status: DamageStatus }
+  | { kind: "merge"; src: number; dst: number }
+  | { kind: "unmerge"; n: number }
+  | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number } }
+  | { kind: "edit"; n: number; zone: TapZone }
+  | { kind: "reset"; intake: Intake };
+
+function nextGroup(ds: Damage[]): string {
+  const used = new Set(ds.map((d) => d.group_id).filter(Boolean));
+  for (let k = 1; ; k++) if (!used.has(`G${k}`)) return `G${k}`;
+}
+
+const typeES = zones.damage_types as Record<string, string>;
+
+export function reduce(s: Intake, a: Action): Intake {
+  const ds = s.damages.map((d) => ({ ...d }));
+  const find = (n: number) => ds.find((d) => d.n === n);
+  switch (a.kind) {
+    case "reset":
+      return a.intake;
+    case "status": {
+      const d = find(a.n);
+      if (d) d.status = a.status;
+      break;
+    }
+    case "merge": {
+      const src = find(a.src), dst = find(a.dst);
+      if (!src || !dst || src === dst) return s;
+      const g = dst.group_id ?? src.group_id ?? nextGroup(ds);
+      const old = src.group_id;
+      dst.group_id = g;
+      for (const d of ds) if (d === src || (old && d.group_id === old)) d.group_id = g;
+      break;
+    }
+    case "unmerge": {
+      const d = find(a.n);
+      if (!d?.group_id) return s;
+      const g = d.group_id;
+      d.group_id = null;
+      const left = ds.filter((x) => x.group_id === g);
+      if (left.length === 1) left[0].group_id = null;
+      break;
+    }
+    case "edit": {
+      const d = find(a.n);
+      if (!d) return s;
+      d.part = a.zone.part;
+      d.side = a.zone.side;
+      d.position = a.zone.position || null;
+      d.zone_label_es = zoneLabel(d.part, d.side, a.zone.position);
+      d.diagram = anchor(d.part, d.side);
+      break;
+    }
+    case "add": {
+      const n = ds.reduce((m, d) => Math.max(m, d.n), 0) + 1;
+      const d: Damage = {
+        n, part: a.zone.part, side: a.zone.side, position: a.zone.position || null,
+        zone_label_es: zoneLabel(a.zone.part, a.zone.side, a.zone.position),
+        type: a.type, description_es: typeES[a.type] ?? "", confidence: 1,
+        status: "PENDING", source: "MANUAL", t_start_s: a.t, t_end_s: a.t,
+        diagram: anchor(a.zone.part, a.zone.side), group_id: null,
+      };
+      if (a.kf) {
+        d.evidence = { frame_t_s: a.kf.t_s, overview_path: a.kf.path };
+        if (a.tap) {
+          d.evidence.bbox = [
+            Math.min(Math.max(a.tap.x - 0.08, 0), 0.84), Math.min(Math.max(a.tap.y - 0.05, 0), 0.9), 0.16, 0.1,
+          ];
+        }
+      }
+      ds.push(d);
+      break;
+    }
+  }
+  return { ...s, damages: ds };
+}
+
+export function counts(s: Intake) {
+  const live = s.damages.filter((d) => d.status !== "REJECTED");
+  return {
+    live: live.length,
+    pending: live.filter((d) => d.status === "PENDING").length,
+    confirmed: live.filter((d) => d.status === "CONFIRMED").length,
+    rejected: s.damages.length - live.length,
+  };
+}

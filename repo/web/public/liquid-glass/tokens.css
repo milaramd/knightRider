@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Liquid Glass — Design Tokens
+   --------------------------------------------------------------------------
+   Every visual decision lives here as a CSS custom property. Projects
+   re-theme by overriding these on :root (or any subtree) — never by editing
+   components.css.
+
+   Themes:   dark (default)  ·  light  →  <html data-theme="light">
+   Accent:   override --accent / --accent-rgb   (or use data-accent="green")
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Typography ------------------------------------------------------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+               "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --fs-display: clamp(2.75rem, 6vw + 1rem, 5.5rem);
+  --fs-h1: clamp(2.1rem, 3vw + 1rem, 3.25rem);
+  --fs-h2: clamp(1.6rem, 1.5vw + 1rem, 2.25rem);
+  --fs-h3: 1.375rem;
+  --fs-h4: 1.0625rem;
+  --fs-body: 1rem;
+  --fs-sm: 0.875rem;
+  --fs-xs: 0.75rem;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --lh-tight: 1.08;
+  --lh-snug: 1.25;
+  --lh-body: 1.55;
+  --tracking-tight: -0.022em;   /* Apple-style negative tracking on large type */
+  --tracking-wide: 0.08em;      /* eyebrows / overlines */
+
+  /* ---- Spacing (4pt grid) ----------------------------------------------- */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px; --sp-5: 20px;
+  --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+  --sp-20: 80px; --sp-24: 96px;
+
+  /* ---- Radii — concentric system ----------------------------------------
+     Rule: inner radius = outer radius − padding between them.
+     A 28px card with 12px padding holds 16px children.                    */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-2xl: 36px;
+  --r-pill: 999px;
+
+  /* ---- Motion ----------------------------------------------------------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* gentle overshoot: "liquid" feel */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 480ms;
+
+  /* ---- System colors (Apple dark palette) -------------------------------- */
+  --blue:   #0A84FF;
+  --green:  #30D158;
+  --mint:   #63E6E2;
+  --teal:   #40C8E0;
+  --indigo: #5E5CE6;
+  --purple: #BF5AF2;
+  --pink:   #FF375F;
+  --red:    #FF453A;
+  --orange: #FF9F0A;
+  --yellow: #FFD60A;
+  --lime:   #D4F25B;
+
+  /* ---- Accent (single brand hue — tints prominent controls) ------------- */
+  --accent: var(--blue);
+  --accent-rgb: 10, 132, 255;
+  --on-accent: #ffffff;
+
+  /* ---- Status (reserved: never reused as chart series colors) ----------- */
+  --success: var(--green);
+  --warning: var(--orange);
+  --danger:  var(--red);
+  --info:    var(--teal);
+
+  /* ---- Surfaces & ink ---------------------------------------------------- */
+  --bg: #06070b;
+  --bg-elevated: #0d0f15;
+  --text: rgba(255, 255, 255, 0.94);
+  --text-secondary: rgba(235, 235, 245, 0.66);
+  --text-tertiary: rgba(235, 235, 245, 0.42);
+  --separator: rgba(255, 255, 255, 0.09);
+
+  /* ---- Ambient backdrop (what the glass refracts) ------------------------ */
+  --aurora-1: rgba(10, 132, 255, 0.55);
+  --aurora-2: rgba(191, 90, 242, 0.42);
+  --aurora-3: rgba(48, 209, 88, 0.30);
+  --aurora-4: rgba(255, 159, 10, 0.28);
+  --grain-opacity: 0.05;
+
+  /* ---- Glass material ----------------------------------------------------
+     Three thicknesses, mirroring Apple's material ladder.
+     regular → panels, cards     clear → floating controls over rich media
+     thick   → menus, sheets, popovers (needs legibility over anything)     */
+  --glass-blur: 22px;
+  --glass-blur-clear: 8px;
+  --glass-blur-thick: 40px;
+  --glass-saturate: 180%;
+
+  --glass-fill-top: rgba(255, 255, 255, 0.10);
+  --glass-fill-bottom: rgba(255, 255, 255, 0.035);
+  --glass-fill-clear: rgba(255, 255, 255, 0.04);
+  --glass-fill-thick: rgba(28, 30, 38, 0.72);
+  --glass-inset: rgba(255, 255, 255, 0.05);         /* nested surfaces: tint, no blur */
+  --glass-inset-hover: rgba(255, 255, 255, 0.085);
+
+  --glass-rim-strong: rgba(255, 255, 255, 0.50);    /* specular edge, light side */
+  --glass-rim-soft: rgba(255, 255, 255, 0.06);      /* shadow side */
+  --glass-edge: rgba(255, 255, 255, 0.10);          /* hairline all round */
+  --glass-sheen: rgba(255, 255, 255, 0.14);         /* pointer-follow specular */
+
+  --glass-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.25),
+    0 12px 32px -8px rgba(0, 0, 0, 0.55),
+    0 32px 64px -24px rgba(0, 0, 0, 0.45);
+  --glass-shadow-float:
+    0 2px 4px rgba(0, 0, 0, 0.25),
+    0 24px 48px -12px rgba(0, 0, 0, 0.6);
+
+  /* Refraction strength for .glass--lens (Chromium only, see liquid-glass.js) */
+  --lens-depth: 26;      /* px bezel width that bends the backdrop  */
+  --lens-scale: 48;      /* displacement strength                   */
+
+  /* ---- Controls ---------------------------------------------------------- */
+  --control-h-sm: 32px;
+  --control-h: 42px;
+  --control-h-lg: 52px;
+  --focus-ring: 0 0 0 3px rgba(var(--accent-rgb), 0.45);
+
+  /* ---- Chart palette (categorical, fixed order — never cycle) ------------ */
+  --chart-1: #0A84FF;  /* blue   */
+  --chart-2: #FF9F0A;  /* orange */
+  --chart-3: #63E6E2;  /* mint   */
+  --chart-4: #FF6482;  /* pink   */
+  --chart-5: #BF5AF2;  /* purple */
+  --chart-6: #FFD60A;  /* yellow */
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: rgba(235, 235, 245, 0.42);
+}
+
+/* ---- Light theme -------------------------------------------------------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --blue: #007AFF;  --green: #28A745; --mint: #00A6A0; --teal: #0098B8;
+  --indigo: #5856D6; --purple: #AF52DE; --pink: #E8395F; --red: #E5352B;
+  --orange: #E07800; --yellow: #C9A400; --lime: #7FA300;
+
+  --accent: var(--blue);
+  --accent-rgb: 0, 122, 255;
+
+  --bg: #eef0f6;
+  --bg-elevated: #ffffff;
+  --text: rgba(0, 0, 0, 0.88);
+  --text-secondary: rgba(60, 60, 67, 0.72);
+  --text-tertiary: rgba(60, 60, 67, 0.48);
+  --separator: rgba(0, 0, 0, 0.08);
+
+  --aurora-1: rgba(0, 122, 255, 0.30);
+  --aurora-2: rgba(175, 82, 222, 0.26);
+  --aurora-3: rgba(52, 199, 89, 0.22);
+  --aurora-4: rgba(255, 149, 0, 0.22);
+  --grain-opacity: 0.035;
+
+  --glass-fill-top: rgba(255, 255, 255, 0.62);
+  --glass-fill-bottom: rgba(255, 255, 255, 0.34);
+  --glass-fill-clear: rgba(255, 255, 255, 0.22);
+  --glass-fill-thick: rgba(250, 250, 253, 0.82);
+  --glass-inset: rgba(255, 255, 255, 0.45);
+  --glass-inset-hover: rgba(255, 255, 255, 0.7);
+
+  --glass-rim-strong: rgba(255, 255, 255, 0.95);
+  --glass-rim-soft: rgba(255, 255, 255, 0.25);
+  --glass-edge: rgba(0, 0, 0, 0.06);
+  --glass-sheen: rgba(255, 255, 255, 0.55);
+
+  --glass-shadow:
+    0 1px 1px rgba(20, 24, 40, 0.06),
+    0 12px 32px -10px rgba(20, 24, 40, 0.18),
+    0 32px 64px -28px rgba(20, 24, 40, 0.20);
+  --glass-shadow-float:
+    0 2px 4px rgba(20, 24, 40, 0.08),
+    0 24px 48px -14px rgba(20, 24, 40, 0.28);
+
+  --chart-1: #007AFF;
+  --chart-2: #E07800;
+  --chart-3: #00A6A0;
+  --chart-4: #E8395F;
+  --chart-5: #AF52DE;
+  --chart-6: #B89400;
+  --chart-grid: rgba(0, 0, 0, 0.06);
+  --chart-axis: rgba(60, 60, 67, 0.5);
+}
+
+/* ---- Accent presets ------------------------------------------------------ */
+:root[data-accent="blue"]   { --accent: var(--blue);   --accent-rgb: 10, 132, 255; }
+:root[data-accent="purple"] { --accent: var(--purple); --accent-rgb: 191, 90, 242; }
+:root[data-accent="pink"]   { --accent: var(--pink);   --accent-rgb: 255, 55, 95; }
+:root[data-accent="orange"] { --accent: var(--orange); --accent-rgb: 255, 159, 10; --on-accent: #1a1000; }
+:root[data-accent="green"]  { --accent: var(--green);  --accent-rgb: 48, 209, 88;  --on-accent: #00230b; }
+:root[data-accent="lime"]   { --accent: var(--lime);   --accent-rgb: 212, 242, 91; --on-accent: #1a2100; }
+:root[data-theme="light"][data-accent="blue"]   { --accent-rgb: 0, 122, 255; }
+:root[data-theme="light"][data-accent="purple"] { --accent-rgb: 175, 82, 222; }
+:root[data-theme="light"][data-accent="pink"]   { --accent-rgb: 232, 57, 95; }
+:root[data-theme="light"][data-accent="orange"] { --accent-rgb: 224, 120, 0; --on-accent: #fff; }
+:root[data-theme="light"][data-accent="green"]  { --accent-rgb: 40, 167, 69; --on-accent: #fff; }
+:root[data-theme="light"][data-accent="lime"]   { --accent-rgb: 127, 163, 0; --on-accent: #fff; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur: 0px; --glass-blur-clear: 0px; --glass-blur-thick: 0px;
+    --glass-fill-top: var(--bg-elevated); --glass-fill-bottom: var(--bg-elevated);
+    --glass-fill-clear: var(--bg-elevated);
+  }
+}

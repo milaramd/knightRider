@@ -1,0 +1,454 @@
+// Package grade is the I/O shell of the correction script (`rodi-grade`):
+// discover elements in --in, run the level implementation, write exactly one
+// JSON per element to --out plus _summary.json. It never needs the DB or API.
+// Only this thin shell changes if RODI's grader wants another layout.
+package grade
+
+import (
+	"bufio"
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/marcel/rodi-vision/internal/intake"
+	"github.com/marcel/rodi-vision/internal/media"
+	"github.com/marcel/rodi-vision/internal/report"
+	"github.com/marcel/rodi-vision/internal/schema"
+	"github.com/marcel/rodi-vision/internal/tread"
+	"github.com/marcel/rodi-vision/internal/tyrecode"
+)
+
+type Options struct {
+	In      string
+	Out     string
+	RefDate time.Time
+	JSONL   bool // also print one JSON per line to stdout
+	Debug   bool
+}
+
+type Deps struct {
+	Decoder  tyrecode.Decoder
+	Sidewall tyrecode.SidewallReader
+	Tread    tread.Measurer
+	Report   report.Engine
+	Intake   intake.Analyzer
+}
+
+type Summary struct {
+	Level     string   `json:"level"`
+	In        string   `json:"in"`
+	RefDate   string   `json:"ref_date"`
+	Total     int      `json:"total"`
+	OK        int      `json:"ok"`
+	Failed    int      `json:"failed"`
+	Failures  []string `json:"failures"`
+	ElapsedMS int64    `json:"elapsed_ms"`
+	Version   string   `json:"version"`
+}
+
+// Element is one unit of grading.
+type Element struct {
+	ID     string
+	Text   string        // L1
+	Images []media.Image // L2, L3
+	File   string        // L4 (json), L5 (video)
+}
+
+var unsafeRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+func SafeID(s string) string {
+	s = unsafeRe.ReplaceAllString(strings.TrimSpace(s), "_")
+	if s == "" || s == "." || s == ".." {
+		s = "element"
+	}
+	return s
+}
+
+// ---------- discovery ----------
+
+// DiscoverL1: a .txt (one code per line, '#' comments), a .csv (id,text with
+// optional header), a .json (array of strings or {id,text}), or a directory
+// of such files / single-code .txt files (one element per file).
+func DiscoverL1(in string) ([]Element, error) {
+	st, err := os.Stat(in)
+	if err != nil {
+		return nil, err
+	}
+	if st.IsDir() {
+		entries, _ := os.ReadDir(in)
+		var out []Element
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			p := filepath.Join(in, e.Name())
+			els, err := DiscoverL1(p)
+			if err != nil {
+				return nil, err
+			}
+			if len(els) == 1 && strings.EqualFold(filepath.Ext(p), ".txt") {
+				els[0].ID = SafeID(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))
+			}
+			out = append(out, els...)
+		}
+		return out, nil
+	}
+	f, err := os.Open(in)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	switch strings.ToLower(filepath.Ext(in)) {
+	case ".json":
+		return l1FromJSON(f)
+	case ".csv":
+		return l1FromCSV(f)
+	default:
+		var out []Element
+		sc := bufio.NewScanner(f)
+		n := 0
+		for sc.Scan() {
+			n++
+			line := strings.TrimSpace(sc.Text())
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			out = append(out, Element{ID: fmt.Sprintf("line-%04d", n), Text: line})
+		}
+		return out, sc.Err()
+	}
+}
+
+func l1FromJSON(r io.Reader) ([]Element, error) {
+	var raw []json.RawMessage
+	if err := json.NewDecoder(r).Decode(&raw); err != nil {
+		return nil, err
+	}
+	out := make([]Element, 0, len(raw))
+	for i, item := range raw {
+		var s string
+		if json.Unmarshal(item, &s) == nil {
+			out = append(out, Element{ID: fmt.Sprintf("item-%04d", i+1), Text: s})
+			continue
+		}
+		var o struct{ ID, Text, Code string }
+		if err := json.Unmarshal(item, &o); err != nil {
+			return nil, err
+		}
+		if o.Text == "" {
+			o.Text = o.Code
+		}
+		if o.ID == "" {
+			o.ID = fmt.Sprintf("item-%04d", i+1)
+		}
+		out = append(out, Element{ID: SafeID(o.ID), Text: o.Text})
+	}
+	return out, nil
+}
+
+func l1FromCSV(r io.Reader) ([]Element, error) {
+	rows, err := csv.NewReader(r).ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	var out []Element
+	for i, row := range rows {
+		if len(row) == 0 {
+			continue
+		}
+		if i == 0 && len(row) >= 2 && strings.EqualFold(strings.TrimSpace(row[0]), "id") {
+			continue // header
+		}
+		if len(row) == 1 {
+			out = append(out, Element{ID: fmt.Sprintf("row-%04d", i+1), Text: row[0]})
+		} else {
+			out = append(out, Element{ID: SafeID(row[0]), Text: row[1]})
+		}
+	}
+	return out, nil
+}
+
+// DiscoverImages: every sub-directory is one element (all its images); every
+// image directly in `in` is one element — unless groupByZone, in which case
+// flat images are grouped by stem with the zone suffix removed (L3:
+// tyre07_inner.jpg + tyre07_center.jpg + tyre07_outer.jpg -> "tyre07").
+func DiscoverImages(in string, groupByZone bool) ([]Element, error) {
+	entries, err := os.ReadDir(in)
+	if err != nil {
+		return nil, err
+	}
+	groups := map[string]*Element{}
+	var order []string
+	add := func(id string, img media.Image) {
+		if groups[id] == nil {
+			groups[id] = &Element{ID: id}
+			order = append(order, id)
+		}
+		groups[id].Images = append(groups[id].Images, img)
+	}
+	for _, e := range entries {
+		p := filepath.Join(in, e.Name())
+		if e.IsDir() {
+			sub, _ := os.ReadDir(p)
+			for _, s := range sub {
+				if !s.IsDir() && media.IsImage(s.Name()) {
+					add(SafeID(e.Name()), imageFor(filepath.Join(p, s.Name())))
+				}
+			}
+			continue
+		}
+		if !media.IsImage(e.Name()) {
+			continue
+		}
+		id := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+		if groupByZone {
+			id = tread.GroupKey(e.Name())
+		}
+		add(SafeID(id), imageFor(p))
+	}
+	sort.Strings(order)
+	out := make([]Element, 0, len(order))
+	for _, id := range order {
+		el := groups[id]
+		sort.Slice(el.Images, func(i, j int) bool { return el.Images[i].Name < el.Images[j].Name })
+		out = append(out, *el)
+	}
+	return out, nil
+}
+
+func imageFor(p string) media.Image {
+	return media.Image{Path: p, Name: filepath.Base(p), ZoneHint: string(tread.ZoneFromFilename(p))}
+}
+
+// DiscoverFiles: files in `in` (or `in` itself) matching pred, one element each.
+func DiscoverFiles(in string, pred func(string) bool) ([]Element, error) {
+	st, err := os.Stat(in)
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsDir() {
+		return []Element{{ID: SafeID(strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))), File: in}}, nil
+	}
+	entries, err := os.ReadDir(in)
+	if err != nil {
+		return nil, err
+	}
+	var out []Element
+	for _, e := range entries {
+		if !e.IsDir() && pred(e.Name()) {
+			out = append(out, Element{ID: SafeID(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))), File: filepath.Join(in, e.Name())})
+		}
+	}
+	return out, nil
+}
+
+// ---------- run ----------
+
+func Run(ctx context.Context, level string, opt Options, d Deps, version string) (*Summary, error) {
+	start := time.Now()
+	var els []Element
+	var err error
+	switch level {
+	case "l1":
+		els, err = DiscoverL1(opt.In)
+	case "l2":
+		els, err = DiscoverImages(opt.In, false)
+	case "l3":
+		els, err = DiscoverImages(opt.In, true)
+	case "l4":
+		els, err = DiscoverFiles(opt.In, func(n string) bool { return strings.EqualFold(filepath.Ext(n), ".json") })
+	case "l5":
+		els, err = DiscoverFiles(opt.In, media.IsVideo)
+	default:
+		return nil, fmt.Errorf("unknown level %q", level)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(opt.Out, 0o755); err != nil {
+		return nil, err
+	}
+	sum := &Summary{Level: level, In: opt.In, RefDate: opt.RefDate.Format("2006-01-02"), Failures: []string{}, Version: version}
+	seen := map[string]int{}
+	for _, el := range els {
+		if n := seen[el.ID]; n > 0 { // keep one file per element even on id clashes
+			el.ID = fmt.Sprintf("%s__%d", el.ID, n+1)
+		}
+		seen[el.ID]++
+		t0 := time.Now()
+		res, ok, errMsg := runOne(ctx, level, el, opt, d)
+		setElapsed(res, time.Since(t0).Milliseconds())
+		sum.Total++
+		if ok {
+			sum.OK++
+		} else {
+			sum.Failed++
+			sum.Failures = append(sum.Failures, el.ID+": "+errMsg)
+		}
+		if err := writeJSON(filepath.Join(opt.Out, el.ID+".json"), res); err != nil {
+			return nil, err
+		}
+		if opt.JSONL {
+			b, _ := json.Marshal(res)
+			fmt.Println(string(b))
+		}
+	}
+	sum.ElapsedMS = time.Since(start).Milliseconds()
+	return sum, writeJSON(filepath.Join(opt.Out, "_summary.json"), sum)
+}
+
+func errString(err error) string {
+	if err == nil {
+		return "no result"
+	}
+	if errors.Is(err, schema.ErrNotImplemented) {
+		return "not implemented"
+	}
+	return err.Error()
+}
+
+// runOne never returns a Go error: failures become ok:false documents.
+func runOne(ctx context.Context, level string, el Element, opt Options, d Deps) (any, bool, string) {
+	switch level {
+	case "l1", "l2":
+		var res *schema.TyreResult
+		var err error
+		if level == "l1" {
+			res, err = d.Decoder.Decode(ctx, el.ID, el.Text, opt.RefDate)
+		} else {
+			res, err = d.Sidewall.Read(ctx, el.ID, el.Images, opt.RefDate)
+		}
+		if err != nil || res == nil {
+			lvl, src := 1, "text"
+			if level == "l2" {
+				lvl, src = 2, "ocr"
+			}
+			res = schema.NewTyreResult(lvl, el.ID, src)
+			if el.Text != "" {
+				res.RawText = schema.Ptr(el.Text)
+			}
+			res.Images = names(el.Images)
+			res.Fail(err)
+			res.Error = errString(err)
+			return res, false, res.Error
+		}
+		res.Element = el.ID
+		return res, res.OK, res.Error
+	case "l3":
+		res, err := d.Tread.Measure(ctx, tread.Request{Element: el.ID, Images: el.Images})
+		if err != nil || res == nil {
+			res = schema.NewTreadResult(el.ID)
+			res.Images = names(el.Images)
+			res.Method = "none"
+			res.Fail(err)
+			res.Error = errString(err)
+			return res, false, res.Error
+		}
+		res.Element = el.ID
+		return res, res.OK, res.Error
+	case "l4":
+		in, err := LoadReportInput(el.File, opt.RefDate)
+		var res *schema.Report
+		if err == nil {
+			in.Element = el.ID
+			res, err = d.Report.Build(ctx, *in)
+		}
+		if err != nil || res == nil {
+			res = &schema.Report{Envelope: schema.Envelope{Schema: schema.ReportV1, Level: 4, Element: el.ID},
+				RefDate: opt.RefDate.Format("2006-01-02"), Wheels: map[schema.WheelPos]schema.WheelReport{},
+				Axles: map[string]schema.AxleReport{}, OverallStatus: schema.Unknown, Recommendations: []schema.Recommendation{}}
+			res.Fail(err)
+			res.Error = errString(err)
+			return res, false, res.Error
+		}
+		return res, res.OK, res.Error
+	case "l5":
+		res, err := d.Intake.Analyze(ctx, media.Video{Path: el.File, Name: filepath.Base(el.File)},
+			intake.AnalyzeOptions{Element: el.ID, FramesTo: filepath.Join(opt.Out, el.ID+"_frames"), UseCloud: os.Getenv("RODI_USE_CLOUD") == "1"})
+		if err != nil || res == nil {
+			res = schema.NewIntake(el.ID, filepath.Base(el.File))
+			res.Fail(err)
+			res.Error = errString(err)
+			return res, false, res.Error
+		}
+		return res, res.OK, res.Error
+	}
+	return nil, false, "unknown level"
+}
+
+func names(imgs []media.Image) []string {
+	out := make([]string, len(imgs))
+	for i, im := range imgs {
+		out[i] = im.Name
+	}
+	return out
+}
+
+func setElapsed(v any, ms int64) {
+	switch r := v.(type) {
+	case *schema.TyreResult:
+		r.ElapsedMS = ms
+	case *schema.TreadResult:
+		r.ElapsedMS = ms
+	case *schema.Report:
+		r.ElapsedMS = ms
+	case *schema.Intake:
+		r.ElapsedMS = ms
+	}
+}
+
+func writeJSON(path string, v any) error {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(b, '\n'), 0o644)
+}
+
+// LoadReportInput reads a rodi.report-input.v1 file (see schemas/).
+// Wheel values may be full rodi.tread.v1 objects, {inner_mm,center_mm,outer_mm}
+// or {mm}; only the depth fields are read here.
+func LoadReportInput(path string, ref time.Time) (*report.Input, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var raw struct {
+		Vehicle schema.Vehicle `json:"vehicle"`
+		Wheels  map[string]struct {
+			InnerMM  *float64 `json:"inner_mm"`
+			CenterMM *float64 `json:"center_mm"`
+			OuterMM  *float64 `json:"outer_mm"`
+			MM       *float64 `json:"mm"`
+			Source   string   `json:"source"`
+		} `json:"wheels"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, err
+	}
+	in := &report.Input{Vehicle: raw.Vehicle, RefDate: ref, Lang: "es", Wheels: map[schema.WheelPos]report.WheelInput{}}
+	for k, w := range raw.Wheels {
+		pos := schema.WheelPos(strings.ToUpper(k))
+		tr := schema.NewTreadResult(string(pos))
+		tr.InnerMM, tr.CenterMM, tr.OuterMM = w.InnerMM, w.CenterMM, w.OuterMM
+		if w.MM != nil && w.InnerMM == nil && w.CenterMM == nil && w.OuterMM == nil {
+			tr.CenterMM = w.MM
+		}
+		tread.Finalize(tr)
+		src := w.Source
+		if src == "" {
+			src = "MANUAL"
+		}
+		in.Wheels[pos] = report.WheelInput{Tread: tr, TreadSource: src}
+	}
+	return in, nil
+}

@@ -1,0 +1,4 @@
+{"schema":"rodi.report-input.v1","_note":"invented: RR not measured, FL automatic with low confidence",
+ "vehicle":{"plate":"6666 TST"},
+ "wheels":{"FL":{"inner_mm":5.0,"center_mm":5.1,"outer_mm":5.0,"source":"AUTO","confidence":0.3},"FR":{"mm":5.2,"source":"GAUGE"},
+           "RL":{"mm":5.0,"source":"GAUGE"}}}

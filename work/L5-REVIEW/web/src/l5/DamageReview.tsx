@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import zones from "../../../schemas/zones.json";
+import type { DamageStatus, DamageType, Side } from "../api/types";
+import { api } from "../api/client";
+import { CarDiagram } from "../components/CarDiagram";
+import { SectorStrip } from "../components/SectorStrip";
+import { draft, l5api } from "./api";
+import { counts, reduce, type Action } from "./review";
+import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
+import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
+import "./l5.css";
+
+/** Step 5 (L5 part): confirm the damage list in < 90 s.
+ *  - Tap a keyframe (sector strip) or the diagram → part + side auto-filled → 1 tap on a type chip.
+ *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
+ *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
+ *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB; damage routes pending). */
+export function DamageReview() {
+  const { element, id } = useParams();
+  const [state, dispatch] = useReducer(
+    (s: Intake | null, a: Action) => (a.kind === "reset" ? a.intake : s ? reduce(s, a) : s),
+    null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ zone: TapZone; t: number; kf?: Keyframe; tap?: { x: number; y: number } } | null>(null);
+  const [mergeFrom, setMergeFrom] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [apiNote, setApiNote] = useState<string | null>(null);
+  const started = useRef(performance.now());
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    started.current = performance.now();
+    if (element) {
+      const saved = draft.load(element);
+      if (saved) dispatch({ kind: "reset", intake: saved });
+      else l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i }), (e: Error) => setError(e.message));
+    } else if (id) {
+      api.getInspection(id).then(
+        (agg) =>
+          dispatch({
+            kind: "reset",
+            intake: {
+              schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
+              side_convention: "VEHICLE_DRIVER_SEAT",
+              vehicle: { plate: agg.plate, make_model: null, color: null },
+              video: { file: "", duration_s: null, fps: null, width: null, height: null },
+              walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
+            },
+          }),
+        (e: Error) => setError(e.message),
+      );
+    }
+  }, [element, id]);
+
+  useEffect(() => {
+    if (state && element) draft.save(state);
+  }, [state, element]);
+
+  const c = useMemo(() => (state ? counts(state) : null), [state]);
+  if (error) return <section className="l5"><p>Error: {error}</p><Link to="/l5">Vídeos procesados</Link></section>;
+  if (!state || !c) return <section className="l5"><p>Cargando…</p></section>;
+
+  const act = (a: Action) => {
+    dispatch(a);
+    // DB-backed inspections: best effort; the PATCH/POST damage routes are 501 until the store implements them.
+    if (id && (a.kind === "status" || a.kind === "merge")) {
+      const d = state.damages.find((x) => x.n === (a.kind === "status" ? a.n : a.src));
+      if (d?.id) {
+        const body = a.kind === "status" ? { status: a.status } : { merge_into: state.damages.find((x) => x.n === a.dst)?.id };
+        fetch(`/api/v1/inspections/${id}/damages/${d.id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }).then((r) => !r.ok && setApiNote(`Cambios guardados solo en este dispositivo (API ${r.status}).`));
+      }
+    }
+  };
+  const url = (p: string) => l5api.fileURL(p);
+  const keyframes = state.walk.keyframes ?? [];
+  const sectors = state.walk.sectors ?? [];
+  const elapsed = Math.max(0, Math.round((now - started.current) / 1000));
+
+  const openSheet = async () => {
+    try {
+      const withTime: Intake = { ...state, notes: [...(state.notes ?? []), `Revisión en recepción: ${elapsed} s.`] };
+      window.open(await l5api.sheetURL(withTime), "_blank");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const exportJSON = async () => {
+    const fin = await l5api.finalize(state).catch(() => state);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(fin, null, 2)], { type: "application/json" }));
+    a.download = `${state.element}.reviewed.json`;
+    a.click();
+  };
+
+  return (
+    <section className="l5">
+      <div className="bar">
+        <h2>Revisión de daños · {state.vehicle.plate ?? state.element}</h2>
+        <span className="muted" title="Tiempo desde que se abrió la revisión (objetivo < 90 s)">⏱ {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</span>
+      </div>
+      <p className="muted">
+        {c.live} daños · {c.confirmed} confirmados · {c.pending} pendientes{c.rejected ? ` · ${c.rejected} descartados` : ""} ·
+        vuelta {state.walk.direction === "CW" ? "horaria" : state.walk.direction === "CCW" ? "antihoraria" : "?"} · IZQ = lado conductor
+      </p>
+      {apiNote && <p className="banner">{apiNote}</p>}
+      {state.damages.length === 0 && (
+        <p className="banner">Sin propuestas automáticas. Toca el punto dañado en un fotograma (o en el diagrama) y elige el tipo.</p>
+      )}
+
+      {keyframes.length > 0 && (
+        <SectorStrip keyframes={keyframes} sectors={sectors} damages={state.damages} url={url}
+          onTap={(kf, x, y) => setAdding({ zone: zoneFromTap(kf.view, x, y), t: kf.t_s, kf, tap: { x, y } })} />
+      )}
+
+      <CarDiagram damages={state.damages} selected={selected} onSelect={setSelected}
+        onTap={(x, y) => setAdding({ zone: zoneFromDiagram(x, y), t: 0 })} />
+
+      <ol className="dmg-list">
+        {state.damages.map((d) => (
+          <li key={d.n} className={`dmg ${d.status.toLowerCase()} ${selected === d.n ? "sel" : ""}`} onClick={() => setSelected(d.n)}>
+            <span className="num">{d.n}</span>
+            <div>
+              <div className="zone">
+                {d.zone_label_es || zoneLabel(d.part, d.side, d.position ?? "")}
+                {d.group_id && <span className="group-tag">mismo golpe {d.group_id}</span>}
+              </div>
+              <div className="meta">
+                {TYPE_CHIPS.find((t) => t.type === d.type)?.es ?? d.type} · {d.source === "AI" ? `propuesta (${Math.round(d.confidence * 100)} %)` : "añadido"} · {d.t_start_s.toFixed(0)} s
+                {d.evidence?.overview_path && <> · <a href={url(d.evidence.overview_path)} target="_blank" rel="noreferrer">fotograma</a></>}
+              </div>
+            </div>
+            <div className="acts">
+              {([["CONFIRMED", "Confirmado", "conf"], ["PENDING", "Pendiente", "pend"], ["REJECTED", "Descartar", "rej"]] as Array<[DamageStatus, string, string]>).map(([st, es, cls]) => (
+                <button key={st} className={`${cls} ${d.status === st ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); act({ kind: "status", n: d.n, status: st }); }}>{es}</button>
+              ))}
+              {mergeFrom === null ? (
+                <button onClick={(e) => { e.stopPropagation(); setMergeFrom(d.n); }}>Unir…</button>
+              ) : mergeFrom === d.n ? (
+                <button onClick={(e) => { e.stopPropagation(); setMergeFrom(null); }}>Cancelar unir</button>
+              ) : (
+                <button onClick={(e) => { e.stopPropagation(); act({ kind: "merge", src: mergeFrom, dst: d.n }); setMergeFrom(null); }}>Unir {mergeFrom} aquí</button>
+              )}
+              {d.group_id && <button onClick={(e) => { e.stopPropagation(); act({ kind: "unmerge", n: d.n }); }}>Separar</button>}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="footer-acts">
+        <button className="primary" onClick={openSheet}>Hoja de entrada</button>
+        <button onClick={exportJSON}>Exportar JSON</button>
+        {element && (
+          <button onClick={() => { draft.clear(element); l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i })); }}>
+            Reiniciar
+          </button>
+        )}
+        <Link className="btn" to="/l5/comparar">Entrada vs salida</Link>
+      </div>
+
+      {adding && (
+        <AddSheet
+          initial={adding.zone}
+          where={adding.kf ? `${VIEW_ES[adding.kf.view]} · ${adding.t.toFixed(1)} s` : "diagrama"}
+          onCancel={() => setAdding(null)}
+          onAdd={(zone, type) => {
+            act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap });
+            setAdding(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Bottom sheet: zone pre-filled from the tap; one tap on a type chip adds it. */
+function AddSheet({ initial, where, onAdd, onCancel }: {
+  initial: TapZone;
+  where: string;
+  onAdd: (z: TapZone, t: DamageType) => void;
+  onCancel: () => void;
+}) {
+  const [zone, setZone] = useState(initial);
+  const sided = zones.parts.find((p) => p.part === zone.part)?.sided ?? true;
+  return (
+    <div className="sheet-modal" role="dialog" aria-label="Añadir daño">
+      <div className="bar">
+        <strong>{zoneLabel(zone.part, zone.side, zone.position)}</strong>
+        <span className="muted">{where}</span>
+      </div>
+      <select value={zone.part} onChange={(e) => setZone({ ...zone, part: e.target.value, position: "" })} aria-label="Pieza">
+        {zones.parts.map((p) => <option key={p.part} value={p.part}>{p.label_es}</option>)}
+      </select>
+      <div className="sides" style={{ marginTop: ".4rem" }}>
+        {(["LEFT", "CENTER", "RIGHT"] as Side[]).filter((s) => sided || s === "CENTER" || s === zone.side).map((s) => (
+          <button key={s} className={zone.side === s ? "on" : ""} onClick={() => setZone({ ...zone, side: s })}>{SIDE_ES[s]}</button>
+        ))}
+      </div>
+      <div className="chips">
+        {TYPE_CHIPS.map((c) => <button key={c.type} onClick={() => onAdd(zone, c.type)}>{c.es}</button>)}
+      </div>
+      <button onClick={onCancel}>Cancelar</button>
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Informe de neumáticos{{with .Vehicle.Plate}} · {{.}}{{end}}</title>
+<style>
+  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0 auto; max-width: 46rem; padding: 1rem; color: #111; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; } h2 { font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+  .muted { color: #555; font-size: .85rem; }
+  .headline { padding: .8rem 1rem; border-radius: .6rem; margin: .8rem 0; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: .35rem .4rem; border-bottom: 1px solid #ddd; font-size: .9rem; }
+  .chip { display: inline-block; padding: .1rem .5rem; border-radius: 1rem; color: #fff; font-weight: 600; font-size: .8rem; }
+  .ok { background: #1f9d55; } .plan { background: #b58900; } .change { background: #e67e22; } .illegal { background: #d0312d; } .unknown { background: #777; }
+  .headline.ok { background: #e6f5ec; color: #145c33; } .headline.plan { background: #fbf3d5; color: #6b5100; }
+  .headline.change { background: #fdebd9; color: #8a4510; } .headline.illegal { background: #fbe1e0; color: #8c1d1a; } .headline.unknown { background: #eee; color: #333; }
+  li { margin: .25rem 0; } .URGENT { color: #8c1d1a; font-weight: 700; } .ACTION { font-weight: 600; }
+  @media print { body { max-width: none; padding: 0; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<h1>Estado de sus neumáticos</h1>
+<div class="muted">{{deref .Vehicle.Plate}}{{with .Vehicle.MakeModel}} · {{.}}{{end}} · revisado el {{.RefDate}}</div>
+
+<div class="headline {{lower .OverallStatus}}">{{.SummaryES}}</div>
+
+<h2>Qué recomendamos</h2>
+<ol>
+{{range .Recommendations}}<li class="{{.Priority}}">{{.TextES}}</li>
+{{end}}</ol>
+
+<h2>Profundidad del dibujo por rueda</h2>
+<table>
+<thead><tr><th>Rueda</th><th>Interior</th><th>Centro</th><th>Exterior</th><th>Mínimo</th><th>Estado</th></tr></thead>
+<tbody>
+{{range wheels .}}<tr>
+  <td>{{wheel .WheelPos}}<div class="muted">{{source .TreadSource}}{{with conf .TreadConfidence}} · {{.}}{{end}}</div></td>
+  <td>{{mm .InnerMM}}</td><td>{{mm .CenterMM}}</td><td>{{mm .OuterMM}}</td><td><strong>{{mm .MinMM}}</strong></td>
+  <td><span class="chip {{lower .Status}}">{{status .Status}}</span></td>
+</tr>
+{{end}}</tbody>
+</table>
+
+<h2>Cómo leer los colores</h2>
+<table>
+<tr><td><span class="chip ok">Bien</span></td><td>Más de 4 mm. Un neumático nuevo tiene unos 8 mm.</td></tr>
+<tr><td><span class="chip plan">Planificar</span></td><td>Entre 3 y 4 mm. Funciona bien; conviene prever el cambio.</td></tr>
+<tr><td><span class="chip change">Cambiar</span></td><td>Entre 1,6 y 3 mm. Es legal, pero en mojado frena bastantes metros más tarde.</td></tr>
+<tr><td><span class="chip illegal">Ilegal</span></td><td>Menos de 1,6 mm: mínimo legal en España. Riesgo de multa y de aquaplaning.</td></tr>
+</table>
+<p class="muted">Izquierda y derecha se refieren al propio vehículo, vistas desde el asiento del conductor. Informe generado a partir de mediciones; los valores «medido por la app» son una estimación por foto; si un valor está cerca de un límite, pida una medición con profundímetro.</p>
+</body>
+</html>

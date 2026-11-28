@@ -1,0 +1,896 @@
+{
+ "cases": [
+  {
+   "id": "c-adv-01",
+   "input": "205/55R1691V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-02",
+   "input": "205 55 16",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": null,
+    "load_index_dual": null,
+    "load_kg": null,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": null,
+    "speed_open_ended": false,
+    "speed_symbol": null,
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-03",
+   "input": "205/55 16 91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-04",
+   "input": "DOT3423",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": null,
+    "construction": null,
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": null,
+    "load_index_dual": null,
+    "load_kg": null,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": null,
+    "speed_kmh": null,
+    "speed_open_ended": false,
+    "speed_symbol": null,
+    "tyre_class": null,
+    "width_mm": null,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-05",
+   "input": "R16C",
+   "expect": {
+    "dot_year": null,
+    "load_index": null,
+    "width_mm": null
+   }
+  },
+  {
+   "id": "c-adv-06",
+   "input": "215/65R16C 109/107R",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 65,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 109,
+    "load_index_dual": 107,
+    "load_kg": 1030,
+    "load_kg_dual": 975,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 170,
+    "speed_open_ended": false,
+    "speed_symbol": "R",
+    "tyre_class": "C",
+    "width_mm": 215,
+    "zr": false
+   },
+   "flags_include": [
+    "C"
+   ]
+  },
+  {
+   "id": "c-adv-07",
+   "input": "LT245/75R16 120/116S",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 75,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 120,
+    "load_index_dual": 116,
+    "load_kg": 1400,
+    "load_kg_dual": 1250,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 180,
+    "speed_open_ended": false,
+    "speed_symbol": "S",
+    "tyre_class": "LT",
+    "width_mm": 245,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-08",
+   "input": "205/55 R16 91 V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-09",
+   "input": "205/55 r16 91v xl dot 4521",
+   "expect": {
+    "age_years": 5,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 45,
+    "dot_year": 2021,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2021-11-08",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "c-adv-10",
+   "input": "2O5/55 R16 91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-11",
+   "input": "205/55 R16 9IV",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-12",
+   "input": "205/S5 R16 91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-13",
+   "input": "205/55 R16 91V DOT 34Z3",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-14",
+   "input": "205/55 R16 91V ### ZZZ",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-15",
+   "input": "MICHELIN PRIMACY 4 205/55 R16 91V DOT 3423",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-16",
+   "input": "205/55 R16 91V TUBELESS",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-17",
+   "input": "20555R16 91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-18",
+   "input": "205 55 R16 91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-19",
+   "input": "225/45ZR17 94W",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 45,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 94,
+    "load_index_dual": null,
+    "load_kg": 670,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 17,
+    "speed_kmh": 270,
+    "speed_open_ended": false,
+    "speed_symbol": "W",
+    "tyre_class": null,
+    "width_mm": 225,
+    "zr": true
+   }
+  },
+  {
+   "id": "c-adv-20",
+   "input": "225/45 ZR17",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 45,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": null,
+    "load_index_dual": null,
+    "load_kg": null,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 17,
+    "speed_kmh": 240,
+    "speed_open_ended": true,
+    "speed_symbol": null,
+    "tyre_class": null,
+    "width_mm": 225,
+    "zr": true
+   }
+  },
+  {
+   "id": "c-adv-21",
+   "input": "235/40 ZR18 95(Y)",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 40,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 95,
+    "load_index_dual": null,
+    "load_kg": 690,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 18,
+    "speed_kmh": 300,
+    "speed_open_ended": true,
+    "speed_symbol": "Y",
+    "tyre_class": null,
+    "width_mm": 235,
+    "zr": true
+   }
+  },
+  {
+   "id": "c-adv-22",
+   "input": "205/55 R16 91V M+S 3PMSF",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   },
+   "flags_include": [
+    "M+S",
+    "3PMSF"
+   ]
+  },
+  {
+   "id": "c-adv-23",
+   "input": "205/55 R16 91V M/S",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   },
+   "flags_include": [
+    "M+S"
+   ]
+  },
+  {
+   "id": "c-adv-24",
+   "input": "225/50 R17 98W EXTRA LOAD",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 50,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 98,
+    "load_index_dual": null,
+    "load_kg": 750,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 17,
+    "speed_kmh": 270,
+    "speed_open_ended": false,
+    "speed_symbol": "W",
+    "tyre_class": null,
+    "width_mm": 225,
+    "zr": false
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "c-adv-25",
+   "input": "225/50 R17 94W RUNFLAT",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 50,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 94,
+    "load_index_dual": null,
+    "load_kg": 670,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 17,
+    "speed_kmh": 270,
+    "speed_open_ended": false,
+    "speed_symbol": "W",
+    "tyre_class": null,
+    "width_mm": 225,
+    "zr": false
+   },
+   "flags_include": [
+    "RFT"
+   ]
+  },
+  {
+   "id": "c-adv-26",
+   "input": "205/55 R16 91V 3423",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-27",
+   "input": "DOT 3423 205/55 R16 91V",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-28",
+   "input": "205/55 R16 99V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 99,
+    "load_index_dual": null,
+    "load_kg": 775,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-29",
+   "input": "205/55 R16 59V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 59,
+    "load_index_dual": null,
+    "load_kg": null,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-30",
+   "input": "205/55 R16 91V DOT 0023",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 0,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-31",
+   "input": "205/55 R16 91V DOT 3427",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2027,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2027-08-23",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-32",
+   "input": "205/55 R16 91V DOT EJ 3H 8C9X 3423",
+   "expect": {
+    "age_years": 3,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": 34,
+    "dot_year": 2023,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": "2023-08-21",
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-33",
+   "input": "  205／55   R16\t91V  ",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 55,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 91,
+    "load_index_dual": null,
+    "load_kg": 615,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 240,
+    "speed_open_ended": false,
+    "speed_symbol": "V",
+    "tyre_class": null,
+    "width_mm": 205,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-34",
+   "input": "P215/65R15 95H",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 65,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 95,
+    "load_index_dual": null,
+    "load_kg": 690,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 15,
+    "speed_kmh": 210,
+    "speed_open_ended": false,
+    "speed_symbol": "H",
+    "tyre_class": "P",
+    "width_mm": 215,
+    "zr": false
+   }
+  },
+  {
+   "id": "c-adv-35",
+   "input": "6.00-16",
+   "expect": {
+    "dot_year": null,
+    "load_index": null,
+    "width_mm": null
+   }
+  },
+  {
+   "id": "c-adv-36",
+   "input": "91V",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": null,
+    "construction": null,
+    "dot_week": null,
+    "dot_year": null,
+    "load_index_dual": null,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": null,
+    "speed_open_ended": false,
+    "tyre_class": null,
+    "width_mm": null,
+    "zr": false,
+    "load_index": 91,
+    "load_kg": 615,
+    "speed_symbol": "V",
+    "speed_kmh": 240
+   }
+  },
+  {
+   "id": "c-adv-37",
+   "input": "hello world",
+   "expect": {
+    "dot_year": null,
+    "load_index": null,
+    "width_mm": null
+   }
+  },
+  {
+   "id": "c-adv-38",
+   "input": "",
+   "expect": {
+    "dot_year": null,
+    "load_index": null,
+    "width_mm": null
+   }
+  },
+  {
+   "id": "c-adv-39",
+   "input": "185/65R15 88T XL RF",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 65,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 88,
+    "load_index_dual": null,
+    "load_kg": 560,
+    "load_kg_dual": null,
+    "manufactured_on": null,
+    "rim_in": 15,
+    "speed_kmh": 190,
+    "speed_open_ended": false,
+    "speed_symbol": "T",
+    "tyre_class": null,
+    "width_mm": 185,
+    "zr": false
+   },
+   "flags_include": [
+    "XL",
+    "RF"
+   ]
+  },
+  {
+   "id": "c-adv-40",
+   "input": "195/75R16C 107/105R",
+   "expect": {
+    "age_years": null,
+    "aspect_pct": 75,
+    "construction": "R",
+    "dot_week": null,
+    "dot_year": null,
+    "load_index": 107,
+    "load_index_dual": 105,
+    "load_kg": 975,
+    "load_kg_dual": 925,
+    "manufactured_on": null,
+    "rim_in": 16,
+    "speed_kmh": 170,
+    "speed_open_ended": false,
+    "speed_symbol": "R",
+    "tyre_class": "C",
+    "width_mm": 195,
+    "zr": false
+   },
+   "flags_include": [
+    "C"
+   ]
+  }
+ ],
+ "description": "C's 40 adversarial strings; expect = unanimous A/B/C decode of C's canonical form",
+ "ref_date": "2026-11-28"
+}

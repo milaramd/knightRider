@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "OK", "codes": ["AXLE_REAR_MISMATCH", "TYRE_AGE_REPLACE", "TYRE_AGE_WARN"]},
+  "vehicle": {"plate": "5555 GGG", "make_model": "Peugeot 308"},
+  "wheels": {
+    "FL": {"mm": 5.5, "source": "GAUGE", "tyre": {"source": "text", "width_mm": 205, "aspect_pct": 55, "construction": "R", "rim_in": 16, "load_index": 91, "speed_symbol": "V", "dot_week": 22, "dot_year": 2014}},
+    "FR": {"mm": 5.6, "source": "GAUGE", "tyre": {"source": "text", "width_mm": 205, "aspect_pct": 55, "construction": "R", "rim_in": 16, "load_index": 91, "speed_symbol": "V", "dot_week": 34, "dot_year": 2019}},
+    "RL": {"mm": 5.4, "source": "GAUGE", "tyre": {"source": "ocr", "width_mm": 205, "aspect_pct": 55, "construction": "R", "rim_in": 16, "load_index": 91, "speed_symbol": "V", "dot_week": 10, "dot_year": 2024}},
+    "RR": {"mm": 5.5, "source": "GAUGE", "tyre": {"source": "ocr", "width_mm": 205, "aspect_pct": 55, "construction": "R", "rim_in": 16, "load_index": 94, "speed_symbol": "V", "dot_week": 12, "dot_year": 2024}}
+  }
+}

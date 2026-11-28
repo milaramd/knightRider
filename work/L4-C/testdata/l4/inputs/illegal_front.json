@@ -1,0 +1,4 @@
+{"schema":"rodi.report-input.v1","_note":"invented",
+ "vehicle":{"plate":"1111 TST"},
+ "wheels":{"FL":{"inner_mm":1.2,"center_mm":1.4,"outer_mm":1.9,"source":"MANUAL"},"FR":{"inner_mm":2.1,"center_mm":2.0,"outer_mm":2.2,"source":"MANUAL"},
+           "RL":{"inner_mm":6.1,"center_mm":6.0,"outer_mm":6.2,"source":"MANUAL"},"RR":{"inner_mm":6.0,"center_mm":6.1,"outer_mm":6.0,"source":"MANUAL"}}}

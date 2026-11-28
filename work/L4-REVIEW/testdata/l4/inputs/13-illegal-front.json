@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "ILLEGAL", "codes": ["AXLE_FRONT_REPLACE_NOW", "AXLE_FRONT_SIDE_DIFF", "NEW_TYRES_TO_REAR"]},
+  "vehicle": {"plate": "2222 CCC", "make_model": "Renault Clio"},
+  "wheels": {
+    "FL": {"inner_mm": 1.2, "center_mm": 1.9, "outer_mm": 2.0, "source": "GAUGE"},
+    "FR": {"inner_mm": 3.6, "center_mm": 3.8, "outer_mm": 3.5, "source": "GAUGE"},
+    "RL": {"inner_mm": 5.5, "center_mm": 5.6, "outer_mm": 5.4, "source": "GAUGE"},
+    "RR": {"inner_mm": 5.6, "center_mm": 5.7, "outer_mm": 5.5, "source": "GAUGE"}
+  }
+}

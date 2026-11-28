@@ -1,0 +1,6 @@
+# Sample L1 input for `make grade` (one code per line). Expected outputs: cases.json
+205/55 R16 91V DOT XXXX XXXX 3423
+195/65R15 91H
+225/45 ZR17 94W XL
+215/65 R16C 109/107R
+205/55 R16 91V DOT 345

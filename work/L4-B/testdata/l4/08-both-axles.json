@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "ILLEGAL", "codes": ["AXLE_REAR_REPLACE_NOW", "AXLE_FRONT_REPLACE"]},
+  "vehicle": {"plate": "7777 JJJ", "make_model": "Ford Focus"},
+  "wheels": {
+    "FL": {"inner_mm": 2.4, "center_mm": 2.6, "outer_mm": 2.5, "source": "CORRECTED", "confidence": 0.7},
+    "FR": {"inner_mm": 2.6, "center_mm": 2.7, "outer_mm": 2.5, "source": "CORRECTED", "confidence": 0.7},
+    "RL": {"inner_mm": 1.4, "center_mm": 1.5, "outer_mm": 1.5, "source": "GAUGE"},
+    "RR": {"inner_mm": 1.5, "center_mm": 1.6, "outer_mm": 1.4, "source": "GAUGE"}
+  }
+}

@@ -1,0 +1,44 @@
+[project]
+name = "rodi-worker"
+version = "0.1.0"
+description = "Rodi Vision stateless inference worker (OCR, tread measurement, damage detection). Never touches the DB."
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "opencv-contrib-python-headless>=4.10",  # contrib => cv2.aruco
+    "pillow>=10.4",
+]
+
+[project.optional-dependencies]
+# L2: PP-OCR models through ONNX Runtime (avoids PaddlePaddle-on-Blackwell risk).
+ocr = ["rapidocr>=3.0", "onnxruntime>=1.19"]
+# L5 local models on the RTX 5070 (sm_120 => PyTorch cu128+ wheels, see deploy/arch-setup.md).
+gpu = ["torch>=2.7", "torchvision>=0.22", "ultralytics>=8.3"]
+# Hosted VLM fallback (declared in README; enabled with RODI_USE_CLOUD=1).
+cloud = ["anthropic>=0.40", "httpx>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27"]
+# L3 synthetic ray-traced renderer (tools/l3/sim), not needed at runtime.
+sim = ["numba>=0.60"]
+
+[tool.uv]
+# torch for sm_120 comes from the PyTorch cu128 index, not PyPI's default build.
+index-strategy = "unsafe-best-match"
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["rodi_worker"]

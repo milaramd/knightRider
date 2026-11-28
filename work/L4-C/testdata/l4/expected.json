@@ -1,0 +1,11 @@
+{"_note":"Expected rule codes (exact set) and overall status per input. ref_date 2026-11-28.",
+ "brief_example":   {"overall":"CHANGE",  "codes":["AXLE_REAR_REPLACE","NEW_TYRES_TO_REAR","AXLE_FRONT_OK"]},
+ "illegal_front":   {"overall":"ILLEGAL", "codes":["AXLE_FRONT_REPLACE_NOW","NEW_TYRES_TO_REAR","AXLE_REAR_OK"]},
+ "alignment_front": {"overall":"PLAN",    "codes":["AXLE_FRONT_PLAN","ALIGNMENT_CHECK","AXLE_REAR_OK"]},
+ "inflation":       {"overall":"OK",      "codes":["OVERINFLATION","UNDERINFLATION","AXLE_FRONT_OK","AXLE_REAR_OK"]},
+ "old_tyres":       {"overall":"OK",      "codes":["TYRE_AGE_REPLACE","TYRE_AGE_WARN","AXLE_FRONT_OK","AXLE_REAR_OK"]},
+ "mismatch_diff":   {"overall":"OK",      "codes":["AXLE_MISMATCH","AXLE_REAR_DIFF","AXLE_FRONT_OK","AXLE_REAR_OK"]},
+ "missing_lowconf": {"overall":"UNKNOWN", "codes":["VERIFY_WITH_GAUGE","TREAD_MISSING","AXLE_FRONT_OK"]},
+ "both_axles":      {"overall":"ILLEGAL", "codes":["AXLE_REAR_REPLACE_NOW","AXLE_FRONT_REPLACE"]},
+ "plan_both":       {"overall":"PLAN",    "codes":["AXLE_FRONT_PLAN","AXLE_REAR_PLAN"]}
+}

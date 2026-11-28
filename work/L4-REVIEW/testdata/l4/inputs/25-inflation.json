@@ -1,0 +1,4 @@
+{"schema":"rodi.report-input.v1","_note":"invented: FL centre worn (over-inflation), RR shoulders worn (under-inflation)",
+ "vehicle":{"plate":"3333 TST"},
+ "wheels":{"FL":{"inner_mm":6.0,"center_mm":4.7,"outer_mm":6.1,"source":"MANUAL"},"FR":{"inner_mm":6.0,"center_mm":5.6,"outer_mm":6.0,"source":"MANUAL"},
+           "RL":{"inner_mm":5.5,"center_mm":5.8,"outer_mm":5.5,"source":"MANUAL"},"RR":{"inner_mm":4.4,"center_mm":5.8,"outer_mm":4.6,"source":"MANUAL"}}}

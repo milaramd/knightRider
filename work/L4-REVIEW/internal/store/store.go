@@ -1,0 +1,352 @@
+// Package store is the Postgres persistence layer (pgx v5). The scaffold
+// implements the inspection/media/event paths the API needs; level results
+// are stored by the level work packages.
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base32"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/marcel/rodi-vision/db"
+	"github.com/marcel/rodi-vision/internal/events"
+	"github.com/marcel/rodi-vision/internal/schema"
+)
+
+type Inspection struct {
+	ID          string    `json:"id"`
+	Plate       string    `json:"plate"`
+	Kind        string    `json:"kind"`
+	CheckinID   *string   `json:"checkin_id"`
+	Status      string    `json:"status"`
+	PublicToken string    `json:"public_token"`
+	StartedAt   time.Time `json:"started_at"`
+}
+
+type NewInspection struct {
+	Plate     string  `json:"plate"`
+	Kind      string  `json:"kind"` // CHECKIN | CHECKOUT
+	CheckinID *string `json:"checkin_id"`
+	OrderNo   *string `json:"order_no"`
+	CreatedBy string  `json:"-"`
+}
+
+type Media struct {
+	ID           string          `json:"id"`
+	InspectionID string          `json:"inspection_id"`
+	Kind         string          `json:"kind"`
+	WheelPos     *string         `json:"wheel_pos"`
+	ZoneHint     *string         `json:"zone_hint"`
+	SHA256       string          `json:"sha256"`
+	Ext          string          `json:"ext"`
+	MIME         string          `json:"mime"`
+	Bytes        int64           `json:"bytes"`
+	OriginalName string          `json:"original_name"`
+	Quality      json.RawMessage `json:"quality"`
+}
+
+// Aggregate is GET /api/v1/inspections/{id}.
+type Aggregate struct {
+	Inspection
+	Media []Media                             `json:"media"`
+	Tyres map[schema.WheelPos]json.RawMessage `json:"tyres"`
+	Tread map[schema.WheelPos]json.RawMessage `json:"tread"`
+	// Row-level source (AUTO|CORRECTED|MANUAL|GAUGE) per wheel; rodi.tread.v1
+	// itself has no source key. Read by the L4 report builder.
+	TyreSource  map[schema.WheelPos]string `json:"tyre_source"`
+	TreadSource map[schema.WheelPos]string `json:"tread_source"`
+	Damages     []json.RawMessage          `json:"damages"`
+	Reports     map[string]json.RawMessage `json:"reports"`
+	Jobs        []map[string]any           `json:"jobs"`
+}
+
+type DamagePatch struct {
+	Status        *schema.DamageStatus `json:"status"`
+	Part          *string              `json:"part"`
+	Side          *schema.Side         `json:"side"`
+	Type          *schema.DamageType   `json:"type"`
+	DescriptionES *string              `json:"description_es"`
+	MergeInto     *string              `json:"merge_into"`
+	Actor         string               `json:"-"`
+}
+
+// Store is what the API and job handlers depend on.
+type Store interface {
+	Ping(ctx context.Context) error
+	CreateInspection(ctx context.Context, in NewInspection) (*Inspection, error)
+	GetAggregate(ctx context.Context, id string) (*Aggregate, error)
+	InspectionByToken(ctx context.Context, token string) (*Inspection, error)
+	AddMedia(ctx context.Context, tx pgx.Tx, m Media) (*Media, error)
+	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error
+	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error
+	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error)
+	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE)
+	// and returns its version number. Old versions are kept (audit).
+	SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error)
+	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
+	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
+	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+type PG struct{ Pool *pgxpool.Pool }
+
+var _ Store = (*PG)(nil)
+
+func Open(ctx context.Context, dsn string) (*PG, error) {
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("postgres: %w", err)
+	}
+	return &PG{Pool: pool}, nil
+}
+
+// Migrate applies every embedded migration in order. Files are idempotent
+// (IF NOT EXISTS), so this is safe on each start for the weekend.
+func (s *PG) Migrate(ctx context.Context) error {
+	names, err := fs.Glob(db.Migrations, "migrations/*.sql")
+	if err != nil {
+		return err
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		b, err := db.Migrations.ReadFile(n)
+		if err != nil {
+			return err
+		}
+		if _, err := s.Pool.Exec(ctx, string(b)); err != nil {
+			return fmt.Errorf("%s: %w", n, err)
+		}
+	}
+	return nil
+}
+
+func (s *PG) Ping(ctx context.Context) error            { return s.Pool.Ping(ctx) }
+func (s *PG) Begin(ctx context.Context) (pgx.Tx, error) { return s.Pool.Begin(ctx) }
+
+func NormalizePlate(p string) string {
+	return strings.Join(strings.Fields(strings.ToUpper(p)), " ")
+}
+
+func newToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
+}
+
+func (s *PG) CreateInspection(ctx context.Context, in NewInspection) (*Inspection, error) {
+	plate := NormalizePlate(in.Plate)
+	if plate == "" {
+		return nil, fmt.Errorf("plate required")
+	}
+	kind := in.Kind
+	if kind == "" {
+		kind = "CHECKIN"
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	var vid string
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO vehicles (plate) VALUES ($1)
+		ON CONFLICT (plate) DO UPDATE SET plate = EXCLUDED.plate
+		RETURNING id`, plate).Scan(&vid); err != nil {
+		return nil, err
+	}
+	out := Inspection{Plate: plate, Kind: kind, CheckinID: in.CheckinID}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO inspections (vehicle_id, kind, checkin_id, order_no, created_by, public_token)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id, status, public_token, started_at`,
+		vid, kind, in.CheckinID, in.OrderNo, in.CreatedBy, newToken()).
+		Scan(&out.ID, &out.Status, &out.PublicToken, &out.StartedAt); err != nil {
+		return nil, err
+	}
+	return &out, tx.Commit(ctx)
+}
+
+func (s *PG) getInspection(ctx context.Context, where string, arg any) (*Inspection, error) {
+	var in Inspection
+	err := s.Pool.QueryRow(ctx, `
+		SELECT i.id, v.plate, i.kind, i.checkin_id::text, i.status, i.public_token, i.started_at
+		FROM inspections i JOIN vehicles v ON v.id = i.vehicle_id WHERE `+where, arg).
+		Scan(&in.ID, &in.Plate, &in.Kind, &in.CheckinID, &in.Status, &in.PublicToken, &in.StartedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &in, nil
+}
+
+func (s *PG) InspectionByToken(ctx context.Context, token string) (*Inspection, error) {
+	return s.getInspection(ctx, "i.public_token = $1", token)
+}
+
+func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
+	in, err := s.getInspection(ctx, "i.id = $1", id)
+	if err != nil {
+		return nil, err
+	}
+	agg := &Aggregate{Inspection: *in, Media: []Media{},
+		Tyres: map[schema.WheelPos]json.RawMessage{}, Tread: map[schema.WheelPos]json.RawMessage{},
+		TyreSource: map[schema.WheelPos]string{}, TreadSource: map[schema.WheelPos]string{},
+		Damages: []json.RawMessage{}, Reports: map[string]json.RawMessage{}, Jobs: []map[string]any{}}
+
+	rows, err := s.Pool.Query(ctx, `
+		SELECT id, inspection_id, kind, wheel_pos, zone_hint, sha256, ext, coalesce(mime,''),
+		       coalesce(bytes,0), coalesce(original_name,''), quality
+		FROM media WHERE inspection_id = $1 ORDER BY created_at`, id)
+	if err != nil {
+		return nil, err
+	}
+	agg.Media, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Media, error) {
+		var m Media
+		err := r.Scan(&m.ID, &m.InspectionID, &m.Kind, &m.WheelPos, &m.ZoneHint, &m.SHA256, &m.Ext,
+			&m.MIME, &m.Bytes, &m.OriginalName, &m.Quality)
+		return m, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	type wheelTable struct {
+		dst map[schema.WheelPos]json.RawMessage
+		src map[schema.WheelPos]string
+	}
+	for table, t := range map[string]wheelTable{"tyres": {agg.Tyres, agg.TyreSource}, "tread_readings": {agg.Tread, agg.TreadSource}} {
+		rows, err := s.Pool.Query(ctx, `SELECT wheel_pos, result, source FROM `+table+` WHERE inspection_id = $1`, id)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var pos, src string
+			var res json.RawMessage
+			if err := rows.Scan(&pos, &res, &src); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			t.dst[schema.WheelPos(pos)] = res
+			t.src[schema.WheelPos(pos)] = src
+		}
+		rows.Close()
+	}
+	// Latest version of each report kind (L4 CUSTOMER, L5 INTAKE/COMPARE).
+	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data FROM reports
+		WHERE inspection_id = $1 ORDER BY kind, version DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var kind string
+		var data json.RawMessage
+		if err := rows.Scan(&kind, &data); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		agg.Reports[kind] = data
+	}
+	rows.Close()
+	// Damages and jobs: filled by the L5 work package.
+	return agg, nil
+}
+
+func (s *PG) AddMedia(ctx context.Context, tx pgx.Tx, m Media) (*Media, error) {
+	q := `INSERT INTO media (inspection_id, kind, wheel_pos, zone_hint, sha256, ext, mime, bytes, original_name, quality)
+	      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,coalesce($10::jsonb,'{}'::jsonb)) RETURNING id`
+	args := []any{m.InspectionID, m.Kind, m.WheelPos, m.ZoneHint, m.SHA256, m.Ext, m.MIME, m.Bytes, m.OriginalName, nullJSON(m.Quality)}
+	var err error
+	if tx != nil {
+		err = tx.QueryRow(ctx, q, args...).Scan(&m.ID)
+	} else {
+		err = s.Pool.QueryRow(ctx, q, args...).Scan(&m.ID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func nullJSON(b json.RawMessage) any {
+	if len(b) == 0 {
+		return nil
+	}
+	return string(b)
+}
+
+func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error {
+	return schema.ErrNotImplemented
+}
+
+func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error {
+	return schema.ErrNotImplemented
+}
+
+func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
+	return "", schema.ErrNotImplemented
+}
+
+func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return 0, err
+	}
+	var v int
+	// Serialise concurrent finalize calls per inspection with an advisory xact lock.
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, inspectionID+"/"+kind); err != nil {
+		return 0, err
+	}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO reports (inspection_id, kind, version, data)
+		VALUES ($1, $2, coalesce((SELECT max(version) FROM reports WHERE inspection_id=$1 AND kind=$2), 0) + 1, $3)
+		RETURNING version`, inspectionID, kind, b).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, tx.Commit(ctx)
+}
+
+func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {
+	return schema.ErrNotImplemented
+}
+
+func (s *PG) AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error) {
+	var id int64
+	data := e.Data
+	if len(data) == 0 {
+		data = json.RawMessage(`{}`)
+	}
+	err := s.Pool.QueryRow(ctx, `INSERT INTO events (inspection_id, type, actor, data) VALUES ($1,$2,$3,$4) RETURNING id`,
+		e.InspectionID, e.Type, actor, []byte(data)).Scan(&id)
+	return id, err
+}
+
+func (s *PG) EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id, type, at, data FROM events WHERE inspection_id=$1 AND id > $2 ORDER BY id`, inspectionID, afterID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (events.Event, error) {
+		e := events.Event{InspectionID: inspectionID}
+		var data []byte
+		err := r.Scan(&e.ID, &e.Type, &e.At, &data)
+		e.Data = data
+		return e, err
+	})
+}

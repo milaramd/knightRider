@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/tyre.v1.json",
+  "title": "rodi.tyre.v1 — L1 (text) and L2 (sidewall photo) output, one file per element",
+  "type": "object",
+  "required": ["schema", "level", "element", "ok", "source", "raw_text", "width_mm", "aspect_pct", "construction", "rim_in", "load_index", "load_kg", "speed_symbol", "speed_kmh", "dot_week", "dot_year", "age_years", "confidence"],
+  "additionalProperties": true,
+  "$defs": {
+    "nint": {"type": ["integer", "null"]},
+    "nnum": {"type": ["number", "null"]},
+    "nstr": {"type": ["string", "null"]}
+  },
+  "properties": {
+    "schema": {"const": "rodi.tyre.v1"},
+    "level": {"enum": [1, 2]},
+    "element": {"type": "string", "description": "Element id: line id / csv id for L1, file stem or sub-directory name for L2."},
+    "ok": {"type": "boolean", "description": "false when nothing usable was decoded; error then says why. Exit code stays 0."},
+    "error": {"type": "string"},
+    "elapsed_ms": {"type": "integer"},
+    "source": {"enum": ["text", "ocr", "ocr+vlm", "vlm", "manual"]},
+    "images": {"type": "array", "items": {"type": "string"}},
+    "raw_text": {"$ref": "#/$defs/nstr", "description": "Input text (L1) or the chosen OCR string (L2)."},
+    "normalized": {"$ref": "#/$defs/nstr", "description": "Canonical form, e.g. '205/55 R16 91V DOT 3423'."},
+    "tyre_class": {"enum": ["P", "LT", "C", null], "description": "P/LT prefix or C (commercial) suffix after the rim."},
+    "width_mm": {"$ref": "#/$defs/nint"},
+    "aspect_pct": {"$ref": "#/$defs/nint"},
+    "construction": {"enum": ["R", "D", "B", null], "description": "R radial, D diagonal, B bias-belted. 'ZR' is R plus zr=true."},
+    "zr": {"type": "boolean"},
+    "rim_in": {"$ref": "#/$defs/nnum"},
+    "load_index": {"$ref": "#/$defs/nint"},
+    "load_index_dual": {"$ref": "#/$defs/nint", "description": "Second index of a dual marking like 109/107 (twin fitment)."},
+    "load_kg": {"$ref": "#/$defs/nint"},
+    "load_kg_dual": {"$ref": "#/$defs/nint"},
+    "speed_symbol": {"$ref": "#/$defs/nstr"},
+    "speed_kmh": {"$ref": "#/$defs/nint", "description": "Max speed for the symbol. For ZR without symbol: 240 with speed_open_ended=true."},
+    "speed_open_ended": {"type": "boolean", "description": "true for '(Y)' (>300) and bare 'ZR' (>240)."},
+    "dot_raw": {"$ref": "#/$defs/nstr"},
+    "dot_week": {"$ref": "#/$defs/nint"},
+    "dot_year": {"$ref": "#/$defs/nint"},
+    "manufactured_on": {"$ref": "#/$defs/nstr", "description": "Monday of ISO week dot_week of dot_year, YYYY-MM-DD."},
+    "age_years": {"$ref": "#/$defs/nint", "description": "Completed years between manufactured_on and --ref-date."},
+    "age_months": {"$ref": "#/$defs/nint"},
+    "flags": {"type": "array", "items": {"enum": ["XL", "RF", "RFT", "M+S", "3PMSF", "C"]}},
+    "warnings": {"type": "array", "items": {"type": "string"}, "description": "Machine codes, e.g. DOT_IN_FUTURE, DOT_WEEK_INVALID, PRE_2000_DOT, LOAD_INDEX_UNKNOWN, NO_DOT."},
+    "confidence": {"$ref": "#/$defs/nnum", "description": "0..1 overall. L1 well-formed input = 1."},
+    "fields_confidence": {
+      "type": "object",
+      "properties": {"size": {"type": "number"}, "load_speed": {"type": "number"}, "dot": {"type": "number"}},
+      "additionalProperties": {"type": "number"}
+    },
+    "candidates": {
+      "type": "array",
+      "description": "L2 only: OCR candidates considered, best first.",
+      "items": {
+        "type": "object",
+        "required": ["text", "score"],
+        "properties": {"text": {"type": "string"}, "score": {"type": "number"}, "variant": {"type": "string"}, "image": {"type": "string"}}
+      }
+    }
+  }
+}

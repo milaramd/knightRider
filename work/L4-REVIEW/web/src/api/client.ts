@@ -1,0 +1,82 @@
+import type { CapturedFile } from "../capture/CaptureProvider";
+import type {
+  FinalizeResult,
+  Inspection,
+  InspectionAggregate,
+  MediaKind,
+  PublicReport,
+  SSEEventType,
+  TyreResult,
+  WheelPos,
+} from "./types";
+
+const BASE = "/api/v1";
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(body.error ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  createInspection: (plate: string, kind: "CHECKIN" | "CHECKOUT" = "CHECKIN", checkin_id?: string) =>
+    fetch(`${BASE}/inspections`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plate, kind, checkin_id }),
+    }).then(json<Inspection>),
+
+  getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
+
+  decodeTyre: (text: string) =>
+    fetch(`${BASE}/decode/tyre`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    }).then(json<TyreResult>),
+
+  /** L4: customer page data. Token = 26-char base32 (or demo-<name> with RODI_DEMO_DIR). */
+  getPublicReport: (token: string) =>
+    fetch(`${BASE}/public/${encodeURIComponent(token)}`, { cache: "no-store" }).then(json<PublicReport>),
+
+  /** L4: freeze the customer report and get the public link for the QR. */
+  finalize: (id: string) => fetch(`${BASE}/inspections/${id}/finalize`, { method: "POST" }).then(json<FinalizeResult>),
+
+  /** Plain multipart (P0). XHR instead of fetch so the UI gets upload progress. */
+  uploadMedia(
+    id: string,
+    file: CapturedFile,
+    meta: { kind: MediaKind; wheel_pos?: WheelPos; zone_hint?: "INNER" | "CENTER" | "OUTER" },
+    onProgress?: (fraction: number) => void,
+  ): Promise<{ media: { id: string }; job_id: number; url: string }> {
+    const fd = new FormData();
+    fd.set("kind", meta.kind);
+    if (meta.wheel_pos) fd.set("wheel_pos", meta.wheel_pos);
+    if (meta.zone_hint) fd.set("zone_hint", meta.zone_hint);
+    if (file.quality) fd.set("quality", JSON.stringify(file.quality));
+    fd.set("file", file.blob, file.name); // file last: server streams it
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${BASE}/inspections/${id}/media`);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.onload = () =>
+        xhr.status < 300 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(xhr.responseText));
+      xhr.onerror = () => reject(new Error("network error"));
+      xhr.send(fd);
+    });
+  },
+};
+
+/** SSE subscription; EventSource reconnects and sends Last-Event-ID by itself. */
+export function subscribe(
+  inspectionId: string,
+  handlers: Partial<Record<SSEEventType, (data: unknown) => void>>,
+): () => void {
+  const es = new EventSource(`${BASE}/inspections/${inspectionId}/events`);
+  for (const [type, fn] of Object.entries(handlers)) {
+    es.addEventListener(type, (e) => fn?.(JSON.parse((e as MessageEvent).data)));
+  }
+  return () => es.close();
+}

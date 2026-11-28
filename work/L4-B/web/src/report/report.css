@@ -1,0 +1,110 @@
+/* L4 option B — customer page (/r/:token) and Deliver screen. Mobile-first (390 px). */
+.app-customer main { padding: 0; max-width: 34rem; }
+.app-customer { background: #f4f4f2; color: #161616; color-scheme: light; }
+
+.cr { padding: 1rem 1rem 2rem; font-size: 16px; line-height: 1.45; }
+.cr h1 { font-size: 1.7rem; margin: 0.1rem 0 0; letter-spacing: 0.02em; }
+.cr h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.cr-brand { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: #666; }
+.cr-sub { color: #555; font-size: 0.9rem; }
+.cr-loading { color: #666; }
+.muted { color: #666; }
+.small { font-size: 0.82rem; }
+
+.banner { margin: 0.8rem 0 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: #fff6d6; color: #5c4700; font-size: 0.85rem; border: 1px solid #ecd98b; }
+
+/* tones: traffic light + unknown. Text labels always accompany colour (colour-blind safe). */
+.tone-ok { --c: #1f9d55; --bg: #e3f4ea; --fg: #0f5130; }
+.tone-plan { --c: #d4a300; --bg: #fbf1cf; --fg: #5c4700; }
+.tone-change { --c: #e67e22; --bg: #fde7d3; --fg: #7a3c06; }
+.tone-illegal { --c: #d0312d; --bg: #fbdedd; --fg: #7d1512; }
+.tone-unknown { --c: #8a8a8a; --bg: #ececec; --fg: #333; }
+
+.headline { margin: 0.9rem 0; padding: 0.9rem 1rem; border-radius: 0.9rem; background: var(--bg); color: var(--fg); border-left: 8px solid var(--c); }
+.headline-status { font-size: 1.45rem; font-weight: 800; }
+.headline-text { font-size: 1.02rem; font-weight: 600; margin-top: 0.15rem; }
+
+.card { background: #fff; border-radius: 0.9rem; padding: 0.9rem 1rem; margin: 0.8rem 0; box-shadow: 0 1px 2px #0001; }
+.hint { margin: -0.2rem 0 0.2rem; color: #666; font-size: 0.85rem; }
+
+.chip { display: inline-block; padding: 0.12rem 0.6rem; border-radius: 1rem; background: var(--c); color: #fff; font-weight: 700; font-size: 0.8rem; white-space: nowrap; }
+.tone-plan.chip { color: #2b2100; }
+
+/* car diagram */
+.car { display: block; width: 100%; max-width: 16rem; margin: 0 auto; touch-action: manipulation; }
+.car-body { fill: #e7e7e4; stroke: #b9b9b4; stroke-width: 2; }
+.car-glass { fill: #cfd8de; }
+.car-roof { fill: #dcdcd8; }
+.car-front { font-size: 11px; fill: #777; font-weight: 700; letter-spacing: 0.08em; }
+.car-side { font-size: 10px; fill: #888; letter-spacing: 0.05em; }
+.tyre { cursor: pointer; outline: none; }
+.tyre .hit { fill: transparent; }
+.tyre-shape { fill: var(--c); stroke: #222; stroke-width: 2; }
+.tyre.selected .tyre-shape { stroke: #000; stroke-width: 5; }
+.tyre:focus-visible .tyre-shape { stroke: #2563eb; stroke-width: 5; }
+.tyre-mm { font-size: 17px; font-weight: 800; fill: #161616; }
+.tyre-label { font-size: 12.5px; font-weight: 700; fill: var(--fg); }
+
+/* wheel detail */
+.wheel { margin-top: 0.6rem; padding-top: 0.7rem; border-top: 1px solid #eee; }
+.wheel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; }
+.wheel p { margin: 0.25rem 0; }
+.wheel-wear { font-size: 0.95rem; }
+.badge { display: inline-block; font-size: 0.8rem; background: #f0f0ee; border-radius: 0.4rem; padding: 0.15rem 0.5rem; color: #444; }
+.zones { display: block; width: 100%; max-width: 22rem; margin: 0 auto; }
+.zones .bar { fill: var(--c); }
+.zones .bar-missing { fill: none; stroke: #aaa; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.zones .bar-value { font-size: 14px; font-weight: 800; fill: #161616; }
+.zones .bar-label { font-size: 12px; fill: #555; }
+.zones .base { stroke: #333; stroke-width: 1.5; }
+.zones .thr { stroke-width: 1; stroke-dasharray: 3 3; }
+.zones .thr-4 { stroke: #d4a300; } .zones .thr-3 { stroke: #e67e22; } .zones .thr-16 { stroke: #d0312d; }
+.zones .thr-label { font-size: 10px; fill: #777; }
+.zones .thr-new { stroke: #1f9d55; stroke-width: 1; stroke-dasharray: 2 4; }
+
+/* recommendations */
+.recs { list-style: none; padding: 0; margin: 0; }
+.rec { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.6rem 0.7rem; border-radius: 0.6rem; margin-bottom: 0.45rem; background: #f7f7f5; border-left: 5px solid #bbb; }
+.rec-prio { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; color: #555; }
+.prio-urgent { border-left-color: #d0312d; background: #fdeceb; } .prio-urgent .rec-prio { color: #a01d19; }
+.prio-action { border-left-color: #e67e22; } .prio-action .rec-prio { color: #9a4a06; }
+.prio-advice { border-left-color: #d4a300; }
+.prio-info { border-left-color: #9aa5ad; }
+
+.meaning p { margin: 0; font-size: 1rem; }
+.legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.legend li { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; font-size: 0.92rem; }
+.legend .chip { justify-self: start; }
+
+.actions { display: grid; gap: 0.5rem; margin: 1rem 0; }
+.btn-secondary { display: block; text-align: center; text-decoration: none; font-size: 1rem; padding: 0.85rem 1rem; border-radius: 0.6rem; border: 1px solid #c9c9c4; background: #fff; color: #161616; min-height: 3rem; cursor: pointer; }
+.cr-foot { color: #666; font-size: 0.8rem; margin-top: 1rem; }
+.cr-foot p { margin: 0.3rem 0; }
+
+.print-only { display: none; }
+.print-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.print-table th, .print-table td { text-align: left; padding: 0.3rem; border-bottom: 1px solid #ddd; }
+.print-table td:not(:first-child) { white-space: nowrap; }
+
+/* Deliver screen (receptionist) */
+.deliver h2 { margin-top: 0; }
+.deliver-recs { padding-left: 1.1rem; margin: 0 0 0.8rem; }
+.deliver-recs li { margin: 0.25rem 0; }
+.qr-box { display: flex; flex-direction: column; align-items: center; background: #fff; border-radius: 0.9rem; padding: 1rem; border: 1px solid #ddd; color: #222; }
+.qr-box p { margin: 0.4rem 0 0; }
+.deliver-actions { display: grid; gap: 0.5rem; margin: 0.9rem 0 0.4rem; }
+.deliver-actions .btn { display: block; text-align: center; text-decoration: none; }
+.link-text { word-break: break-all; }
+.error { color: #b3261e; }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .app-customer, .app-customer main { background: #fff; max-width: none; }
+  .no-print, .actions, .hint { display: none !important; }
+  .print-only { display: block; }
+  .cr { padding: 0; font-size: 12px; }
+  .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; padding: 0.6rem 0.8rem; margin: 0.5rem 0; }
+  .car { max-width: 12rem; }
+  .wheel { display: none; } /* the print table shows all four wheels instead */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

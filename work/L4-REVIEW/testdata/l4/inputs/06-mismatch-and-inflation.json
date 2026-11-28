@@ -1,0 +1,75 @@
+{
+ "schema": "rodi.report-input.v1",
+ "vehicle": {
+  "plate": "0005 TST",
+  "make_model": "Ford Focus",
+  "color": "Negro",
+  "centre": "Lleida"
+ },
+ "wheels": {
+  "FL": {
+   "inner_mm": 5.5,
+   "center_mm": 5.6,
+   "outer_mm": 5.4,
+   "source": "MANUAL",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text"
+   }
+  },
+  "FR": {
+   "inner_mm": 6.6,
+   "center_mm": 5.3,
+   "outer_mm": 6.5,
+   "source": "MANUAL",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text"
+   }
+  },
+  "RL": {
+   "inner_mm": 4.6,
+   "center_mm": 6.1,
+   "outer_mm": 4.8,
+   "source": "MANUAL",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text"
+   }
+  },
+  "RR": {
+   "inner_mm": 5.9,
+   "center_mm": 6.0,
+   "outer_mm": 5.8,
+   "source": "MANUAL",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "H",
+    "source": "text"
+   }
+  }
+ }
+}

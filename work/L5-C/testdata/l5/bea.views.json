@@ -1,0 +1,56 @@
+{
+ "video": "bea.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "hand, from 1 fps frames (Read), L5-C agent 2026-11-28",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CW",
+ "step_s": 1,
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 2,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 3,
+   "t_end_s": 4,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 5,
+   "t_end_s": 7,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 8,
+   "t_end_s": 8,
+   "view": null
+  },
+  {
+   "t_start_s": 9,
+   "t_end_s": 14,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 15,
+   "t_end_s": 16,
+   "view": "REAR_RIGHT"
+  },
+  {
+   "t_start_s": 17,
+   "t_end_s": 19,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 20,
+   "t_end_s": 20,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 21,
+   "t_end_s": 26,
+   "view": "LEFT"
+  }
+ ],
+ "notes": "t=8 s: a parking pillar fills the frame (excluded). Labels follow the vehicle frame (PDF), not bea.txt."
+}

@@ -1,0 +1,17 @@
+/bin/
+/out/
+/data/
+/calib/*.local.json
+web/node_modules/
+web/dist/
+web/android/
+worker/.venv/
+worker/models/
+__pycache__/
+*.pyc
+.env
+# RODI data must never be committed (HackEPS rule). Keep inputs outside the repo.
+*.mp4
+*.mov
+*.webm
+.pytest_cache/

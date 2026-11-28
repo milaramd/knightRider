@@ -1,0 +1,7 @@
+# L3 bench gauge labels (docs/03-levels/L3/A.md, Bake-off). One row per tyre x zone.
+# zone: INNER (towards the car / no DOT) | CENTER (bench rule: middle groove; 4 grooves = 2nd from INNER) | OUTER (DOT side)
+# gauge*_mm: 3 independent readings at the chalk mark S1, gauge re-seated each time, never on a TWI bar. Decimal comma or point.
+tyre_id,zone,gauge1_mm,gauge2_mm,gauge3_mm,tyre_size,notes
+t01,INNER,,,,205/55R16,
+t01,CENTER,,,,205/55R16,
+t01,OUTER,,,,205/55R16,

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe de inspección de entrada · {{.Plate}}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Fira Sans", "Segoe UI", system-ui, sans-serif; color: #1d2430; font-size: 10.5pt; background: #eee; }
+  .page { width: 210mm; height: 297mm; padding: 14mm 16mm 12mm; margin: 0 auto 8mm; background: #fff; position: relative; page-break-after: always; overflow: hidden; }
+  .page:last-child { page-break-after: auto; }
+  @media print { body { background: #fff; } .page { margin: 0; } }
+  .hdr { display: flex; justify-content: space-between; border-bottom: 1px solid #d5d9e0; padding-bottom: 2mm; font-size: 8.5pt; }
+  .hdr b { letter-spacing: .02em; } .hdr span { color: #7a8494; }
+  .ftr { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; border-top: 1px solid #d5d9e0; padding-top: 2mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: #7a8494; }
+  h1 { font-size: 19pt; margin: 9mm 0 1mm; } .sub { color: #7a8494; margin: 0 0 6mm; }
+  h2 { font-size: 12.5pt; margin: 6mm 0 2mm; }
+  table.meta { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  table.meta td { border-bottom: 1px solid #e3e6eb; padding: 2.4mm 2mm; vertical-align: top; }
+  table.meta td.k { color: #7a8494; font-size: 8pt; width: 18%; font-weight: 600; }
+  .blank { display: inline-block; width: 45mm; border-bottom: 1px solid #b9bfc9; }
+  .cols { display: flex; gap: 7mm; } .cols > .main { flex: 1; } .cols > .side { width: 52mm; }
+  table.items { width: 100%; border-collapse: collapse; font-size: 9pt; margin-top: 3mm; }
+  table.items th { background: #f2f4f7; text-align: left; padding: 2mm; font-size: 8pt; }
+  table.items td { border-bottom: 1px solid #e3e6eb; padding: 2mm; }
+  .conf { color: #d0312d; } .pend { color: #b58a00; }
+  .nodmg { color: #7a8494; font-size: 8.5pt; margin-top: 3mm; }
+  .cover { width: 100%; height: 58mm; object-fit: cover; border-radius: 1mm; display: block; }
+  .legend { font-size: 7.5pt; color: #7a8494; margin-top: 1.5mm; }
+  .card { display: flex; gap: 4mm; border-bottom: 1px solid #e3e6eb; padding: 4mm 0; }
+  .ov, .zm { position: relative; height: 62mm; aspect-ratio: {{.Aspect}}; background: #ddd center/cover no-repeat; overflow: hidden; flex: none; }
+  .ov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .zm { aspect-ratio: {{.Aspect}}; }
+  .ring { position: absolute; width: 14mm; height: 14mm; margin: -7mm 0 0 -7mm; border: .6mm solid #d0312d; border-radius: 50%; }
+  .zm .ring { width: 34mm; height: 24mm; margin: -12mm 0 0 -17mm; }
+  .tag { position: absolute; right: -3mm; top: -3mm; background: #d0312d; color: #fff; border-radius: 50%; width: 5mm; height: 5mm; font-size: 7pt; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .txt h3 { margin: 0 0 1.5mm; font-size: 11pt; } .txt h3 .n { color: #d0312d; }
+  .txt p { margin: 0 0 2mm; } .cap { color: #7a8494; font-size: 8pt; }
+  .noimg { height: 62mm; width: 80mm; display: flex; align-items: center; justify-content: center; color: #7a8494; border: 1px dashed #c5cad3; font-size: 8.5pt; text-align: center; padding: 4mm; }
+  .chk { display: flex; align-items: center; gap: 3mm; margin: 2.5mm 0; } .box { width: 4.5mm; height: 4.5mm; border: .4mm solid #1d2430; }
+  .line { border-bottom: 1px solid #c5cad3; height: 8mm; }
+  .sign { display: flex; gap: 6mm; margin-top: 8mm; } .sign > div { flex: 1; border: 1px solid #c5cad3; }
+  .sign h4 { margin: 0; background: #f2f4f7; padding: 2mm; font-size: 8.5pt; } .sign .f { border-top: 1px solid #c5cad3; padding: 1.5mm 2mm 9mm; font-size: 7.5pt; color: #7a8494; font-weight: 600; }
+  .sign .f.big { padding-bottom: 32mm; }
+  svg.diag text { font-family: inherit; }
+</style>
+</head>
+<body>
+{{define "hdr"}}<div class="hdr"><b>RODI MOTOR SERVICES</b><span>Informe de inspección de entrada · {{.}}</span></div>{{end}}
+{{define "ftr"}}<div class="ftr"><span>Documento generado a partir del vídeo de inspección 360° del vehículo.</span><span>Página {{.}}</span></div>{{end}}
+
+<section class="page">
+  {{template "hdr" .Plate}}
+  <h1>Informe de estado del vehículo</h1>
+  <p class="sub">Revisión exterior a la entrada en taller</p>
+  <table class="meta">
+    <tr><td class="k">Matrícula</td><td>{{.Plate}}</td><td class="k">Fecha del informe</td><td>{{.Date}}</td></tr>
+    <tr><td class="k">Vehículo</td><td>{{if .Vehicle}}{{.Vehicle}}{{else}}<span class="blank"></span>{{end}}</td><td class="k">Nº de orden</td><td><span class="blank"></span></td></tr>
+    <tr><td class="k">Color</td><td>{{if .Color}}{{.Color}}{{else}}<span class="blank"></span>{{end}}</td><td class="k">Kilómetros</td><td><span class="blank"></span></td></tr>
+    <tr><td class="k">Cliente</td><td><span class="blank"></span></td><td class="k">Centro</td><td><span class="blank"></span></td></tr>
+  </table>
+  <div class="cols">
+    <div class="main">
+      <h2>Resumen</h2>
+      <p>{{.In.SummaryES}}</p>
+      {{if .Rows}}
+      <table class="items">
+        <tr><th style="width:9mm">Nº</th><th>Zona</th><th style="width:30mm">Estado</th></tr>
+        {{range .Rows}}<tr><td><b>{{.N}}</b></td><td>{{.ZoneLabelES}}</td><td class="{{.StatusCls}}">{{.StatusES}}</td></tr>{{end}}
+      </table>
+      {{end}}
+      {{if .NoDamage}}<p class="nodmg">Sin daños apreciables en: {{.NoDamage}}.</p>{{end}}
+      {{range .Notes}}<p class="nodmg">{{.}}</p>{{end}}
+    </div>
+    <div class="side">
+      {{if .Cover}}<img class="cover" src="{{.Cover}}" alt="Vista general">{{end}}
+      <svg class="diag" viewBox="0 0 120 236" width="100%" style="max-height:92mm;margin-top:3mm" role="img" aria-label="Diagrama del vehículo visto desde arriba">
+        <text x="60" y="8" text-anchor="middle" font-size="7" fill="#7a8494">DELANTE</text>
+        <text x="6" y="122" font-size="6.5" fill="#7a8494" transform="rotate(-90 6 122)" text-anchor="middle">IZQ · conductor</text>
+        <text x="116" y="122" font-size="6.5" fill="#7a8494" transform="rotate(90 116 122)" text-anchor="middle">DER</text>
+        <rect x="20" y="14" width="80" height="200" rx="22" fill="#f2f4f7" stroke="#9aa3b1"/>
+        <path d="M30 74 Q60 62 90 74 L86 92 Q60 84 34 92 Z" fill="#dfe3ea" stroke="#9aa3b1"/>
+        <path d="M34 168 Q60 176 86 168 L90 184 Q60 194 30 184 Z" fill="#dfe3ea" stroke="#9aa3b1"/>
+        <rect x="14" y="52" width="7" height="20" rx="2" fill="#9aa3b1"/><rect x="99" y="52" width="7" height="20" rx="2" fill="#9aa3b1"/>
+        <rect x="14" y="164" width="7" height="20" rx="2" fill="#9aa3b1"/><rect x="99" y="164" width="7" height="20" rx="2" fill="#9aa3b1"/>
+        {{range .Pins}}{{if .Diagram}}<g>
+          <circle cx="{{printf "%.1f" (diagX .PinX)}}" cy="{{printf "%.1f" (diagY .PinY)}}" r="5.5" fill="{{if eq .StatusCls "conf"}}#d0312d{{else}}#b58a00{{end}}"/>
+          <text x="{{printf "%.1f" (diagX .PinX)}}" y="{{printf "%.1f" (diagY .PinY)}}" dy="2.3" text-anchor="middle" font-size="6.5" font-weight="700" fill="#fff">{{.N}}</text>
+        </g>{{end}}{{end}}
+      </svg>
+      <p class="legend">{{.SideLegend}} <span class="conf">●</span> Confirmado · <span class="pend">●</span> Pendiente de verificar</p>
+    </div>
+  </div>
+  {{template "ftr" 1}}
+</section>
+
+{{range .Details}}
+<section class="page">
+  {{template "hdr" $.Plate}}
+  <h2 style="margin-top:5mm">{{.Title}}</h2>
+  {{range .Rows}}
+  <div class="card">
+    {{if .HasImage}}
+      {{if .HasBBox}}
+      <div class="ov"><img src="{{.Overview}}" alt="Vista general {{.N}}"><div class="ring" style="{{.CircleOv}}"><span class="tag">{{.N}}</span></div></div>
+      <div class="zm" style="{{.CropStyle}}"><div class="ring" style="{{.CircleZoom}}"><span class="tag">{{.N}}</span></div></div>
+      {{else}}
+      <div class="ov"><img src="{{.Overview}}" alt="Vista general {{.N}}"></div>
+      <div class="noimg" style="width:36mm">Zona no marcada en el fotograma.<br>Fotograma del sector ({{printf "%.0f" .Evidence.FrameTS}} s).</div>
+      {{end}}
+    {{else}}
+      <div class="noimg">Sin fotograma asociado.<br>Añadido en la revisión ({{printf "%.0f" .TStartS}} s del vídeo).</div>
+    {{end}}
+    <div class="txt">
+      <h3><span class="n">{{.N}}</span> {{.ZoneLabelES}}</h3>
+      <p>{{.DescriptionES}}</p>
+      <p><b>Estado:</b> <span class="{{.StatusCls}}"><b>{{.StatusES}}</b></span></p>
+      {{if .HasBBox}}<p class="cap">Izquierda: vista general. Derecha: ampliación de la zona.</p>{{end}}
+    </div>
+  </div>
+  {{end}}
+  {{template "ftr" .N}}
+</section>
+{{end}}
+
+<section class="page">
+  {{template "hdr" .Plate}}
+  <h2 style="margin-top:5mm">Conformidad del cliente</h2>
+  <p>El cliente declara haber revisado el vehículo junto al personal de Rodi Motor Services y está conforme con el estado descrito en este informe a la entrada en taller. Cualquier desperfecto no recogido aquí deberá indicarse en el apartado de observaciones antes de firmar.</p>
+  <div class="chk"><span class="box"></span> Conforme con el informe</div>
+  <div class="chk"><span class="box"></span> Conforme con observaciones (indicadas abajo)</div>
+  <p class="cap" style="margin-top:5mm"><b>Observaciones</b></p>
+  <div class="line"></div><div class="line"></div><div class="line"></div><div class="line"></div>
+  <div class="sign">
+    <div><h4>Cliente</h4><div class="f">Nombre y apellidos</div><div class="f">DNI / NIE</div><div class="f">Fecha</div><div class="f big">Firma</div></div>
+    <div><h4>Recepción · Rodi Motor Services</h4><div class="f">Nombre y apellidos</div><div class="f">DNI / NIE</div><div class="f">Fecha</div><div class="f big">Firma</div></div>
+  </div>
+  {{template "ftr" .SignPage}}
+</section>
+</body>
+</html>

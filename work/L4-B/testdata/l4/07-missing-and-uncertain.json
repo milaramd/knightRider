@@ -1,0 +1,10 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "PLAN", "codes": ["AXLE_REAR_PLAN", "TREAD_NOT_MEASURED", "LOW_CONFIDENCE_MEASUREMENT", "STATUS_BORDERLINE"]},
+  "vehicle": {"plate": "6666 HHH", "make_model": "Dacia Sandero"},
+  "wheels": {
+    "FR": {"inner_mm": 5.0, "center_mm": 5.2, "outer_mm": 5.1, "source": "AUTO", "confidence": 0.3},
+    "RL": {"inner_mm": 3.3, "center_mm": 3.4, "outer_mm": 3.2, "source": "AUTO", "confidence": 0.9},
+    "RR": {"mm": 3.6, "source": "GAUGE"}
+  }
+}

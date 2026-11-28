@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/compare.v1.json",
+  "title": "rodi.compare.v1 — L5 extra: check-in vs check-out",
+  "type": "object",
+  "required": ["schema", "ok", "checkin", "checkout", "new", "existing", "not_seen"],
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": ["checkout_n", "part", "side"],
+      "properties": {
+        "checkout_n": {"type": ["integer", "null"]},
+        "checkin_n": {"type": ["integer", "null"]},
+        "part": {"type": "string"},
+        "side": {"type": "string"},
+        "type": {"type": "string"},
+        "match_score": {"type": ["number", "null"]},
+        "checkin_frame": {"type": ["string", "null"]},
+        "checkout_frame": {"type": ["string", "null"]},
+        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"]}
+      }
+    }
+  },
+  "properties": {
+    "schema": {"const": "rodi.compare.v1"},
+    "ok": {"type": "boolean"},
+    "error": {"type": "string"},
+    "checkin": {"type": "string", "description": "Element id or inspection id of the entry video."},
+    "checkout": {"type": "string"},
+    "new": {"type": "array", "items": {"$ref": "#/$defs/item"}, "description": "Possible new damage ('Posible daño nuevo')."},
+    "existing": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+    "not_seen": {"type": "array", "items": {"$ref": "#/$defs/item"}, "description": "In check-in, not seen at check-out (occlusion, not a repair)."}
+  }
+}

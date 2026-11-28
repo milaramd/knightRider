@@ -1,0 +1,40 @@
+{"canonical":"205/55 R16 91V","input":"205/55R1691V","warn":""}
+{"canonical":"205/55 R16","input":"205 55 16","warn":"CONSTRUCTION_ASSUMED_R"}
+{"canonical":"205/55 R16 91V","input":"205/55 16 91V","warn":"CONSTRUCTION_ASSUMED_R"}
+{"canonical":"DOT 3423","input":"DOT3423","warn":""}
+{"canonical":"","input":"R16C","warn":"NOTHING_DECODED"}
+{"canonical":"215/65 R16C 109/107R","input":"215/65R16C 109/107R","warn":""}
+{"canonical":"LT245/75 R16 120/116S","input":"LT245/75R16 120/116S","warn":""}
+{"canonical":"205/55 R16 91V","input":"205/55 R16 91 V","warn":""}
+{"canonical":"205/55 R16 91V XL DOT 4521","input":"205/55 r16 91v xl dot 4521","warn":""}
+{"canonical":"205/55 R16 91V","input":"2O5/55 R16 91V","warn":"REPAIRED"}
+{"canonical":"205/55 R16 91V","input":"205/55 R16 9IV","warn":"REPAIRED"}
+{"canonical":"205/55 R16 91V","input":"205/S5 R16 91V","warn":"REPAIRED"}
+{"canonical":"205/55 R16 91V DOT 3423","input":"205/55 R16 91V DOT 34Z3","warn":"REPAIRED"}
+{"canonical":"205/55 R16 91V","input":"205/55 R16 91V ### ZZZ","warn":"JUNK_IGNORED"}
+{"canonical":"205/55 R16 91V DOT 3423","input":"MICHELIN PRIMACY 4 205/55 R16 91V DOT 3423","warn":"JUNK_IGNORED"}
+{"canonical":"205/55 R16 91V","input":"205/55 R16 91V TUBELESS","warn":""}
+{"canonical":"205/55 R16 91V","input":"20555R16 91V","warn":"SIZE_SEPARATOR_MISSING"}
+{"canonical":"205/55 R16 91V","input":"205 55 R16 91V","warn":"SIZE_SEPARATOR_MISSING"}
+{"canonical":"225/45 ZR17 94W","input":"225/45ZR17 94W","warn":""}
+{"canonical":"225/45 ZR17","input":"225/45 ZR17","warn":"ZR_NO_SPEED_SYMBOL"}
+{"canonical":"235/40 ZR18 (95Y)","input":"235/40 ZR18 95(Y)","warn":""}
+{"canonical":"205/55 R16 91V M+S 3PMSF","input":"205/55 R16 91V M+S 3PMSF","warn":""}
+{"canonical":"205/55 R16 91V M+S","input":"205/55 R16 91V M/S","warn":""}
+{"canonical":"225/50 R17 98W XL","input":"225/50 R17 98W EXTRA LOAD","warn":""}
+{"canonical":"225/50 R17 94W RFT","input":"225/50 R17 94W RUNFLAT","warn":""}
+{"canonical":"205/55 R16 91V DOT 3423","input":"205/55 R16 91V 3423","warn":"DOT_PREFIX_MISSING"}
+{"canonical":"205/55 R16 91V DOT 3423","input":"DOT 3423 205/55 R16 91V","warn":"FIELDS_OUT_OF_ORDER"}
+{"canonical":"205/55 R16 99V","input":"205/55 R16 99V","warn":""}
+{"canonical":"205/55 R16 59V","input":"205/55 R16 59V","warn":"LOAD_INDEX_UNKNOWN"}
+{"canonical":"205/55 R16 91V DOT 0023","input":"205/55 R16 91V DOT 0023","warn":"DOT_WEEK_INVALID"}
+{"canonical":"205/55 R16 91V DOT 3427","input":"205/55 R16 91V DOT 3427","warn":"DOT_IN_FUTURE"}
+{"canonical":"205/55 R16 91V DOT 3423","input":"205/55 R16 91V DOT EJ 3H 8C9X 3423","warn":""}
+{"canonical":"205/55 R16 91V","input":"  205／55   R16\t91V  ","warn":""}
+{"canonical":"P215/65 R15 95H","input":"P215/65R15 95H","warn":""}
+{"canonical":"","input":"6.00-16","warn":"NOTHING_DECODED"}
+{"canonical":"91V","input":"91V","warn":"SIZE_UNPARSED"}
+{"canonical":"","input":"hello world","warn":"NOTHING_DECODED"}
+{"canonical":"","input":"","warn":"NOTHING_DECODED"}
+{"canonical":"185/65 R15 88T XL RF","input":"185/65R15 88T XL RF","warn":""}
+{"canonical":"195/75 R16C 107/105R","input":"195/75R16C 107/105R","warn":""}

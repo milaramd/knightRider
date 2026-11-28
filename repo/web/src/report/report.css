@@ -1,0 +1,117 @@
+/* L4 — customer page (/r/:token) and Deliver screen. Mobile-first (390 px).
+   Screen: glassyWeb dark glass (docs/02-unified/DESIGN-GLASS.md). Print: plain white A4.
+   Tones (.tone-*, .tone-pill) live in src/theme/rodi-glass.css. */
+
+/* ===== Customer page shell ===== */
+.app-customer > main { max-width: 34rem; padding-top: max(var(--sp-4), env(safe-area-inset-top)); }
+.cr { display: flex; flex-direction: column; gap: var(--sp-4); line-height: var(--lh-body); }
+.cr.cr-loading { flex-direction: row; align-items: center; gap: var(--sp-3); color: var(--text-secondary); }
+.cr h1 { font-size: clamp(1.75rem, 7vw, 2.25rem); margin: var(--sp-2) 0 0; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.cr h2 { font-size: var(--fs-h4, 1.125rem); margin: 0 0 var(--sp-3); }
+.cr-head { padding: var(--sp-5) var(--sp-6); }
+.cr-brand { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+  text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-tertiary); }
+.cr-brand .brand-mark { width: 22px; height: 22px; border-radius: 7px; }
+.cr-brand .rodi-mark::after { font-size: 12px; }
+.cr-sub { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: var(--sp-1); }
+.banner { margin: 0; }
+
+/* ===== Headline (overall status) ===== */
+.headline { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, var(--glass-edge)), inset 4px 0 0 var(--c), var(--glass-shadow); }
+.headline-text { font-size: 1.0625rem; font-weight: var(--fw-semibold); color: var(--text); }
+
+/* ===== Car diagram (L4) ===== */
+.car { display: block; width: 100%; max-width: 17rem; margin: 0 auto; touch-action: manipulation; overflow: visible; }
+.car-body { fill: var(--glass-inset-hover); stroke: var(--separator); stroke-width: 2; }
+.car-glass { fill: color-mix(in srgb, var(--text) 10%, transparent); }
+.car-roof { fill: var(--glass-inset); }
+.car-front { font-size: 11px; fill: var(--text-tertiary); font-weight: 700; letter-spacing: .08em; }
+.car-side { font-size: 10px; fill: var(--text-tertiary); letter-spacing: .05em; }
+.tyre { cursor: pointer; outline: none; }
+.tyre .hit { fill: transparent; }
+.tyre-shape { fill: var(--c); stroke: color-mix(in srgb, var(--c) 40%, #000); stroke-width: 2; transition: filter var(--dur-base); }
+.tyre.selected .tyre-shape { stroke: var(--text); stroke-width: 4; filter: drop-shadow(0 0 8px var(--c)); }
+.tyre:focus-visible .tyre-shape { stroke: rgb(var(--accent-rgb)); stroke-width: 5; }
+.tyre-mm { font-size: 17px; font-weight: 800; fill: var(--text); font-variant-numeric: tabular-nums; }
+.tyre-label { font-size: 12.5px; font-weight: 700; fill: var(--text-secondary); }
+
+/* ===== Wheel detail ===== */
+.wheel { margin-top: var(--sp-4); padding: var(--sp-4); border-radius: var(--r-lg); }
+.wheel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.wheel p { margin: var(--sp-1) 0; }
+.wheel-min { font-size: var(--fs-sm); color: var(--text-secondary); }
+.wheel-min strong { color: var(--text); font-size: var(--fs-body); }
+.wheel-wear { font-size: var(--fs-sm); color: var(--text-secondary); }
+.wheel .badge { margin-top: var(--sp-2); }
+.cr .hint { margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); }
+
+/* Zone bars */
+.zones { display: block; width: 100%; max-width: 22rem; margin: var(--sp-2) auto; overflow: visible; }
+.zones .bar { fill: var(--c); }
+.zones .bar-missing { fill: none; stroke: var(--text-tertiary); stroke-dasharray: 5 4; stroke-width: 1.5; }
+.zones .bar-value { font-size: 14px; font-weight: 800; fill: var(--text); font-variant-numeric: tabular-nums; }
+.zones .bar-label { font-size: 12px; fill: var(--text-secondary); }
+.zones .base { stroke: var(--text-tertiary); stroke-width: 1.5; }
+.zones .thr { stroke-width: 1; stroke-dasharray: 3 3; }
+.zones .thr-4 { stroke: var(--tone-plan); } .zones .thr-3 { stroke: var(--tone-change); } .zones .thr-16 { stroke: var(--tone-illegal); }
+.zones .thr-label { font-size: 10px; fill: var(--text-tertiary); }
+.zones .thr-new { stroke: var(--tone-ok); stroke-width: 1; stroke-dasharray: 2 4; }
+
+/* ===== Recommendations ===== */
+.recs { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.rec { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--glass-edge), inset 3px 0 0 var(--_p, var(--text-tertiary)); font-size: var(--fs-sm); }
+.rec-prio { font-size: 11px; text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); color: var(--_p, var(--text-tertiary)); }
+.prio-urgent { --_p: var(--tone-illegal); background: color-mix(in srgb, var(--tone-illegal) 10%, var(--glass-inset)); }
+.prio-action { --_p: var(--tone-change); }
+.prio-advice { --_p: var(--tone-plan); }
+.prio-info { --_p: var(--text-tertiary); }
+.est-badge { display: inline-flex; align-items: center; margin-left: .4em; height: 18px; padding: 0 6px; border-radius: var(--r-pill);
+  font-size: 10px; font-weight: var(--fw-semibold); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--separator); white-space: nowrap; vertical-align: middle; }
+
+.meaning p { margin: 0; color: var(--text-secondary); }
+.tone-legend { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-2); }
+.tone-legend li { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.tone-legend .tone-pill { justify-self: start; }
+
+.actions { display: grid; gap: var(--sp-3); }
+.cr-foot { color: var(--text-tertiary); font-size: var(--fs-xs); padding: 0 var(--sp-2); }
+.cr-foot p { margin: var(--sp-1) 0; }
+
+.print-only { display: none; }
+.print-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.print-table th, .print-table td { text-align: left; padding: .3rem; border-bottom: 1px solid var(--separator); }
+.print-table td:not(:first-child) { white-space: nowrap; }
+
+/* ===== Deliver screen (receptionist) ===== */
+.deliver-recs { margin: 0; padding-left: 1.1rem; font-size: var(--fs-sm); color: var(--text-secondary); }
+.deliver-recs li { margin: var(--sp-1) 0; }
+.deliver-recs strong { color: var(--text); }
+.qr-card { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+/* QR needs real contrast: white tile, the one place a literal colour is allowed. */
+.qr-box { padding: var(--sp-4); border-radius: var(--r-lg); background: #fff; box-shadow: 0 8px 30px -10px rgba(0,0,0,.6); }
+.qr-box .qr { display: block; }
+.deliver-actions { display: grid; gap: var(--sp-3); }
+.link-text { word-break: break-all; }
+.link-text .btn { vertical-align: middle; height: 28px; }
+.error { color: var(--danger); }
+
+/* ===== Print / PDF: plain white A4, no glass ===== */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  :root { --text: #161616; --text-secondary: #444; --text-tertiary: #666; --separator: #ddd;
+    --glass-inset: #f6f6f4; --glass-inset-hover: #ececea; --glass-edge: #ddd; }
+  html, body, .app-customer, .app-customer > main { background: #fff !important; color: #161616; max-width: none; }
+  .backdrop, .orb { display: none !important; }
+  .glass { background: #fff !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    box-shadow: none !important; border: 1px solid #ddd; }
+  .glass::before, .glass::after { display: none !important; }
+  .no-print, .actions, .hint { display: none !important; }
+  .print-only { display: block; }
+  .cr { gap: .5rem; font-size: 12px; }
+  .cr .card { break-inside: avoid; padding: .6rem .8rem; }
+  .car { max-width: 12rem; }
+  .wheel { display: none; } /* the print table shows all four wheels instead */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

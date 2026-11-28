@@ -1,0 +1,56 @@
+{
+ "video": "sergi.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "hand, from 1 fps frames (Read), L5-C agent 2026-11-28",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CW",
+ "step_s": 1,
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 2,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 3,
+   "t_end_s": 5,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 6,
+   "t_end_s": 11,
+   "view": "LEFT"
+  },
+  {
+   "t_start_s": 12,
+   "t_end_s": 14,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 15,
+   "t_end_s": 19,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 20,
+   "t_end_s": 22,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 23,
+   "t_end_s": 28,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 29,
+   "t_end_s": 31,
+   "view": "REAR_RIGHT"
+  },
+  {
+   "t_start_s": 32,
+   "t_end_s": 32,
+   "view": "REAR"
+  }
+ ],
+ "notes": "Labels follow the vehicle frame (PDF), not sergi.txt."
+}

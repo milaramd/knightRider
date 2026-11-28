@@ -1,0 +1,61 @@
+{
+ "video": "elisenda.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "hand, from 1 fps frames (Read), L5-C agent 2026-11-28",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CCW",
+ "step_s": 1,
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 3,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 4,
+   "t_end_s": 15,
+   "view": "LEFT"
+  },
+  {
+   "t_start_s": 16,
+   "t_end_s": 18,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 19,
+   "t_end_s": 23,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 24,
+   "t_end_s": 26,
+   "view": "REAR_RIGHT"
+  },
+  {
+   "t_start_s": 27,
+   "t_end_s": 34,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 35,
+   "t_end_s": 39,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 40,
+   "t_end_s": 41,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 42,
+   "t_end_s": 52,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 53,
+   "t_end_s": 59,
+   "view": "FRONT_RIGHT"
+  }
+ ],
+ "notes": "42-52 s: close-up of the front-right wheel (RIGHT). 53-59 s: stepping back to a front-right overview."
+}

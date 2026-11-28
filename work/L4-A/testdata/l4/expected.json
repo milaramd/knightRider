@@ -1,0 +1,60 @@
+{
+ "description": "Invented L4 inputs (not RODI data). codes = exact multiset of CODE@SCOPE from rodi-grade l4 at ref_date.",
+ "ref_date": "2026-11-28",
+ "cases": {
+  "01-brief-example": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  },
+  "02-all-ok-new": {
+   "codes": [
+    "ALL_OK@VEHICLE"
+   ],
+   "overall": "OK"
+  },
+  "03-urgent-front": {
+   "codes": [
+    "AXLE_FRONT_REPLACE_NOW@AXLE_FRONT",
+    "NEW_TYRES_TO_REAR@VEHICLE"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "04-alignment-and-age": {
+   "codes": [
+    "AXLE_FRONT_PLAN@AXLE_FRONT",
+    "ALIGNMENT_CHECK@FL",
+    "TYRE_AGE_WARN@VEHICLE"
+   ],
+   "overall": "PLAN"
+  },
+  "05-missing-and-low-confidence": {
+   "codes": [
+    "TREAD_LOW_CONFIDENCE@FR",
+    "TREAD_MISSING@RR"
+   ],
+   "overall": "UNKNOWN"
+  },
+  "06-mismatch-and-inflation": {
+   "codes": [
+    "OVERINFLATION@FR",
+    "UNDERINFLATION@RL",
+    "AXLE_REAR_MISMATCH@AXLE_REAR"
+   ],
+   "overall": "OK"
+  },
+  "07-ten-year-old": {
+   "codes": [
+    "TYRE_AGE_REPLACE@VEHICLE"
+   ],
+   "overall": "OK"
+  },
+  "08-brief-example-ca": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  }
+ }
+}

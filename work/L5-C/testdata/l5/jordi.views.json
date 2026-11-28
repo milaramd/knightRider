@@ -1,0 +1,50 @@
+{
+ "video": "jordi.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "hand, from 1 fps frames (Read), L5-C agent 2026-11-28",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CCW",
+ "step_s": 1,
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 15,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 16,
+   "t_end_s": 21,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 22,
+   "t_end_s": 31,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 32,
+   "t_end_s": 38,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 39,
+   "t_end_s": 55,
+   "view": "LEFT"
+  },
+  {
+   "t_start_s": 56,
+   "t_end_s": 59,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 60,
+   "t_end_s": 67,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 68,
+   "t_end_s": 74,
+   "view": "REAR_RIGHT"
+  }
+ ]
+}

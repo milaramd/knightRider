@@ -1,0 +1,80 @@
+{
+ "video": "jordi.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "L5 reviewer reconciliation (2026-11-28) of three independent hand-label sets: L5-A views.labels.json (unambiguous stretches, +-1 s), L5-B views.labels.json (2 s contact sheets), L5-C <video>.views.json (1 Hz frames). Per integer second: majority of the labels present; a second where all present labels differ is null (excluded). All disagreements between the three sets were one sector apart (adjacent views); none were opposite flanks.",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CCW",
+ "step_s": 1,
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 15,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 16,
+   "t_end_s": 21,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 22,
+   "t_end_s": 25,
+   "view": null,
+   "why": "disagree:FRONT_RIGHT/FRONT"
+  },
+  {
+   "t_start_s": 26,
+   "t_end_s": 32,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 33,
+   "t_end_s": 33,
+   "view": null,
+   "why": "disagree:FRONT/FRONT_LEFT"
+  },
+  {
+   "t_start_s": 34,
+   "t_end_s": 39,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 40,
+   "t_end_s": 56,
+   "view": "LEFT"
+  },
+  {
+   "t_start_s": 57,
+   "t_end_s": 57,
+   "view": null,
+   "why": "disagree:LEFT/REAR_LEFT"
+  },
+  {
+   "t_start_s": 58,
+   "t_end_s": 59,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 60,
+   "t_end_s": 61,
+   "view": null,
+   "why": "disagree:REAR_LEFT/REAR"
+  },
+  {
+   "t_start_s": 62,
+   "t_end_s": 69,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 70,
+   "t_end_s": 73,
+   "view": "REAR_RIGHT"
+  },
+  {
+   "t_start_s": 74,
+   "t_end_s": 74,
+   "view": null,
+   "why": "disagree:RIGHT/REAR_RIGHT"
+  }
+ ]
+}

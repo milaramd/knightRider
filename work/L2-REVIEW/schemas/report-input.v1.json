@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/report-input.v1.json",
+  "title": "rodi.report-input.v1 — input element for `rodi-grade l4` (one vehicle per file)",
+  "type": "object",
+  "required": ["wheels"],
+  "properties": {
+    "schema": {"const": "rodi.report-input.v1"},
+    "vehicle": {"type": "object"},
+    "wheels": {
+      "type": "object",
+      "description": "Keys FL/FR/RL/RR. Each value is either a rodi.tread.v1 object, or {inner_mm, center_mm, outer_mm}, or {mm} (single gauge value). Optional 'tyre' holds a rodi.tyre.v1 object or a raw code string.",
+      "propertyNames": {"enum": ["FL", "FR", "RL", "RR"]},
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "inner_mm": {"type": ["number", "null"]},
+          "center_mm": {"type": ["number", "null"]},
+          "outer_mm": {"type": ["number", "null"]},
+          "mm": {"type": ["number", "null"]},
+          "source": {"enum": ["AUTO", "CORRECTED", "MANUAL", "GAUGE"]},
+          "tyre": {"type": ["object", "string", "null"]}
+        }
+      }
+    }
+  }
+}

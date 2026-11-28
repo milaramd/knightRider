@@ -1,0 +1,468 @@
+package tyrecode
+
+// L2 OCR vote (review merge: option A's field-group vote + option B's line joining and
+// one-vote-per-group rule, on the merged L1 grammar).
+//
+// The worker returns raw lines from many views of the same photos: option A's close-up
+// ensemble ("flat@-4", "inv@0#t2", "gray@0+row", ...) and, on whole-wheel photos, option B's
+// unwrapped strip ("unwrap:flat:out"). Every line, plus windows of up to 3 consecutive lines of
+// the same (image, variant), is judged by the L1 grammar: the literal parse first (Parser.Score)
+// and, when that leaves a field missing or rejected, L1's bounded repair search (Candidates).
+// Three field groups are voted independently, because our protocol puts size and DOT on
+// different photos and a half-read line still carries the half it got right:
+//
+//	size        width/aspect construction rim (+ZR, P/LT/C)
+//	load_speed  load index (+dual) + speed symbol
+//	dot         4-digit DOT date code (week+year)
+//
+// weight(line, value) = ocr_score * (0.5 + 0.5 * candidate_score) * context_factor, where
+// candidate_score = L1 plausibility * 0.8^edit_cost. One (image, variant) group casts at most one
+// vote per value (its best line), so joins and "+row" lines cannot stuff the ballot.
+// confidence = winner_weight / all_weight * min(1, supporting_groups / SupportFull).
+// A value the grammar rejects (unusual width, LI not in the table, invalid or future DOT week...)
+// casts no vote, so it can only end up null: never guessed.
+
+import (
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/marcel/rodi-vision/internal/infer"
+	"github.com/marcel/rodi-vision/internal/schema"
+)
+
+// LowConfidence: below this a field is still returned but flagged LOW_CONFIDENCE_<FIELD>, the
+// UI paints it amber for the 5 s manual check, and the (optional) VLM fallback is consulted.
+const LowConfidence = 0.5
+
+// L2 field group names (fields_confidence keys).
+const (
+	FieldSize      = "size"
+	FieldLoadSpeed = "load_speed"
+	FieldDOT       = "dot"
+)
+
+var l2Fields = []string{FieldSize, FieldLoadSpeed, FieldDOT}
+
+// VoteOptions tune the vote. Zero values take the defaults.
+type VoteOptions struct {
+	AgeMode     AgeMode
+	SupportFull int     // supporting groups for full confidence (default 3)
+	MaxJoin     int     // consecutive lines joined into one candidate (default 3; 1 = off)
+	Repair      bool    // use L1 Candidates when the literal parse is incomplete (default on via DefaultVoteOptions)
+	RepairTopK  int     // repair hypotheses kept per text (default 3)
+	RepairMin   float64 // literal plausibility below which repairs are tried (default 0.75)
+}
+
+// DefaultVoteOptions is what the reader and the bench use.
+func DefaultVoteOptions() VoteOptions {
+	return VoteOptions{AgeMode: AgeModeFromEnv(), SupportFull: 3, MaxJoin: 3, Repair: true, RepairTopK: 3, RepairMin: 0.75}
+}
+
+// GroupVote is the outcome for one field group (bench and UI debug view).
+type GroupVote struct {
+	Value      string  `json:"value"`
+	Confidence float64 `json:"confidence"`
+	Weight     float64 `json:"weight"`
+	Total      float64 `json:"total"`
+	Support    int     `json:"support"`   // distinct (image, variant) groups voting for the winner
+	FromText   string  `json:"from_text"` // verbatim OCR text of the winner's best vote
+	Repaired   bool    `json:"repaired"`  // winner's best vote needed an L1 repair
+}
+
+// OCRVote is the pure result of VoteOCR.
+type OCRVote struct {
+	Size, LoadSpeed, DOT *GroupVote
+	Flags                []string
+	Composed             string                // "205/55R16 91V XL DOT 3423": decoded once by L1
+	Texts                []string              // NormField of every line (VLM support check)
+	Top                  []schema.OCRCandidate // best texts by weight (audit trail)
+	Lines                int
+}
+
+// Field returns the group vote by field name.
+func (v *OCRVote) Field(f string) *GroupVote {
+	switch f {
+	case FieldSize:
+		return v.Size
+	case FieldLoadSpeed:
+		return v.LoadSpeed
+	case FieldDOT:
+		return v.DOT
+	}
+	return nil
+}
+
+// Conf returns the confidence of field f (0 if not voted).
+func (v *OCRVote) Conf(f string) float64 {
+	if g := v.Field(f); g != nil {
+		return g.Confidence
+	}
+	return 0
+}
+
+// ---------- field keys and the grammar gate ----------
+
+// rejection warnings per field: the L1 parser keeps such values (with a warning) for
+// transcribed text, but on OCR they are almost always misreads, so they cast no vote.
+var fieldRejects = map[string][]string{
+	FieldSize:      {"WIDTH_UNUSUAL", "ASPECT_UNUSUAL", "RIM_UNUSUAL"},
+	FieldLoadSpeed: {"LOAD_INDEX_UNKNOWN", "SPEED_SYMBOL_UNKNOWN", "SPEED_SYMBOL_MISSING", "LOAD_INDEX_DUAL_NOT_LOWER"},
+	FieldDOT:       {"DOT_WEEK_INVALID", "DOT_IN_FUTURE", "PRE_2000_DOT"},
+}
+
+// FieldKey is the canonical key of field f in r ("" = absent or rejected by the grammar).
+// Formats: size "205/55R16", "225/45ZR17", "LT245/75R16", "215/65R16C"; load_speed "91V",
+// "109/107R"; dot "3423". The L2 evaluator (internal/l2eval) uses the same formats.
+func FieldKey(r *schema.TyreResult, f string) string {
+	if r == nil {
+		return ""
+	}
+	for _, w := range fieldRejects[f] {
+		if containsStr(r.Warnings, w) {
+			return ""
+		}
+	}
+	switch f {
+	case FieldSize:
+		if r.WidthMM == nil || r.AspectPct == nil || r.RimIn == nil || r.Construction == nil {
+			return ""
+		}
+		c := *r.Construction
+		if r.ZR {
+			c = "ZR"
+		}
+		pre, suf := "", ""
+		if r.TyreClass != nil {
+			switch *r.TyreClass {
+			case "C":
+				suf = "C"
+			case "P", "LT":
+				pre = *r.TyreClass
+			}
+		}
+		return fmt.Sprintf("%s%d/%d%s%g%s", pre, *r.WidthMM, *r.AspectPct, c, *r.RimIn, suf)
+	case FieldLoadSpeed:
+		if r.LoadIndex == nil || r.SpeedSymbol == nil || r.LoadKG == nil || r.SpeedKMH == nil {
+			return ""
+		}
+		if r.LoadIndexDual != nil {
+			return fmt.Sprintf("%d/%d%s", *r.LoadIndex, *r.LoadIndexDual, *r.SpeedSymbol)
+		}
+		return fmt.Sprintf("%d%s", *r.LoadIndex, *r.SpeedSymbol)
+	case FieldDOT:
+		if r.DOTWeek == nil || r.DOTYear == nil || r.ManufacturedOn == nil {
+			return ""
+		}
+		return fmt.Sprintf("%02d%02d", *r.DOTWeek, *r.DOTYear%100)
+	}
+	return ""
+}
+
+func containsStr(xs []string, s string) bool {
+	for _, x := range xs {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// ---------- line hypotheses ----------
+
+// hyp is one grammar reading of a text: literal parse or an L1 repair.
+type hyp struct {
+	keys     map[string]string
+	flags    []string
+	score    float64 // L1 plausibility * decay^cost
+	repaired bool
+}
+
+type judge struct {
+	ref  time.Time
+	opt  VoteOptions
+	p    Parser
+	memo map[string][]hyp
+}
+
+var reDigits2 = regexp.MustCompile(`[0-9].*[0-9]`)
+
+func (j *judge) hyps(text string) []hyp {
+	if h, ok := j.memo[text]; ok {
+		return h
+	}
+	var out []hyp
+	res, plaus := j.p.Score(text, j.ref)
+	lit := hyp{keys: map[string]string{}, score: plaus}
+	if res != nil && plaus > 0 {
+		for _, f := range l2Fields {
+			if k := FieldKey(res, f); k != "" {
+				lit.keys[f] = k
+			}
+		}
+		lit.flags = res.Flags
+	}
+	if len(lit.keys) > 0 {
+		out = append(out, lit)
+	}
+	// Repairs: only when the literal reading is incomplete or weak, and the text has digits
+	// (a brand name must not be "repaired" into a tyre code).
+	complete := len(lit.keys) == 3 || (len(lit.keys) > 0 && plaus >= j.opt.RepairMin)
+	if j.opt.Repair && !complete && reDigits2.MatchString(text) && len(text) <= 64 {
+		cs := CandidatesWith(text, Options{Ref: j.ref, AgeMode: j.opt.AgeMode, SemanticRepairs: true, Max: j.opt.RepairTopK + 1})
+		for _, c := range cs {
+			if c.Cost == 0 { // the literal parse, already judged
+				continue
+			}
+			h := hyp{keys: map[string]string{}, score: c.Score, repaired: true}
+			for _, f := range l2Fields {
+				if k := FieldKey(c.Result, f); k != "" && lit.keys[f] != k {
+					h.keys[f] = k
+				}
+			}
+			if len(h.keys) > 0 {
+				out = append(out, h)
+			}
+			if len(out) > j.opt.RepairTopK {
+				break
+			}
+		}
+	}
+	j.memo[text] = out
+	return out
+}
+
+// ---------- vote ----------
+
+type tallyEntry struct {
+	byGroup  map[string]float64 // group -> best weight
+	bestW    float64
+	bestText string
+	repaired bool
+}
+
+type fieldTally map[string]*tallyEntry
+
+func (t fieldTally) add(key, group, text string, w float64, repaired bool) {
+	e := t[key]
+	if e == nil {
+		e = &tallyEntry{byGroup: map[string]float64{}}
+		t[key] = e
+	}
+	if w > e.byGroup[group] {
+		e.byGroup[group] = w
+	}
+	if w > e.bestW {
+		e.bestW, e.bestText, e.repaired = w, text, repaired
+	}
+}
+
+func (t fieldTally) winner(supportFull int) *GroupVote {
+	var total float64
+	keys := make([]string, 0, len(t))
+	wt := map[string]float64{}
+	for k, e := range t {
+		for _, w := range e.byGroup {
+			wt[k] += w
+		}
+		total += wt[k]
+		keys = append(keys, k)
+	}
+	if len(keys) == 0 || total <= 0 {
+		return nil
+	}
+	sort.Slice(keys, func(i, j int) bool { // deterministic: weight desc, key asc
+		if wt[keys[i]] != wt[keys[j]] {
+			return wt[keys[i]] > wt[keys[j]]
+		}
+		return keys[i] < keys[j]
+	})
+	k := keys[0]
+	e := t[k]
+	sup := len(e.byGroup)
+	conf := wt[k] / total * min(1.0, float64(sup)/float64(supportFull))
+	return &GroupVote{Value: k, Confidence: round3(conf), Weight: round3(wt[k]), Total: round3(total), Support: sup, FromText: e.bestText, Repaired: e.repaired}
+}
+
+var (
+	reHasDOT = regexp.MustCompile(`D[O0Q]T`)
+	// bare 4-char token that could be the DOT date in its oval ("3423", "34Z3")
+	reBare4 = regexp.MustCompile(`^\s*[0-9OQDILZSBGT]{4}\s*$`)
+	// trailing 4 plain digits of a line ("8HAK3417" from a tile of the DOT line)
+	reTail4 = regexp.MustCompile(`[0-9]{4}\s*$`)
+)
+
+// lineGroup: the evidence unit. "+row" joins belong to their parent variant; tiles ("#t1") and
+// unwrap orientations are separate views.
+func lineGroup(l infer.OCRLine) string {
+	v := strings.TrimSuffix(l.Variant, "+row")
+	if strings.HasPrefix(v, "unwrap:") { // older workers tagged strip lines "#<x>" (an order key, not a view)
+		v, _, _ = strings.Cut(v, "#")
+	}
+	return l.Image + "|" + v
+}
+
+type textUnit struct {
+	text   string
+	score  float64
+	factor float64
+	group  string
+	line   infer.OCRLine
+}
+
+// units: every line, joins of consecutive lines of one (image, variant), and DOT-context texts.
+func units(lines []infer.OCRLine, maxJoin int) []textUnit {
+	dotImages := map[string]bool{}
+	for _, ln := range lines {
+		if reHasDOT.MatchString(strings.ToUpper(ln.Text)) {
+			dotImages[ln.Image] = true
+		}
+	}
+	var out []textUnit
+	byGroup := map[string][]infer.OCRLine{}
+	var order []string
+	for _, ln := range lines {
+		g := lineGroup(ln)
+		out = append(out, textUnit{ln.Text, ln.Score, 1, g, ln})
+		switch up := strings.ToUpper(ln.Text); {
+		case reHasDOT.MatchString(up):
+		case reBare4.MatchString(ln.Text):
+			// the date code alone in its oval: a DOT date at half weight
+			out = append(out, textUnit{"DOT " + strings.TrimSpace(ln.Text), ln.Score, 0.5, g, ln})
+		case dotImages[ln.Image] && reTail4.MatchString(ln.Text):
+			// a tile/fragment of the DOT line: the date code is always the last group
+			out = append(out, textUnit{"DOT " + strings.TrimSpace(reTail4.FindString(ln.Text)), ln.Score, 0.5, g, ln})
+		}
+		if strings.HasSuffix(ln.Variant, "+row") {
+			continue // already a join made by the worker
+		}
+		if _, ok := byGroup[g]; !ok {
+			order = append(order, g)
+		}
+		byGroup[g] = append(byGroup[g], ln)
+	}
+	for _, g := range order {
+		ls := byGroup[g]
+		for i := range ls {
+			txt, sc := ls[i].Text, ls[i].Score
+			for j := i + 1; j < len(ls) && j < i+maxJoin; j++ {
+				txt += " " + ls[j].Text
+				sc = min(sc, ls[j].Score)
+				out = append(out, textUnit{txt, sc, 1, g, ls[i]})
+			}
+		}
+	}
+	return out
+}
+
+// VoteOCR turns raw worker lines into per-field votes. Pure and deterministic: the bench
+// calls it on subsets of lines for ablations.
+func VoteOCR(lines []infer.OCRLine, ref time.Time, opt VoteOptions) *OCRVote {
+	if opt.SupportFull <= 0 {
+		opt.SupportFull = 3
+	}
+	if opt.MaxJoin <= 0 {
+		opt.MaxJoin = 1
+	}
+	if opt.RepairTopK <= 0 {
+		opt.RepairTopK = 3
+	}
+	j := &judge{ref: ref, opt: opt, p: Parser{AgeMode: opt.AgeMode}, memo: map[string][]hyp{}}
+	tallies := map[string]fieldTally{FieldSize: {}, FieldLoadSpeed: {}, FieldDOT: {}}
+	flagGroups := map[string]map[string]bool{}
+	type candW struct {
+		c schema.OCRCandidate
+		w float64
+	}
+	cands := map[string]*candW{}
+	v := &OCRVote{Lines: len(lines)}
+	for _, ln := range lines {
+		v.Texts = append(v.Texts, NormField(ln.Text))
+	}
+	for _, u := range units(lines, opt.MaxJoin) {
+		hs := j.hyps(u.text)
+		for hi, h := range hs {
+			w := u.score * (0.5 + 0.5*h.score) * u.factor
+			for f, k := range h.keys {
+				tallies[f].add(k, u.group, u.text, w, h.repaired)
+			}
+			if hi == 0 && !h.repaired {
+				for _, fl := range h.flags {
+					if flagGroups[fl] == nil {
+						flagGroups[fl] = map[string]bool{}
+					}
+					flagGroups[fl][u.group] = true
+				}
+			}
+			c := cands[u.text]
+			if c == nil {
+				c = &candW{c: schema.OCRCandidate{Text: u.text, Variant: u.line.Variant, Image: u.line.Image}}
+				cands[u.text] = c
+			}
+			c.w = max(c.w, w)
+		}
+	}
+	v.Size = tallies[FieldSize].winner(opt.SupportFull)
+	v.LoadSpeed = tallies[FieldLoadSpeed].winner(opt.SupportFull)
+	v.DOT = tallies[FieldDOT].winner(opt.SupportFull)
+	if v.Size != nil {
+		for f, gs := range flagGroups {
+			if f != "C" && len(gs) >= 2 { // a flag needs two independent views
+				v.Flags = append(v.Flags, f)
+			}
+		}
+		sort.Strings(v.Flags)
+	}
+	v.Composed = ComposeCode(keyOf(v.Size), keyOf(v.LoadSpeed), keyOf(v.DOT), v.Flags)
+
+	cl := make([]*candW, 0, len(cands))
+	for _, c := range cands {
+		cl = append(cl, c)
+	}
+	sort.Slice(cl, func(a, b int) bool {
+		if cl[a].w != cl[b].w {
+			return cl[a].w > cl[b].w
+		}
+		return cl[a].c.Text < cl[b].c.Text
+	})
+	for i, c := range cl {
+		if i == 8 {
+			break
+		}
+		c.c.Score = round3(c.w)
+		v.Top = append(v.Top, c.c)
+	}
+	return v
+}
+
+func keyOf(g *GroupVote) string {
+	if g == nil {
+		return ""
+	}
+	return g.Value
+}
+
+// ComposeCode joins voted field keys into one code string for the final L1 decode.
+func ComposeCode(size, ls, dot string, flags []string) string {
+	var parts []string
+	if size != "" {
+		parts = append(parts, size)
+	}
+	if ls != "" {
+		parts = append(parts, ls)
+	}
+	parts = append(parts, flags...)
+	if dot != "" {
+		parts = append(parts, "DOT "+dot)
+	}
+	return strings.Join(parts, " ")
+}
+
+// NormField is the comparison form shared by candidates[] and the L2 evaluator: upper case,
+// no spaces, no parentheses, '|' -> '/'.
+func NormField(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	return strings.NewReplacer(" ", "", "(", "", ")", "", "|", "/").Replace(s)
+}

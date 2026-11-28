@@ -1,0 +1,212 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, subscribe } from "../api/client";
+import { useCapture, type CapturedFile, type PreviewHandle, type VideoRecording } from "../capture/CaptureProvider";
+import { Alert, Icon } from "../ui/glass";
+
+/**
+ * Step 4: one 360° walk-around video (L5).
+ * Coverage ring = compass heading (DeviceOrientationEvent.alpha) bins visited while recording:
+ * pointing the phone at the car while walking around it turns the phone ~360°.
+ * Target 720p, ~30–60 s (RODI samples: 464×832…1280×720, 27–75 s).
+ */
+const BINS = 36;
+type Phase = "ready" | "recording" | "uploading" | "processing" | "error";
+
+function useCoverage(active: boolean) {
+  const [bins, setBins] = useState<Set<number>>(new Set());
+  const [supported, setSupported] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let seen = false;
+    const h = (e: DeviceOrientationEvent) => {
+      const a = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading ?? e.alpha;
+      if (a == null) return;
+      seen = true;
+      setSupported(true);
+      const b = Math.floor((((a % 360) + 360) % 360) / (360 / BINS));
+      setBins((s) => (s.has(b) ? s : new Set(s).add(b)));
+    };
+    window.addEventListener("deviceorientation", h);
+    const t = setTimeout(() => !seen && setSupported(false), 2500);
+    return () => {
+      window.removeEventListener("deviceorientation", h);
+      clearTimeout(t);
+    };
+  }, [active]);
+  const reset = () => setBins(new Set());
+  return { pct: Math.round((bins.size / BINS) * 100), supported, reset };
+}
+
+async function askOrientationPermission() {
+  const DO = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+  if (typeof DO.requestPermission === "function") await DO.requestPermission().catch(() => "denied");
+}
+
+export function Walkaround() {
+  const { id = "" } = useParams();
+  const nav = useNavigate();
+  const cap = useCapture();
+  const video = useRef<HTMLVideoElement>(null);
+  const [preview, setPreview] = useState<PreviewHandle | null>(null);
+  const [rec, setRec] = useState<VideoRecording | null>(null);
+  const [phase, setPhase] = useState<Phase>("ready");
+  const [progress, setProgress] = useState(0);
+  const [jobPct, setJobPct] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [camErr, setCamErr] = useState<string | null>(null);
+  const [t0, setT0] = useState(0);
+  const [now, setNow] = useState(0);
+  const cov = useCoverage(phase === "recording");
+
+  useEffect(() => {
+    let h: PreviewHandle | null = null;
+    if (video.current)
+      cap.startPreview(video.current).then(
+        (p) => {
+          h = p;
+          setPreview(p);
+        },
+        (e: Error) => setCamErr(e.message),
+      );
+    return () => h?.stop();
+  }, [cap]);
+
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const t = setInterval(() => setNow(performance.now()), 250);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  // After upload: follow the job until the intake (damage proposals) is ready.
+  useEffect(() => {
+    if (phase !== "processing") return;
+    return subscribe(id, {
+      "job.progress": (d) => {
+        const p = (d as { progress?: number }).progress;
+        if (typeof p === "number") setJobPct(Math.round(p * (p <= 1 ? 100 : 1)));
+      },
+      "intake.ready": () => nav(`/i/${id}/revision`),
+      "job.failed": (d) => {
+        setErr((d as { error?: string }).error ?? "El análisis del vídeo ha fallado.");
+        setPhase("error");
+      },
+    });
+  }, [phase, id, nav]);
+
+  async function start() {
+    if (!preview) return;
+    setErr(null);
+    await askOrientationPermission();
+    cov.reset();
+    try {
+      setRec(await cap.startRecording(preview));
+      setT0(performance.now());
+      setNow(performance.now());
+      setPhase("recording");
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  async function stop() {
+    if (!rec) return;
+    const f = await rec.stop();
+    setRec(null);
+    await upload(f);
+  }
+
+  async function upload(f: CapturedFile | null) {
+    if (!f) return;
+    setPhase("uploading");
+    setProgress(0);
+    try {
+      await api.uploadMedia(id, f, { kind: "WALKAROUND" }, setProgress);
+      setPhase("processing");
+    } catch (e) {
+      setErr((e as Error).message);
+      setPhase("error");
+    }
+  }
+
+  const secs = phase === "recording" ? Math.floor((now - t0) / 1000) : 0;
+  const full = cov.pct >= 90;
+
+  return (
+    <section className="stack" style={{ ["--gap" as string]: "var(--sp-4)" }}>
+      <div className="page-head">
+        <span className="eyebrow">Paso 3 · Vuelta 360°</span>
+        <h2>Graba una vuelta al coche</h2>
+        <p>Camine despacio alrededor del coche, a 1–1,5 m, apuntando siempre a la carrocería.</p>
+      </div>
+
+      <div className="capture-stage">
+        <video ref={video} muted autoPlay playsInline />
+        <div className="capture-top">
+          {phase === "recording" ? (
+            <span className="pill-clear"><span className="rec-dot" /> REC {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>
+          ) : (
+            <span className="pill-clear">720p · 30–60 s</span>
+          )}
+        </div>
+        {phase === "recording" && cov.supported !== false && (
+          <div className="coverage ring-wrap" aria-label={`Vuelta cubierta: ${cov.pct} %`}>
+            <div className="ring" style={{ ["--val" as string]: cov.pct, ["--ring-color" as string]: full ? "var(--success)" : "var(--accent)" }} />
+            <span className="ring-label" style={{ color: "#fff" }}>{cov.pct}%</span>
+          </div>
+        )}
+        <div className="capture-controls">
+          {phase === "recording" ? (
+            <button className="shutter shutter--rec is-recording" onClick={stop} aria-label="Detener grabación" />
+          ) : (
+            <button className="shutter shutter--rec" onClick={start} disabled={!preview || phase === "uploading" || phase === "processing"} aria-label="Empezar a grabar" />
+          )}
+        </div>
+      </div>
+
+      {phase === "recording" && (full ? (
+        <Alert type="success" title="Vuelta completa">Detén la grabación cuando vuelvas al punto de partida.</Alert>
+      ) : cov.supported === false ? (
+        <Alert type="info" title="Sin brújula en este navegador">Da la vuelta completa y detén la grabación al volver al inicio.</Alert>
+      ) : null)}
+
+      {phase === "uploading" && (
+        <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
+          <div className="row between"><b>Subiendo vídeo</b><span className="num muted">{Math.round(progress * 100)} %</span></div>
+          <div className="progress"><span style={{ ["--val" as string]: progress * 100 }} /></div>
+        </div>
+      )}
+      {phase === "processing" && (
+        <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
+          <div className="row between"><b>Buscando daños en el vídeo…</b>{jobPct != null && <span className="num muted">{jobPct} %</span>}</div>
+          <div className={`progress ${jobPct == null ? "progress--indeterminate" : ""}`}><span style={{ ["--val" as string]: jobPct ?? 0 }} /></div>
+          <p className="small muted mb-0">La IA solo propone: tú confirmas cada daño en la revisión.</p>
+        </div>
+      )}
+
+      {camErr && <Alert type="warning" title="Cámara no disponible">{camErr}. Usa la cámara del sistema o sube un vídeo.</Alert>}
+      {err && <Alert type="danger" title="Algo ha fallado">{err}</Alert>}
+
+      <div className="actions-stack" style={{ marginTop: 0 }}>
+        {(phase === "processing" || phase === "error") && (
+          <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/revision`}>
+            Ir a la revisión <Icon name="chevron" />
+          </Link>
+        )}
+        {(phase === "ready" || phase === "error") && (
+          <div className="grid grid-2" style={{ gap: "var(--sp-3)" }}>
+            <button className="btn btn--lg" onClick={async () => upload(await cap.systemCamera("video"))}>
+              <Icon name="camera" /> Cámara del sistema
+            </button>
+            <button className="btn btn--lg" onClick={async () => upload((await cap.pickFiles("video/*", false))[0] ?? null)}>
+              <Icon name="upload" /> Subir desde galería
+            </button>
+          </div>
+        )}
+        {phase === "ready" && (
+          <Link className="btn btn--plain btn--block" to={`/i/${id}/revision`}>Saltar (sin vídeo)</Link>
+        )}
+      </div>
+    </section>
+  );
+}

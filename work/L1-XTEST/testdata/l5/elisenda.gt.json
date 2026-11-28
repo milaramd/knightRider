@@ -1,0 +1,43 @@
+{
+  "video": "elisenda.mp4",
+  "plate": "6494 MGP",
+  "vehicle": "Toyota Corolla Touring Sports Hybrid GR Sport",
+  "color": "Blanco",
+  "duration_s": 60,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "sides_source": "txt",
+  "route_txt": "frontal > lateral izquierdo > trasera > lateral derecho > frontal > detalle rueda delantera derecha",
+  "route_corrected": "frontal > lateral izquierdo > trasera > lateral derecho > frontal > detalle rueda delantera derecha",
+  "items": [
+    {"n_txt": 1, "n_pdf": 1, "zone_txt": "Paragolpes trasero, esquina derecha", "zone_corrected": "Paragolpes trasero, esquina derecha",
+     "part": "BUMPER_REAR", "alt_parts": [], "side": "RIGHT", "side_corrected": false, "position": "esquina",
+     "type": "DENT", "description_es": "Golpe con el paragolpes hundido bajo el piloto, junto al anagrama HYBRID",
+     "seguridad": "Alta", "gt_confidence": 1.0, "pdf_status": "CONFIRMED", "t_ranges_s": [[22, 26]], "group_id": "G1"},
+    {"n_txt": 2, "n_pdf": 2, "zone_txt": "Paragolpes trasero, parte baja derecha", "zone_corrected": "Paragolpes trasero, borde inferior derecho",
+     "part": "BUMPER_REAR", "alt_parts": [], "side": "RIGHT", "side_corrected": false, "position": "borde inferior",
+     "type": "CRACK", "description_es": "Grieta o pieza desencajada en el borde inferior, con separación visible",
+     "seguridad": "Alta", "gt_confidence": 1.0, "pdf_status": "CONFIRMED", "t_ranges_s": [[23, 25]], "group_id": "G1"},
+    {"n_txt": 3, "n_pdf": null, "zone_txt": "Paragolpes trasero, centro", "zone_corrected": "Paragolpes trasero, centro",
+     "part": "BUMPER_REAR", "alt_parts": [], "side": "CENTER", "side_corrected": false, "position": "bajo la matrícula",
+     "type": "DENT", "description_es": "Pliegue horizontal bajo la matrícula; parece consecuencia del mismo golpe",
+     "seguridad": "Media-alta", "gt_confidence": 0.8, "pdf_status": null, "t_ranges_s": [[21, 23]], "group_id": "G1"},
+    {"n_txt": 4, "n_pdf": 3, "zone_txt": "Aleta trasera derecha", "zone_corrected": "Aleta trasera derecha",
+     "part": "QUARTER_REAR", "alt_parts": ["BUMPER_REAR"], "side": "RIGHT", "side_corrected": false, "position": "entre el piloto y el paso de rueda",
+     "type": "DENT", "description_es": "La deformación sigue por el lateral, entre el piloto y el paso de rueda",
+     "seguridad": "Media", "gt_confidence": 0.6, "pdf_status": "CONFIRMED", "t_ranges_s": [[25, 27]], "group_id": "G1"},
+    {"n_txt": 5, "n_pdf": 4, "zone_txt": "Portón trasero, a la izquierda del logo", "zone_corrected": "Portón trasero, a la izquierda del logotipo",
+     "part": "TAILGATE", "alt_parts": [], "side": "CENTER", "side_corrected": false, "position": "a la izquierda del logotipo",
+     "type": "SCUFF", "description_es": "Marca o rozadura en la chapa",
+     "seguridad": "Media-baja", "gt_confidence": 0.4, "pdf_status": "PENDING", "t_ranges_s": [[21, 22]], "group_id": null},
+    {"n_txt": 6, "n_pdf": 5, "zone_txt": "Llanta delantera derecha", "zone_corrected": "Llanta delantera derecha",
+     "part": "RIM_FRONT", "alt_parts": ["WHEEL_FRONT"], "side": "RIGHT", "side_corrected": false, "position": "borde exterior",
+     "type": "SCRATCH", "description_es": "Posibles rascadas en el borde de la llanta (se graba de cerca a propósito)",
+     "seguridad": "Media-baja", "gt_confidence": 0.4, "pdf_status": "PENDING", "t_ranges_s": [[44, 52]], "group_id": null}
+  ],
+  "no_damage_pdf": ["frontal", "capó", "lateral izquierdo", "techo", "lunas"],
+  "notes": [
+    "Golpe por alcance en la esquina trasera derecha: items 1-4 (txt) son el mismo siniestro (group G1). The PDF folds txt #3 into the same blow and lists 5 items.",
+    "Reflejos del sol en pintura blanca crean formas que no son golpes.",
+    "Sides: txt and pdf agree."
+  ]
+}

@@ -1,0 +1,5 @@
+{"schema":"rodi.report-input.v1","_note":"invented: DOT 1016 (10 y at 2026-11-28) and 2219 (7 y). Run with --ref-date 2026-11-28.",
+ "vehicle":{"plate":"4444 TST"},
+ "wheels":{"FL":{"mm":6.5,"tyre":{"width_mm":205,"aspect_pct":55,"construction":"R","rim_in":16,"load_index":91,"speed_symbol":"V","dot_week":10,"dot_year":2016}},
+           "FR":{"mm":6.4,"tyre":{"width_mm":205,"aspect_pct":55,"construction":"R","rim_in":16,"load_index":91,"speed_symbol":"V","dot_week":22,"dot_year":2019}},
+           "RL":{"mm":6.6},"RR":{"mm":6.6}}}

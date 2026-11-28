@@ -1,0 +1,579 @@
+{
+ "description": "L1 adversarial cases written by option A (same format as cases.json). Review edits: 'confidence' expectations removed (implementation-specific), warning codes mapped to the merged decoder's names, DOT-only input is ok:true (partial result), RF is emitted as printed (flag RF, not XL+RF).",
+ "ref_date": "2026-11-28",
+ "cases": [
+  {
+   "id": "zr-bare",
+   "input": "245/40ZR18",
+   "expect": {
+    "width_mm": 245,
+    "aspect_pct": 40,
+    "construction": "R",
+    "zr": true,
+    "rim_in": 18,
+    "load_index": null,
+    "load_kg": null,
+    "speed_symbol": null,
+    "speed_kmh": 240,
+    "speed_open_ended": true
+   },
+   "warnings_include": [
+    "SERVICE_UNPARSED",
+    "NO_DOT"
+   ]
+  },
+  {
+   "id": "zr-lowercase-xl",
+   "input": "255/35zr19 96y xl dot 1224",
+   "expect": {
+    "zr": true,
+    "rim_in": 19,
+    "load_index": 96,
+    "load_kg": 710,
+    "speed_symbol": "Y",
+    "speed_kmh": 300,
+    "speed_open_ended": false,
+    "dot_week": 12,
+    "dot_year": 2024,
+    "manufactured_on": "2024-03-18",
+    "age_years": 2,
+    "age_months": 32
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "zr-paren-w",
+   "input": "245/45 ZR17 (95W)",
+   "expect": {
+    "zr": true,
+    "load_kg": 690,
+    "speed_symbol": "W",
+    "speed_kmh": 270,
+    "speed_open_ended": true
+   }
+  },
+  {
+   "id": "zr-split",
+   "input": "205/55 Z R 17 91W",
+   "expect": {
+    "zr": true,
+    "rim_in": 17,
+    "load_kg": 615,
+    "speed_kmh": 270
+   }
+  },
+  {
+   "id": "lt-dual",
+   "input": "LT245/75R16 120/116S",
+   "expect": {
+    "tyre_class": "LT",
+    "width_mm": 245,
+    "aspect_pct": 75,
+    "rim_in": 16,
+    "load_index": 120,
+    "load_kg": 1400,
+    "load_index_dual": 116,
+    "load_kg_dual": 1250,
+    "speed_symbol": "S",
+    "speed_kmh": 180
+   }
+  },
+  {
+   "id": "lt-spaced",
+   "input": "LT 265/70 R17 121/118 R",
+   "expect": {
+    "tyre_class": "LT",
+    "width_mm": 265,
+    "load_kg": 1450,
+    "load_kg_dual": 1320,
+    "speed_kmh": 170
+   }
+  },
+  {
+   "id": "c-104-102",
+   "input": "195/70R15C 104/102R",
+   "expect": {
+    "tyre_class": "C",
+    "rim_in": 15,
+    "load_index": 104,
+    "load_kg": 900,
+    "load_index_dual": 102,
+    "load_kg_dual": 850,
+    "speed_kmh": 170
+   },
+   "flags_include": [
+    "C"
+   ]
+  },
+  {
+   "id": "c-no-aspect",
+   "input": "185R14C 102/100R",
+   "expect": {
+    "tyre_class": "C",
+    "width_mm": 185,
+    "aspect_pct": null,
+    "rim_in": 14,
+    "load_kg": 850,
+    "load_kg_dual": 800
+   },
+   "warnings_include": [
+    "ASPECT_OMITTED"
+   ]
+  },
+  {
+   "id": "c-alt-service",
+   "input": "235/65 R16C 115/113R (118N)",
+   "expect": {
+    "load_index": 115,
+    "load_kg": 1215,
+    "load_kg_dual": 1150,
+    "speed_symbol": "R"
+   },
+   "warnings_include": [
+    "JUNK_IGNORED"
+   ]
+  },
+  {
+   "id": "c-spaced",
+   "input": "215/65 R16 C 109/107 T",
+   "expect": {
+    "tyre_class": "C",
+    "load_kg": 1030,
+    "load_kg_dual": 975,
+    "speed_kmh": 190
+   }
+  },
+  {
+   "id": "reinforced-word",
+   "input": "205/55 R16 94V REINFORCED",
+   "expect": {
+    "load_kg": 670,
+    "speed_kmh": 240
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "reinf-abbr",
+   "input": "225/40R18 92Y REINF",
+   "expect": {
+    "load_kg": 630,
+    "speed_kmh": 300
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "extra-load-words",
+   "input": "215/55 R17 98W Extra Load",
+   "expect": {
+    "load_kg": 750,
+    "speed_kmh": 270
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "rf-reinforced",
+   "input": "195/65 R15 95T RF",
+   "expect": {
+    "load_kg": 690
+   },
+   "flags_include": [
+    "RF"
+   ]
+  },
+  {
+   "id": "xl-glued",
+   "input": "205/55R1694VXL",
+   "expect": {
+    "width_mm": 205,
+    "rim_in": 16,
+    "load_index": 94,
+    "load_kg": 670,
+    "speed_symbol": "V"
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "old-3digit-dot",
+   "input": "185/65 R14 86T DOT EJ 8T ABC 129",
+   "expect": {
+    "load_kg": 530,
+    "dot_week": 12,
+    "dot_year": null,
+    "manufactured_on": null,
+    "age_years": null
+   },
+   "warnings_include": [
+    "PRE_2000_DOT"
+   ]
+  },
+  {
+   "id": "old-3digit-bad-week",
+   "input": "175/70 R13 82T DOT 549",
+   "expect": {
+    "dot_week": 54,
+    "dot_year": null,
+    "age_years": null
+   },
+   "warnings_include": [
+    "PRE_2000_DOT",
+    "DOT_WEEK_INVALID"
+   ]
+  },
+  {
+   "id": "no-slash",
+   "input": "205 55 R16 91V",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_kg": 615,
+    "speed_kmh": 240
+   }
+  },
+  {
+   "id": "no-construction",
+   "input": "205 55 16",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_kg": null
+   },
+   "warnings_include": [
+    "CONSTRUCTION_INFERRED",
+    "SERVICE_UNPARSED"
+   ]
+  },
+  {
+   "id": "all-glued",
+   "input": "205/55R1691V",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V"
+   }
+  },
+  {
+   "id": "dash-separators",
+   "input": "205-55-R16 91V",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "rim_in": 16,
+    "load_kg": 615
+   }
+  },
+  {
+   "id": "dot-glued",
+   "input": "205/55R16 91V DOT3423",
+   "expect": {
+    "dot_week": 34,
+    "dot_year": 2023,
+    "age_years": 3
+   }
+  },
+  {
+   "id": "lowercase-p-ms",
+   "input": "p195/65r15 89h m+s dot 0822",
+   "expect": {
+    "tyre_class": "P",
+    "load_kg": 580,
+    "speed_symbol": "H",
+    "speed_kmh": 210,
+    "dot_week": 8,
+    "dot_year": 2022,
+    "manufactured_on": "2022-02-21",
+    "age_years": 4,
+    "age_months": 57
+   },
+   "flags_include": [
+    "M+S"
+   ]
+  },
+  {
+   "id": "ocr-o-i-z",
+   "input": "2O5/55 R16 9IV DOT 34Z3",
+   "expect": {
+    "width_mm": 205,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "dot_week": 34,
+    "dot_year": 2023
+   },
+   "warnings_include": [
+    "OCR_REPAIRED"
+   ]
+  },
+  {
+   "id": "trailing-junk",
+   "input": "205/55 R16 91V TL ##@ foo",
+   "expect": {
+    "load_kg": 615,
+    "speed_kmh": 240
+   },
+   "warnings_include": [
+    "JUNK_IGNORED"
+   ]
+  },
+  {
+   "id": "brand-prefix",
+   "input": "Michelin Primacy 4 205/55 R16 91V",
+   "expect": {
+    "width_mm": 205,
+    "rim_in": 16,
+    "load_kg": 615
+   }
+  },
+  {
+   "id": "dot-plant-codes",
+   "input": "225/45 R17 94Y XL DOT EX2T 4B3T 1525",
+   "expect": {
+    "dot_week": 15,
+    "dot_year": 2025,
+    "manufactured_on": "2025-04-07",
+    "age_years": 1,
+    "age_months": 19
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "dot-before-size",
+   "input": "DOT XXXX 3423 205/55 R16 91V",
+   "expect": {
+    "width_mm": 205,
+    "load_kg": 615,
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  },
+  {
+   "id": "load-index-unknown",
+   "input": "315/70 R22.5 154/150L",
+   "expect": {
+    "rim_in": 22.5,
+    "load_index": 154,
+    "load_kg": null,
+    "load_kg_dual": null,
+    "speed_kmh": 120
+   },
+   "warnings_include": [
+    "LOAD_INDEX_UNKNOWN"
+   ]
+  },
+  {
+   "id": "speed-symbol-not-in-table",
+   "input": "195/65 R15 91B",
+   "expect": {
+    "speed_symbol": "B",
+    "speed_kmh": null,
+    "load_kg": 615
+   },
+   "warnings_include": [
+    "SPEED_SYMBOL_UNKNOWN"
+   ]
+  },
+  {
+   "id": "dual-not-lower",
+   "input": "205/55 R16 91/94V",
+   "expect": {
+    "load_index": 91,
+    "load_index_dual": 94
+   },
+   "warnings_include": [
+    "LOAD_INDEX_DUAL_NOT_LOWER"
+   ]
+  },
+  {
+   "id": "dot-no-keyword",
+   "input": "205/55 R16 91V 3423",
+   "expect": {
+    "dot_week": 34,
+    "dot_year": 2023,
+    "age_years": 3
+   },
+   "warnings_include": [
+    "DOT_KEYWORD_MISSING"
+   ]
+  },
+  {
+   "id": "fullwidth",
+   "input": "２０５／５５Ｒ１６ ９１Ｖ",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "rim_in": 16,
+    "load_kg": 615,
+    "speed_kmh": 240
+   }
+  },
+  {
+   "id": "winter-flags",
+   "input": "205/55 R16 94H XL 3PMSF M+S",
+   "expect": {
+    "load_kg": 670,
+    "speed_kmh": 210
+   },
+   "flags_include": [
+    "XL",
+    "3PMSF",
+    "M+S"
+   ]
+  },
+  {
+   "id": "ms-ampersand",
+   "input": "195/65 R15 91T M&S",
+   "expect": {
+    "speed_kmh": 190
+   },
+   "flags_include": [
+    "M+S"
+   ]
+  },
+  {
+   "id": "runflat-ssr",
+   "input": "225/45 R17 91W SSR",
+   "expect": {
+    "load_kg": 615,
+    "speed_kmh": 270
+   },
+   "flags_include": [
+    "RFT"
+   ]
+  },
+  {
+   "id": "dot-week-00",
+   "input": "205/55 R16 91V DOT 0024",
+   "expect": {
+    "dot_week": 0,
+    "manufactured_on": null,
+    "age_years": null
+   },
+   "warnings_include": [
+    "DOT_WEEK_INVALID"
+   ]
+  },
+  {
+   "id": "garbage",
+   "input": "hello world",
+   "expect": {
+    "ok": false,
+    "width_mm": null
+   },
+   "warnings_include": [
+    "SIZE_UNPARSED"
+   ]
+  },
+  {
+   "id": "dot-only",
+   "input": "DOT 3423",
+   "expect": {
+    "ok": true,
+    "dot_week": 34,
+    "dot_year": 2023,
+    "age_years": 3
+   },
+   "warnings_include": [
+    "SIZE_UNPARSED"
+   ]
+  },
+  {
+   "id": "paren-y-no-zr",
+   "input": "235/35 R19 (91Y)",
+   "expect": {
+    "zr": false,
+    "load_kg": 615,
+    "speed_kmh": 300,
+    "speed_open_ended": true
+   }
+  },
+  {
+   "id": "service-space",
+   "input": "205/55 R16 91 V XL",
+   "expect": {
+    "load_index": 91,
+    "speed_symbol": "V"
+   },
+   "flags_include": [
+    "XL"
+   ]
+  },
+  {
+   "id": "ocr-heavy",
+   "input": "2O5/5S R1G 9IV DOT 34Z3",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "dot_week": 34,
+    "dot_year": 2023
+   },
+   "warnings_include": [
+    "OCR_REPAIRED"
+   ]
+  },
+  {
+   "id": "ocr-keeps-speed-s",
+   "input": "LT245/75R16 120/116S DOT 34Z3",
+   "expect": {
+    "load_index": 120,
+    "load_index_dual": 116,
+    "speed_symbol": "S",
+    "speed_kmh": 180,
+    "dot_week": 34,
+    "dot_year": 2023
+   },
+   "warnings_include": [
+    "OCR_REPAIRED"
+   ]
+  },
+  {
+   "id": "ocr-li-before-speed",
+   "input": "265/70 R17 11ST",
+   "expect": {
+    "load_index": 115,
+    "load_kg": 1215,
+    "speed_symbol": "T"
+   },
+   "warnings_include": [
+    "OCR_REPAIRED"
+   ]
+  },
+  {
+   "id": "brand-with-digits",
+   "input": "Bridgestone Turanza T005 205/55 R16 91V DOT 3423",
+   "expect": {
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "rim_in": 16,
+    "load_kg": 615,
+    "dot_year": 2023
+   }
+  },
+  {
+   "id": "d0t-ocr",
+   "input": "205/55 R16 91V D0T 3423",
+   "expect": {
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  }
+ ]
+}

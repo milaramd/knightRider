@@ -1,0 +1,89 @@
+/* L5 review / compare screens (option C) — glassyWeb dark glass (docs/02-unified/DESIGN-GLASS.md).
+   Pending = warning (amber), confirmed = danger (red), rejected = neutral. Always with a label. */
+.l5 { display: flex; flex-direction: column; gap: var(--sp-4); }
+.l5 h2 { margin: 0; }
+.l5 h3 { font-size: var(--fs-sm); color: var(--text-secondary); margin: var(--sp-2) 0; }
+.l5 .bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: space-between; }
+.l5 .page-head { margin-bottom: 0; align-items: flex-end; }
+.l5 > .muted { font-size: var(--fs-sm); margin: 0; }
+.l5 .banner { margin: 0; }
+.l5 .banner.alert { display: block; }
+
+/* Car diagram (L5 intake frame) */
+.diagram-card { display: flex; flex-direction: column; gap: var(--sp-2); }
+.car-diagram { width: 100%; max-width: 15rem; display: block; margin: 0 auto; cursor: crosshair; overflow: visible; color: var(--text-secondary); }
+.car-diagram .body { fill: var(--glass-inset-hover); stroke: var(--separator); }
+.car-diagram .win { fill: color-mix(in srgb, var(--text) 10%, transparent); stroke: var(--separator); }
+.car-diagram .wheel { fill: color-mix(in srgb, var(--text) 30%, transparent); }
+.car-diagram .pin { cursor: pointer; }
+.car-diagram .pin circle { fill: var(--warning); stroke: rgba(0,0,0,.35); stroke-width: .6; }
+.car-diagram .pin.confirmed circle { fill: var(--danger); }
+.car-diagram .pin text { fill: var(--on-danger); }
+.car-diagram .pin.pending text { fill: var(--on-warning); }
+.car-diagram .pin.sel circle { stroke: var(--text); stroke-width: 1.6; filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), .9)); }
+
+/* Keyframe strip */
+.strip-card { padding: var(--sp-3); }
+.strip { display: flex; gap: var(--sp-3); overflow-x: auto; padding-bottom: var(--sp-1); scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.sector { scroll-snap-align: start; flex: none; }
+.sector-label { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--sp-2); height: 24px; padding: 0 10px; border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text);
+  background: color-mix(in srgb, var(--side) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--side) 45%, transparent); }
+.sector-label small { color: var(--text-tertiary); font-weight: var(--fw-medium); }
+.frames { display: flex; gap: var(--sp-2); }
+.kf { position: relative; margin: 0; }
+.kf img { height: 11rem; width: auto; max-width: none; display: block; border-radius: calc(var(--r-xl) - var(--sp-3) - 4px); cursor: crosshair;
+  box-shadow: inset 0 0 0 1px var(--glass-edge); }
+.dot { position: absolute; transform: translate(-50%, -50%); width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-size: .7rem; font-weight: 700; color: var(--on-warning); background: var(--warning);
+  box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.5); }
+.dot.confirmed { background: var(--danger); color: var(--on-danger); }
+
+/* Damage list */
+.dmg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.dmg { padding: var(--sp-3); border-radius: var(--r-lg); display: grid; grid-template-columns: 2.25rem 1fr; gap: var(--sp-2) var(--sp-3); cursor: pointer; }
+.dmg.rejected { opacity: .5; }
+.dmg.sel { box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .8), 0 0 18px -8px rgba(var(--accent-rgb), .7); }
+.dmg .num { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; color: var(--on-warning); background: var(--warning); }
+.dmg.confirmed .num { background: var(--danger); color: var(--on-danger); }
+.dmg.rejected .num { background: var(--glass-inset-hover); color: var(--text-tertiary); }
+.dmg .zone { font-weight: var(--fw-semibold); }
+.dmg .meta { font-size: var(--fs-xs); color: var(--text-tertiary); }
+.dmg .meta a { color: rgb(var(--accent-rgb)); }
+.dmg .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.dmg .acts .btn--sm { min-height: 40px; }
+.dmg .acts .btn.on.conf { --_bg: color-mix(in srgb, var(--danger) 30%, transparent); --_ring: color-mix(in srgb, var(--danger) 60%, transparent); --_fg: var(--text); }
+.dmg .acts .btn.on.pend { --_bg: color-mix(in srgb, var(--warning) 28%, transparent); --_ring: color-mix(in srgb, var(--warning) 60%, transparent); --_fg: var(--text); }
+.dmg .acts .btn.on.rej  { --_bg: var(--glass-inset-hover); --_ring: var(--separator); --_fg: var(--text); }
+.group-tag { display: inline-flex; align-items: center; height: 20px; margin-left: var(--sp-2); padding: 0 8px; border-radius: var(--r-pill);
+  font-size: 10px; font-weight: var(--fw-semibold); color: var(--text-secondary); background: var(--glass-inset-hover); box-shadow: inset 0 0 0 1px var(--glass-edge); vertical-align: middle; }
+
+/* Add-damage bottom sheet (floats above everything: thick glass, allowed over glass) */
+.sheet-modal { position: fixed; left: var(--sp-3); right: var(--sp-3); bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); z-index: 80;
+  max-width: 40rem; margin: 0 auto; padding: var(--sp-5); border-radius: var(--r-2xl); display: flex; flex-direction: column; gap: var(--sp-3);
+  animation: sheet-up var(--dur-slow) var(--ease-spring); }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+.sheet-modal .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.sheet-modal .chips .btn { padding: 0 var(--sp-2); font-size: var(--fs-sm); height: 48px; }
+.sheet-modal .sides { display: flex; gap: var(--sp-2); }
+.sheet-modal .sides .chip { flex: 1; justify-content: center; height: 40px; }
+
+/* Sticky action bar at the bottom of the review */
+.footer-acts { position: sticky; bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); z-index: 40;
+  display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl); }
+.footer-acts .btn { flex: 1 1 auto; }
+
+/* Processed videos index */
+.l5-videos .list-item .badge { flex: none; }
+
+/* Compare (check-in vs check-out) */
+.cmp-cols { display: grid; gap: var(--sp-4); }
+.cmp-item { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: var(--sp-2); margin-bottom: var(--sp-2);
+  border-radius: var(--r-lg); background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+.cmp-item.new { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--danger) 70%, transparent); }
+.cmp-item.existing { opacity: .85; }
+.cmp-item.not_seen { box-shadow: none; outline: 2px dashed var(--separator); outline-offset: -2px; }
+.cmp-item img { width: 100%; border-radius: calc(var(--r-lg) - var(--sp-2)); }
+.cmp-item .cap { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--text-secondary); padding: 0 var(--sp-1); }

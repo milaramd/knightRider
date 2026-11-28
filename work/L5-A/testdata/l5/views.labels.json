@@ -1,0 +1,10 @@
+{
+  "comment": "Hand-labelled vehicle-frame views (ARCHITECTURE §3 rule) by the L5-A agent from full-size keyframes of rodi-l5 frames output. Only unambiguous stretches are labelled; transitions/close-ups are left out. Boundaries are +-1 s. Used (1) to drive the oracle mock VLM, (2) to score a real VLM's view accuracy (rodi-l5 views).",
+  "videos": {
+    "angel":    [["REAR",0,1.5],["LEFT",3,9],["FRONT",11.5,15],["RIGHT",18.5,24],["REAR",27.5,30.5]],
+    "bea":      [["FRONT",4.5,5.5],["FRONT_RIGHT",7,8],["RIGHT",9,14.5],["REAR",17.5,19.5],["LEFT",22,27]],
+    "elisenda": [["FRONT",0,1],["LEFT",3.5,11.5],["REAR",15,22],["RIGHT",27.5,34.5],["FRONT",39.5,41.5],["FRONT_RIGHT",53,60]],
+    "jordi":    [["RIGHT",0,12.5],["FRONT",26,32],["FRONT_LEFT",35,40],["LEFT",45,56],["REAR",63,69]],
+    "sergi":    [["REAR",0,3],["REAR_LEFT",4.5,5.5],["LEFT",6,12],["FRONT_LEFT",13.5,15],["FRONT",16,19],["RIGHT",22.5,28.5],["REAR_RIGHT",29,30.5],["REAR",31.5,33]]
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/intake.v1.json",
+  "title": "rodi.intake.v1 — L5 shop intake sheet (ficha de entrada) from a 360° video",
+  "type": "object",
+  "required": ["schema", "level", "element", "ok", "side_convention", "video", "damages", "no_damage_parts"],
+  "$defs": {
+    "part": {"enum": ["BUMPER_FRONT", "HEADLIGHT", "BONNET", "WINDSHIELD", "ROOF", "ROOF_EDGE", "REAR_WINDOW", "TAILGATE", "TAILLIGHT", "BUMPER_REAR", "FENDER_FRONT", "WHEEL_FRONT", "RIM_FRONT", "MIRROR", "DOOR_FRONT", "SIDE_WINDOW", "SILL", "DOOR_REAR", "QUARTER_REAR", "FUEL_FLAP", "WHEEL_REAR", "RIM_REAR", "OTHER"]},
+    "side": {"enum": ["LEFT", "RIGHT", "CENTER", "BOTH"]},
+    "damage": {
+      "type": "object",
+      "required": ["n", "part", "side", "zone_label_es", "type", "status", "source", "confidence", "t_start_s", "t_end_s"],
+      "properties": {
+        "n": {"type": "integer", "minimum": 1},
+        "id": {"type": "string"},
+        "part": {"$ref": "#/$defs/part"},
+        "side": {"$ref": "#/$defs/side"},
+        "position": {"type": ["string", "null"], "description": "Free sub-position: 'esquina', 'zona baja', 'junto al paso de rueda'..."},
+        "zone_label_es": {"type": "string", "description": "e.g. 'Paragolpes delantero, esquina izquierda'"},
+        "type": {"enum": ["SCRATCH", "SCUFF", "DENT", "CHIP", "CRACK", "MISSING", "FADED", "OTHER"]},
+        "description_es": {"type": "string"},
+        "severity": {"enum": ["LOW", "MEDIUM", "HIGH", null], "description": "Impact on the car (repair size). Not the same as confidence."},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1, "description": "How sure we are it is real damage (RODI's 'Seguridad' column)."},
+        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"], "description": "PENDING = 'Pendiente de verificar'. Only a human sets CONFIRMED."},
+        "source": {"enum": ["AI", "MANUAL"]},
+        "t_start_s": {"type": "number"},
+        "t_end_s": {"type": "number"},
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "frame_t_s": {"type": "number"},
+            "overview_path": {"type": "string"},
+            "crop_path": {"type": "string"},
+            "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "x,y,w,h normalised 0..1 in the overview frame"}
+          }
+        },
+        "diagram": {
+          "type": "object",
+          "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+          "description": "Top-view coordinates (schemas/zones.json diagram convention)."
+        },
+        "group_id": {"type": ["string", "null"], "description": "Same incident (e.g. elisenda items 1–4)."}
+      }
+    }
+  },
+  "properties": {
+    "schema": {"const": "rodi.intake.v1"},
+    "level": {"const": 5},
+    "element": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "error": {"type": "string"},
+    "elapsed_ms": {"type": "integer"},
+    "side_convention": {"const": "VEHICLE_DRIVER_SEAT"},
+    "vehicle": {
+      "type": "object",
+      "properties": {"plate": {"type": ["string", "null"]}, "make_model": {"type": ["string", "null"]}, "color": {"type": ["string", "null"]}}
+    },
+    "video": {
+      "type": "object",
+      "properties": {
+        "file": {"type": "string"},
+        "duration_s": {"type": ["number", "null"]},
+        "fps": {"type": ["number", "null"]},
+        "width": {"type": ["integer", "null"]},
+        "height": {"type": ["integer", "null"]}
+      }
+    },
+    "walk": {
+      "type": "object",
+      "properties": {
+        "direction": {"enum": ["CW", "CCW", "UNKNOWN"], "description": "Seen from above."},
+        "sectors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "view": {"enum": ["FRONT", "FRONT_LEFT", "LEFT", "REAR_LEFT", "REAR", "REAR_RIGHT", "RIGHT", "FRONT_RIGHT"]},
+              "t_start_s": {"type": "number"},
+              "t_end_s": {"type": "number"}
+            }
+          }
+        },
+        "method": {"type": "string", "description": "How views were assigned, e.g. 'classical-lap-v1' (L5 option C)."},
+        "keyframes": {
+          "type": "array",
+          "description": "Evidence frames per sector for the review strip (paths relative to the intake file / served by the API).",
+          "items": {
+            "type": "object",
+            "required": ["t_s", "view"],
+            "properties": {
+              "t_s": {"type": "number"},
+              "view": {"enum": ["FRONT", "FRONT_LEFT", "LEFT", "REAR_LEFT", "REAR", "REAR_RIGHT", "RIGHT", "FRONT_RIGHT"]},
+              "path": {"type": "string"},
+              "sharpness": {"type": "number"}
+            }
+          }
+        }
+      }
+    },
+    "damages": {"type": "array", "items": {"$ref": "#/$defs/damage"}},
+    "no_damage_parts": {"type": "array", "items": {"$ref": "#/$defs/part"}, "description": "Parts covered by the video with no damage ('Sin daños apreciables en')."},
+    "summary_es": {"type": "string"},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  }
+}

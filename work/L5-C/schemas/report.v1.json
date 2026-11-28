@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rodi-vision.local/schemas/report.v1.json",
+  "title": "rodi.report.v1 — L4 customer report data (HTML/PDF are rendered from this)",
+  "type": "object",
+  "required": ["schema", "level", "element", "ok", "ref_date", "vehicle", "wheels", "axles", "overall_status", "recommendations"],
+  "$defs": {
+    "nnum": {"type": ["number", "null"]},
+    "status": {"enum": ["ILLEGAL", "CHANGE", "PLAN", "OK", "UNKNOWN"]},
+    "source": {"enum": ["AUTO", "CORRECTED", "MANUAL", "GAUGE", "MISSING"]},
+    "wheel": {
+      "type": "object",
+      "required": ["wheel_pos", "status", "min_mm"],
+      "properties": {
+        "wheel_pos": {"enum": ["FL", "FR", "RL", "RR"]},
+        "inner_mm": {"$ref": "#/$defs/nnum"},
+        "center_mm": {"$ref": "#/$defs/nnum"},
+        "outer_mm": {"$ref": "#/$defs/nnum"},
+        "min_mm": {"$ref": "#/$defs/nnum"},
+        "status": {"$ref": "#/$defs/status"},
+        "tread_source": {"$ref": "#/$defs/source"},
+        "tread_confidence": {"$ref": "#/$defs/nnum"},
+        "wear_pattern": {"enum": ["EVEN", "INNER", "OUTER", "CENTER", "SHOULDERS", "UNKNOWN"]},
+        "tyre": {
+          "type": ["object", "null"],
+          "properties": {
+            "size": {"type": ["string", "null"], "description": "e.g. 205/55 R16"},
+            "load_index": {"type": ["integer", "null"]},
+            "speed_symbol": {"type": ["string", "null"]},
+            "dot_week": {"type": ["integer", "null"]},
+            "dot_year": {"type": ["integer", "null"]},
+            "age_years": {"type": ["integer", "null"]},
+            "source": {"$ref": "#/$defs/source"}
+          }
+        }
+      }
+    },
+    "axle": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"},
+        "action": {"enum": ["NONE", "PLAN", "REPLACE", "REPLACE_NOW"]},
+        "diff_mm": {"$ref": "#/$defs/nnum"}
+      }
+    }
+  },
+  "properties": {
+    "schema": {"const": "rodi.report.v1"},
+    "level": {"const": 4},
+    "element": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "error": {"type": "string"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "ref_date": {"type": "string", "format": "date"},
+    "lang": {"enum": ["es", "ca"]},
+    "vehicle": {
+      "type": "object",
+      "properties": {
+        "plate": {"type": ["string", "null"]},
+        "make_model": {"type": ["string", "null"]},
+        "color": {"type": ["string", "null"]},
+        "odometer_km": {"type": ["integer", "null"]},
+        "order_no": {"type": ["string", "null"]},
+        "centre": {"type": ["string", "null"]}
+      }
+    },
+    "wheels": {
+      "type": "object",
+      "required": ["FL", "FR", "RL", "RR"],
+      "properties": {"FL": {"$ref": "#/$defs/wheel"}, "FR": {"$ref": "#/$defs/wheel"}, "RL": {"$ref": "#/$defs/wheel"}, "RR": {"$ref": "#/$defs/wheel"}}
+    },
+    "axles": {
+      "type": "object",
+      "required": ["front", "rear"],
+      "properties": {"front": {"$ref": "#/$defs/axle"}, "rear": {"$ref": "#/$defs/axle"}}
+    },
+    "overall_status": {"$ref": "#/$defs/status"},
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "priority", "scope", "text_es"],
+        "properties": {
+          "code": {"type": "string", "description": "Stable rule id, e.g. AXLE_REAR_REPLACE, ALIGNMENT_CHECK, TYRE_AGE_WARN."},
+          "priority": {"enum": ["URGENT", "ACTION", "ADVICE", "INFO"]},
+          "scope": {"enum": ["VEHICLE", "AXLE_FRONT", "AXLE_REAR", "FL", "FR", "RL", "RR"]},
+          "text_es": {"type": "string"},
+          "text_ca": {"type": "string"},
+          "estimate": {"type": "boolean", "description": "true when the sentence contains an assumption (e.g. months until change)."}
+        }
+      }
+    },
+    "summary_es": {"type": "string"},
+    "html_path": {"type": ["string", "null"]},
+    "pdf_path": {"type": ["string", "null"]}
+  }
+}

@@ -1,0 +1,22 @@
+# Fallback HTTPS when Tailscale is not usable (venue blocks it / laptop hotspot).
+# Primary path is `tailscale serve` (see deploy/arch-setup.md).
+#
+#   sudo pacman -S caddy
+#   caddy run --config deploy/Caddyfile.example
+#
+# `tls internal` issues a cert from Caddy's local CA. Install the root CA on the
+# demo phone once (Android: Settings > Security > Encryption & credentials >
+# Install a certificate > CA), file: ~/.local/share/caddy/pki/authorities/local/root.crt
+# Replace 192.168.12.1 with the laptop IP on the hotspot/LAN (nmcli dev wifi hotspot ...).
+
+https://192.168.12.1, https://rodi.local {
+	tls internal
+	encode gzip
+	request_body {
+		max_size 600MB
+	}
+	# SSE: never buffer
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+	}
+}

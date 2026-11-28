@@ -1,0 +1,183 @@
+{
+ "description": "Invented L4 inputs (not RODI data): 01-08 from option A, 11-18 from option B, 21-29 from option C. codes = exact multiset of CODE@SCOPE from rodi-grade l4 at ref_date (merged engine).",
+ "ref_date": "2026-11-28",
+ "cases": {
+  "01-brief-example": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  },
+  "02-all-ok-new": {
+   "codes": [
+    "ALL_OK@VEHICLE"
+   ],
+   "overall": "OK"
+  },
+  "03-urgent-front": {
+   "codes": [
+    "AXLE_FRONT_REPLACE_NOW@AXLE_FRONT",
+    "NEW_TYRES_TO_REAR@VEHICLE"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "04-alignment-and-age": {
+   "codes": [
+    "ALIGNMENT_CHECK@FL",
+    "AXLE_FRONT_PLAN@AXLE_FRONT",
+    "TYRE_AGE_WARN@VEHICLE"
+   ],
+   "overall": "PLAN"
+  },
+  "05-missing-and-low-confidence": {
+   "codes": [
+    "TREAD_LOW_CONFIDENCE@FR",
+    "TREAD_MISSING@RR"
+   ],
+   "overall": "UNKNOWN"
+  },
+  "06-mismatch-and-inflation": {
+   "codes": [
+    "AXLE_REAR_MISMATCH@AXLE_REAR",
+    "OVERINFLATION@FR",
+    "UNDERINFLATION@RL"
+   ],
+   "overall": "OK"
+  },
+  "07-ten-year-old": {
+   "codes": [
+    "TYRE_AGE_REPLACE@VEHICLE"
+   ],
+   "overall": "OK"
+  },
+  "08-brief-example-ca": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  },
+  "11-brief-example": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  },
+  "12-all-ok": {
+   "codes": [
+    "ALL_OK@VEHICLE"
+   ],
+   "overall": "OK"
+  },
+  "13-illegal-front": {
+   "codes": [
+    "AXLE_FRONT_REPLACE_NOW@AXLE_FRONT",
+    "AXLE_FRONT_UNEVEN@AXLE_FRONT",
+    "NEW_TYRES_TO_REAR@VEHICLE"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "14-alignment": {
+   "codes": [
+    "ALIGNMENT_CHECK@FL",
+    "AXLE_FRONT_REPLACE@AXLE_FRONT",
+    "AXLE_FRONT_UNEVEN@AXLE_FRONT",
+    "NEW_TYRES_TO_REAR@VEHICLE"
+   ],
+   "overall": "CHANGE"
+  },
+  "15-inflation": {
+   "codes": [
+    "AXLE_REAR_PLAN@AXLE_REAR",
+    "OVERINFLATION@RL",
+    "UNDERINFLATION@RR"
+   ],
+   "overall": "PLAN"
+  },
+  "16-old-and-mismatch": {
+   "codes": [
+    "AXLE_REAR_MISMATCH@AXLE_REAR",
+    "TYRE_AGE_REPLACE@FL",
+    "TYRE_AGE_WARN@FR"
+   ],
+   "overall": "OK"
+  },
+  "17-missing-and-uncertain": {
+   "codes": [
+    "AXLE_REAR_PLAN@AXLE_REAR",
+    "STATUS_BORDERLINE@RL",
+    "TREAD_LOW_CONFIDENCE@FR",
+    "TREAD_MISSING@FL"
+   ],
+   "overall": "PLAN"
+  },
+  "18-both-axles": {
+   "codes": [
+    "AXLE_FRONT_REPLACE@AXLE_FRONT",
+    "AXLE_REAR_REPLACE_NOW@AXLE_REAR"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "21-alignment-front": {
+   "codes": [
+    "ALIGNMENT_CHECK@FL",
+    "AXLE_FRONT_PLAN@AXLE_FRONT"
+   ],
+   "overall": "PLAN"
+  },
+  "22-both-axles": {
+   "codes": [
+    "AXLE_FRONT_REPLACE@AXLE_FRONT",
+    "AXLE_REAR_REPLACE_NOW@AXLE_REAR"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "23-brief-example": {
+   "codes": [
+    "AXLE_REAR_REPLACE@AXLE_REAR"
+   ],
+   "overall": "CHANGE"
+  },
+  "24-illegal-front": {
+   "codes": [
+    "AXLE_FRONT_REPLACE_NOW@AXLE_FRONT",
+    "NEW_TYRES_TO_REAR@VEHICLE"
+   ],
+   "overall": "ILLEGAL"
+  },
+  "25-inflation": {
+   "codes": [
+    "OVERINFLATION@FL",
+    "UNDERINFLATION@RR"
+   ],
+   "overall": "OK"
+  },
+  "26-mismatch-diff": {
+   "codes": [
+    "AXLE_FRONT_MISMATCH@AXLE_FRONT",
+    "AXLE_REAR_UNEVEN@AXLE_REAR"
+   ],
+   "overall": "OK"
+  },
+  "27-missing-lowconf": {
+   "codes": [
+    "TREAD_LOW_CONFIDENCE@FL",
+    "TREAD_MISSING@RR"
+   ],
+   "overall": "UNKNOWN"
+  },
+  "28-old-tyres": {
+   "codes": [
+    "TYRE_AGE_REPLACE@FL",
+    "TYRE_AGE_WARN@FR"
+   ],
+   "overall": "OK"
+  },
+  "29-plan-both": {
+   "codes": [
+    "AXLE_FRONT_PLAN@AXLE_FRONT",
+    "AXLE_REAR_PLAN@AXLE_REAR"
+   ],
+   "overall": "PLAN"
+  }
+ }
+}

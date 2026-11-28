@@ -1,0 +1,4 @@
+{"schema":"rodi.report-input.v1","_note":"invented: FL inner shoulder worn",
+ "vehicle":{"plate":"2222 TST"},
+ "wheels":{"FL":{"inner_mm":3.1,"center_mm":4.6,"outer_mm":5.2,"source":"MANUAL"},"FR":{"inner_mm":4.9,"center_mm":5.0,"outer_mm":5.1,"source":"MANUAL"},
+           "RL":{"inner_mm":6.0,"center_mm":6.0,"outer_mm":6.0,"source":"MANUAL"},"RR":{"inner_mm":6.0,"center_mm":6.0,"outer_mm":6.0,"source":"MANUAL"}}}

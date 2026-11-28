@@ -1,0 +1,62 @@
+{
+ "video": "sergi.mp4",
+ "side_convention": "VEHICLE_DRIVER_SEAT",
+ "labelled_by": "L5 reviewer reconciliation (2026-11-28) of three independent hand-label sets: L5-A views.labels.json (unambiguous stretches, +-1 s), L5-B views.labels.json (2 s contact sheets), L5-C <video>.views.json (1 Hz frames). Per integer second: majority of the labels present; a second where all present labels differ is null (excluded). All disagreements between the three sets were one sector apart (adjacent views); none were opposite flanks.",
+ "rule": "Side/corner frames: front of the car on screen-left => vehicle LEFT side; rear on screen-left => RIGHT. Corners: FRONT_LEFT = front face on screen-left with left side visible, etc.",
+ "walk_direction": "CW",
+ "step_s": 1,
+ "notes": "Labels follow the vehicle frame (PDF), not sergi.txt.",
+ "segments": [
+  {
+   "t_start_s": 0,
+   "t_end_s": 3,
+   "view": "REAR"
+  },
+  {
+   "t_start_s": 4,
+   "t_end_s": 5,
+   "view": "REAR_LEFT"
+  },
+  {
+   "t_start_s": 6,
+   "t_end_s": 11,
+   "view": "LEFT"
+  },
+  {
+   "t_start_s": 12,
+   "t_end_s": 15,
+   "view": "FRONT_LEFT"
+  },
+  {
+   "t_start_s": 16,
+   "t_end_s": 19,
+   "view": "FRONT"
+  },
+  {
+   "t_start_s": 20,
+   "t_end_s": 21,
+   "view": null,
+   "why": "disagree:FRONT/FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 22,
+   "t_end_s": 22,
+   "view": "FRONT_RIGHT"
+  },
+  {
+   "t_start_s": 23,
+   "t_end_s": 28,
+   "view": "RIGHT"
+  },
+  {
+   "t_start_s": 29,
+   "t_end_s": 31,
+   "view": "REAR_RIGHT"
+  },
+  {
+   "t_start_s": 32,
+   "t_end_s": 32,
+   "view": "REAR"
+  }
+ ]
+}
