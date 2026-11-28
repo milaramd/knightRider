@@ -19,17 +19,27 @@ const SHOTS = [
   { key: "size", label: "MEDIDA", hint: "Encuadra 205/55 R16 91V dentro del recuadro" },
   { key: "dot", label: "DOT", hint: "Encuadra el código DOT (4 cifras en el óvalo)" },
 ] as const;
+/** Which shot this wheel is on, kept per device so the flow arrows don't restart the wheel. */
+const shotKey = (id: string, pos: string) => `rodi:sw:${id}:${pos}`;
+function readShot(id: string, pos: string): number {
+  try { return Math.min(SHOTS.length, Math.max(0, Number(localStorage.getItem(shotKey(id, pos))) || 0)); } catch { return 0; }
+}
 const BLUR_MIN = 60; // Laplacian variance on 320 px; TODO calibrate Saturday on real tyres
 const LOW = 0.5;
 
+/** One fresh instance per wheel, so state never leaks from one wheel to the next. */
 export function SidewallCapture() {
   const { id = "", pos = "FL" } = useParams();
+  return <SidewallWheel key={`${id}:${pos}`} id={id} pos={pos} />;
+}
+
+function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const nav = useNavigate();
   const cap = useCapture();
   const video = useRef<HTMLVideoElement>(null);
   const [preview, setPreview] = useState<PreviewHandle | null>(null);
   const [torch, setTorch] = useState(false);
-  const [shot, setShot] = useState(0);
+  const [shot, setShot] = useState(() => readShot(id, pos));
   const [warn, setWarn] = useState<string | null>(null);
   const [pending, setPending] = useState<CapturedFile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,6 +57,21 @@ export function SidewallCapture() {
     }
     return () => h?.stop();
   }, [cap]);
+
+  // Already read earlier (back/forward arrows): show the stored result, re-shooting stays possible.
+  useEffect(() => {
+    let live = true;
+    api.getInspection(id).then((a) => {
+      const r = a.tyres[pos as WheelPos];
+      if (!live || !r) return;
+      setResult((cur) => cur ?? r);
+      setShot((s) => (s === 0 ? SHOTS.length : s));
+    }, () => {});
+    return () => { live = false; };
+  }, [id, pos]);
+  useEffect(() => {
+    try { localStorage.setItem(shotKey(id, pos), String(shot)); } catch { /* private mode */ }
+  }, [id, pos, shot]);
 
   useEffect(
     () =>
@@ -136,7 +161,8 @@ export function SidewallCapture() {
           <p>
             <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="205/55 R16 91V DOT 3423" style={{ width: "100%" }} />
             <button onClick={saveManual} disabled={!manual}>Editar</button>{" "}
-            <button className="primary" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>✓ Correcto</button>
+            <button className="primary" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>✓ Correcto</button>{" "}
+            <button onClick={() => { setResult(null); setShot(0); }}>Repetir fotos</button>
           </p>
         </>
       )}

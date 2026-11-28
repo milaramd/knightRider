@@ -61,6 +61,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("POST /api/v1/inspections", s.needDB(s.createInspection))
 	mux.HandleFunc("GET /api/v1/inspections/{id}", s.needDB(s.getInspection))
+	mux.HandleFunc("PATCH /api/v1/inspections/{id}", s.needDB(s.patchInspection))
 	mux.HandleFunc("POST /api/v1/inspections/{id}/media", s.needDB(s.uploadMedia))
 	mux.HandleFunc("GET /api/v1/inspections/{id}/events", s.sse)
 	mux.HandleFunc("GET /api/v1/blobs/{name}", s.blob)
@@ -226,6 +227,23 @@ func (s *Server) createInspection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 201, insp)
+}
+
+// patchInspection: {"plate": "..."}. Going back to the plate step edits the same inspection.
+func (s *Server) patchInspection(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Plate string `json:"plate"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	insp, err := s.Store.SetPlate(r.Context(), r.PathValue("id"), in.Plate)
+	if err != nil {
+		writeErr(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, insp)
 }
 
 func (s *Server) getInspection(w http.ResponseWriter, r *http.Request) {

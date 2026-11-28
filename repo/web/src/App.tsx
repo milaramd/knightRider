@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, matchPath, Route, Routes, useLocation } from "react-router-dom";
+import { Link, matchPath, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "./routes";
+import { confirmLeave, flowTargets, STAGE_OF, STAGES } from "./flow";
 import { SideLegend } from "./components/SideLegend";
 import { Icon, useLens } from "./ui/glass";
 
-/** Receptionist flow stages shown in the top bar (route `step` → stage). */
-const STAGES = ["Matrícula", "Ruedas", "Vuelta", "Revisión", "Entregar"] as const;
-const STAGE_OF: Record<number, number> = { 0: 0, 1: 1, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4 };
 const TARGET_S = 180;
 
 function useCurrentRoute() {
@@ -42,11 +40,30 @@ function safeSet(k: string, v: string) {
   try { localStorage.setItem(k, v); } catch { /* private mode */ }
 }
 
-function FlowBar({ step, seconds }: { step: number; seconds: number | null }) {
+function FlowArrow({ to, dir }: { to: string | null; dir: "prev" | "next" }) {
+  const nav = useNavigate();
+  const label = dir === "prev" ? "Paso anterior" : "Paso siguiente";
+  return (
+    <button
+      type="button"
+      className={`btn btn--icon btn--sm btn--plain flow-arrow flow-arrow--${dir}`}
+      aria-label={label}
+      title={label}
+      disabled={!to}
+      onClick={() => to && confirmLeave() && nav(to)}
+    >
+      <Icon name={dir === "prev" ? "back" : "chevron"} />
+    </button>
+  );
+}
+
+function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: number | null }) {
   const stage = STAGE_OF[step] ?? 0;
   const over = seconds != null && seconds > TARGET_S;
+  const { prev, next } = flowTargets(step, id);
   return (
     <div className="flowbar" aria-label={`Paso ${stage + 1} de ${STAGES.length}: ${STAGES[stage]}`}>
+      <FlowArrow to={prev} dir="prev" />
       <ol className="flow-steps">
         {STAGES.map((s, i) => (
           <li key={s} className={i < stage ? "is-done" : i === stage ? "is-current" : ""} title={s}>
@@ -55,6 +72,7 @@ function FlowBar({ step, seconds }: { step: number; seconds: number | null }) {
           </li>
         ))}
       </ol>
+      <FlowArrow to={next} dir="next" />
       {seconds != null && (
         <span className={`badge num ${over ? "badge--warning" : ""}`} title="Objetivo: menos de 3 minutos por vehículo">
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
@@ -88,14 +106,14 @@ function TabBar() {
 
 function TopBar({ step, id }: { step?: number; id?: string }) {
   const ref = useLens<HTMLElement>();
-  const seconds = useFlowTimer(step != null && step > 0 ? id : undefined);
+  const seconds = useFlowTimer(step != null ? id : undefined);
   return (
     <header ref={ref} className="navbar glass glass--lens glass--float app-navbar">
-      <Link className="brand" to="/" aria-label="Rodi Vision, inicio">
+      <Link className="brand" to="/" aria-label="Rodi Vision, inicio" onClick={(e) => !confirmLeave() && e.preventDefault()}>
         <span className="brand-mark rodi-mark" aria-hidden="true" />
         <span className="brand-name">Rodi<span className="brand-accent"> Vision</span></span>
       </Link>
-      {step != null ? <FlowBar step={step} seconds={seconds} /> : <span className="grow" />}
+      {step != null ? <FlowBar step={step} id={id} seconds={seconds} /> : <span className="grow" />}
       <div className="nav-actions">
         <SideLegend />
       </div>
@@ -106,6 +124,9 @@ function TopBar({ step, id }: { step?: number; id?: string }) {
 export function App() {
   const { pathname } = useLocation();
   const { route, params } = useCurrentRoute();
+  // Plate step reached with the arrows: /recepcion/nueva?i=<id> keeps the same inspection.
+  const [search] = useSearchParams();
+  const flowId = params.id ?? search.get("i") ?? undefined;
   // The customer page (/r/:token) is public and has its own header: no receptionist chrome.
   const customer = pathname.startsWith("/r/");
   const inFlow = route?.step != null;
@@ -117,7 +138,7 @@ export function App() {
 
   return (
     <div className={customer ? "app app-customer" : inFlow ? "app app-flow" : "app app-home"}>
-      {!customer && <TopBar step={route?.step} id={params.id} />}
+      {!customer && <TopBar step={route?.step} id={flowId} />}
       <main>
         <Routes>
           {routes.map(({ path, component: C }) => (

@@ -42,26 +42,31 @@ export function DamageReview() {
       if (saved) dispatch({ kind: "reset", intake: saved });
       else l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i }), (e: Error) => setError(e.message));
     } else if (id) {
+      // Edits are kept on this device (the damage PATCH routes are still 501), so going
+      // back and forth with the flow arrows never loses the review.
+      const saved = draft.load(id);
       api.getInspection(id).then(
         (agg) =>
           dispatch({
             kind: "reset",
-            intake: {
-              schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
-              side_convention: "VEHICLE_DRIVER_SEAT",
-              vehicle: { plate: agg.plate, make_model: null, color: null },
-              video: { file: "", duration_s: null, fps: null, width: null, height: null },
-              walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
-            },
+            intake: saved
+              ? withNewDamages({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages)
+              : {
+                  schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
+                  side_convention: "VEHICLE_DRIVER_SEAT",
+                  vehicle: { plate: agg.plate, make_model: null, color: null },
+                  video: { file: "", duration_s: null, fps: null, width: null, height: null },
+                  walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
+                },
           }),
-        (e: Error) => setError(e.message),
+        (e: Error) => (saved ? dispatch({ kind: "reset", intake: saved }) : setError(e.message)),
       );
     }
   }, [element, id]);
 
   useEffect(() => {
-    if (state && element) draft.save(state);
-  }, [state, element]);
+    if (state && (element || id)) draft.save(state);
+  }, [state, element, id]);
 
   const c = useMemo(() => (state ? counts(state) : null), [state]);
   if (error) return <section className="l5 glass card"><div className="banner alert alert--danger"><div><strong>No se pudo cargar</strong><p>{error}</p></div></div><Link className="btn btn--lg btn--block" to="/l5">Vídeos procesados</Link></section>;
@@ -218,4 +223,12 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
       <button className="btn btn--plain btn--block" onClick={onCancel}>Cancelar</button>
     </div>
   );
+}
+
+/** Saved review + AI proposals that arrived after it was saved (matched by server id). */
+function withNewDamages(saved: Intake, server: Intake["damages"]): Intake {
+  const known = new Set(saved.damages.map((d) => d.id).filter(Boolean));
+  let n = saved.damages.reduce((m, d) => Math.max(m, d.n), 0);
+  const fresh = server.filter((d) => d.id && !known.has(d.id)).map((d) => ({ ...d, n: ++n }));
+  return fresh.length ? { ...saved, damages: [...saved.damages, ...fresh] } : saved;
 }

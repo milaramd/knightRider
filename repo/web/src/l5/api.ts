@@ -39,7 +39,7 @@ export const draft = {
     }
   },
   save(i: Intake) {
-    localStorage.setItem(this.key(i.element), JSON.stringify(i));
+    try { localStorage.setItem(this.key(i.element), JSON.stringify(i)); } catch { /* private mode */ }
   },
   clear(el: string) {
     localStorage.removeItem(this.key(el));

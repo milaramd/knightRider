@@ -112,18 +112,41 @@ async function withCapture(f: CapturedFile, g: number[] | null): Promise<Capture
   return { ...f, blob: new Blob([buf.slice(0, 2), seg, payload, buf.slice(2)], { type: f.mime }) };
 }
 
+type Shot = { zone: Zone; pass: number; ok: boolean; err?: string };
+interface Saved { method: Method; shots: Shot[]; manual: Record<Zone, number> }
+/** Per-wheel progress on this device, so the flow arrows never restart a wheel. */
+const savedKey = (id: string, pos: string) => `rodi:tread:${id}:${pos}`;
+function readSaved(id: string, pos: string): Saved | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(savedKey(id, pos)) ?? "null") as Saved | null;
+    return v && Array.isArray(v.shots) && v.method in NAME ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One fresh instance per wheel, so state never leaks from one wheel to the next. */
 export function TreadCapture() {
   const { id = "", pos = "FL" } = useParams();
+  return <TreadWheel key={`${id}:${pos}`} id={id} pos={pos} />;
+}
+
+function TreadWheel({ id, pos }: { id: string; pos: string }) {
   const cap = useCapture();
   const video = useRef<HTMLVideoElement>(null);
   const order = methodOrder();
+  const [saved] = useState(() => readSaved(id, pos));
   const [preview, setPreview] = useState<PreviewHandle | null>(null);
-  const [method, setMethod] = useState<Method>(order[0]);
-  const [shots, setShots] = useState<{ zone: Zone; pass: number; ok: boolean; err?: string }[]>([]);
+  const [method, setMethod] = useState<Method>(saved?.method ?? order[0]);
+  // Failed uploads are not restored: they only matter while the alert is on screen.
+  const [shots, setShots] = useState<Shot[]>(() => saved?.shots.filter((x) => x.ok) ?? []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [manual, setManual] = useState<Record<Zone, number>>({ INNER: 5, CENTER: 5, OUTER: 5 });
+  const [manual, setManual] = useState<Record<Zone, number>>(saved?.manual ?? { INNER: 5, CENTER: 5, OUTER: 5 });
   const [gravity, enableGravity] = useGravity();
+  useEffect(() => {
+    try { localStorage.setItem(savedKey(id, pos), JSON.stringify({ method, shots, manual } satisfies Saved)); } catch { /* private mode */ }
+  }, [id, pos, method, shots, manual]);
 
   const guide = GUIDE[method];
   const plan: { zone: Zone; pass: number }[] = [];
@@ -263,7 +286,10 @@ export function TreadCapture() {
       ))}
 
       {done && (
-        <Alert type="success" title="Fotos completas">Medida en curso. Puedes seguir con la siguiente rueda.</Alert>
+        <Alert type="success" title="Fotos completas">
+          Medida en curso. Puedes seguir con la siguiente rueda.{" "}
+          <button className="btn btn--plain btn--sm btn--accent" onClick={() => setShots([])}>Repetir fotos</button>
+        </Alert>
       )}
       {fallback && !done && (
         <p className="small muted center mb-0">

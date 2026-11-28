@@ -83,6 +83,8 @@ type DamagePatch struct {
 type Store interface {
 	Ping(ctx context.Context) error
 	CreateInspection(ctx context.Context, in NewInspection) (*Inspection, error)
+	// SetPlate re-points an inspection at another plate (receptionist went back and fixed a typo).
+	SetPlate(ctx context.Context, id, plate string) (*Inspection, error)
 	GetAggregate(ctx context.Context, id string) (*Aggregate, error)
 	InspectionByToken(ctx context.Context, token string) (*Inspection, error)
 	AddMedia(ctx context.Context, tx pgx.Tx, m Media) (*Media, error)
@@ -178,6 +180,36 @@ func (s *PG) CreateInspection(ctx context.Context, in NewInspection) (*Inspectio
 		return nil, err
 	}
 	return &out, tx.Commit(ctx)
+}
+
+func (s *PG) SetPlate(ctx context.Context, id, plate string) (*Inspection, error) {
+	plate = NormalizePlate(plate)
+	if plate == "" {
+		return nil, fmt.Errorf("plate required")
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	var vid string
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO vehicles (plate) VALUES ($1)
+		ON CONFLICT (plate) DO UPDATE SET plate = EXCLUDED.plate
+		RETURNING id`, plate).Scan(&vid); err != nil {
+		return nil, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE inspections SET vehicle_id = $1 WHERE id = $2`, vid, id)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, fmt.Errorf("inspection %s not found", id)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return s.getInspection(ctx, "i.id = $1", id)
 }
 
 func (s *PG) getInspection(ctx context.Context, where string, arg any) (*Inspection, error) {

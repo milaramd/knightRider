@@ -28,6 +28,14 @@ export const api = {
       body: JSON.stringify({ plate, kind, checkin_id }),
     }).then(json<Inspection>),
 
+  /** Fix the plate of an inspection already in progress (keeps all its photos). */
+  setPlate: (id: string, plate: string) =>
+    fetch(`${BASE}/inspections/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plate }),
+    }).then(json<Inspection>),
+
   getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
 
   decodeTyre: (text: string) =>

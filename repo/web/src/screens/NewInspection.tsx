@@ -1,20 +1,44 @@
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { Alert, Icon } from "../ui/glass";
 
-/** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO. */
+/** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO.
+ *  `?i=<id>` (back arrow from a later step): edit that inspection's plate instead of starting a new one. */
 export function NewInspection() {
+  const [search] = useSearchParams();
+  const existing = search.get("i");
   const [plate, setPlate] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nav = useNavigate();
+
+  useEffect(() => {
+    setSaved(null);
+    if (!existing) return;
+    let live = true;
+    api.getInspection(existing).then(
+      (a) => {
+        if (!live) return;
+        setSaved(a.plate);
+        setPlate((p) => p || a.plate);
+      },
+      (e: Error) => live && setError(e.message),
+    );
+    return () => { live = false; };
+  }, [existing]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
+      if (existing) {
+        if (norm(plate) !== norm(saved ?? "")) await api.setPlate(existing, plate.trim());
+        nav(`/i/${existing}/ruedas`);
+        return;
+      }
       const insp = await api.createInspection(plate.trim());
       nav(`/i/${insp.id}/ruedas`);
     } catch (err) {
@@ -54,14 +78,16 @@ export function NewInspection() {
       </div>
       {error && (
         <div style={{ marginTop: "var(--sp-4)" }}>
-          <Alert type="danger" title="No se pudo crear la recepción">{error}</Alert>
+          <Alert type="danger" title={existing ? "No se pudo guardar la matrícula" : "No se pudo crear la recepción"}>{error}</Alert>
         </div>
       )}
       <div className="actions-stack">
         <button className={`btn btn--filled btn--xl btn--block ${busy ? "is-loading" : ""}`} type="submit" disabled={busy || plate.trim().length < 4}>
-          Empezar <Icon name="chevron" />
+          {existing ? "Continuar" : "Empezar"} <Icon name="chevron" />
         </button>
       </div>
     </form>
   );
 }
+
+const norm = (p: string) => p.trim().toUpperCase().split(/\s+/).join(" ");

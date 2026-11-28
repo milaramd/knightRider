@@ -102,8 +102,18 @@
   box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-rim-strong); }
 .flow-steps li.is-current .flow-dot { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .5); }
 
+/* Back / forward arrows either side of the stepper */
+.flowbar .flow-arrow { flex: none; }
+.flowbar .flow-arrow:disabled { opacity: .3; }
+.flowbar .flow-arrow--prev { margin-right: -6px; }
+.flowbar .flow-arrow--next { margin-left: -6px; }
+
 @media (max-width: 680px) {
   .app-flow .brand-name { display: none; }
+  .flowbar { gap: var(--sp-2); }
+  .flowbar .flow-arrow { width: 28px; height: 28px; }
+  .flowbar .flow-arrow--prev { margin-right: -4px; }
+  .flowbar .flow-arrow--next { margin-left: -4px; }
   .flow-steps li { padding: 3px; }
   .flow-steps li:not(.is-current) .flow-label { display: none; }
   .flow-steps li.is-current { padding-right: 10px; }

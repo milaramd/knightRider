@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, subscribe } from "../api/client";
 import { useCapture, type CapturedFile, type PreviewHandle, type VideoRecording } from "../capture/CaptureProvider";
 import { Alert, Icon } from "../ui/glass";
+import { useLeaveGuard } from "../flow";
 
 /**
  * Step 4: one 360° walk-around video (L5).
@@ -58,6 +59,17 @@ export function Walkaround() {
   const [t0, setT0] = useState(0);
   const [now, setNow] = useState(0);
   const cov = useCoverage(phase === "recording");
+  // Coming back with the arrows: a walk-around already uploaded is kept, not asked for again.
+  const [hasVideo, setHasVideo] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.getInspection(id).then((a) => live && setHasVideo(a.media.some((m) => m.kind === "WALKAROUND")), () => {});
+    return () => { live = false; };
+  }, [id]);
+  useLeaveGuard(
+    phase === "recording" ? "Se está grabando la vuelta. Si sales ahora se pierde el vídeo. ¿Salir?" :
+    phase === "uploading" ? "El vídeo se está subiendo. Si sales ahora puede que no se guarde. ¿Salir?" : null,
+  );
 
   useEffect(() => {
     let h: PreviewHandle | null = null;
@@ -184,11 +196,14 @@ export function Walkaround() {
         </div>
       )}
 
+      {hasVideo && phase === "ready" && (
+        <Alert type="success" title="Vuelta ya grabada">El vídeo está guardado. Puedes ir a la revisión o grabar otra vuelta.</Alert>
+      )}
       {camErr && <Alert type="warning" title="Cámara no disponible">{camErr}. Usa la cámara del sistema o sube un vídeo.</Alert>}
       {err && <Alert type="danger" title="Algo ha fallado">{err}</Alert>}
 
       <div className="actions-stack" style={{ marginTop: 0 }}>
-        {(phase === "processing" || phase === "error") && (
+        {(phase === "processing" || phase === "error" || (phase === "ready" && hasVideo)) && (
           <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/revision`}>
             Ir a la revisión <Icon name="chevron" />
           </Link>
@@ -203,7 +218,7 @@ export function Walkaround() {
             </button>
           </div>
         )}
-        {phase === "ready" && (
+        {phase === "ready" && !hasVideo && (
           <Link className="btn btn--plain btn--block" to={`/i/${id}/revision`}>Saltar (sin vídeo)</Link>
         )}
       </div>

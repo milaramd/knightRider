@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { Report } from "../api/types";
+import type { InspectionAggregate, Report } from "../api/types";
 import { QrCode } from "../report/QrCode";
 import { PRIORITY, STATUS } from "../report/copy";
 import { Alert, Icon, toast, useLens } from "../ui/glass";
@@ -15,11 +15,20 @@ import "../report/report.css";
  * reloads re-read the frozen report by its public token. "Regenerar" forces a new version.
  * TODO(L5): intake sheet PDF link next to the customer report.
  */
-interface Frozen { token: string; url: string; version: number | null }
+interface Frozen { token: string; url: string; version: number | null; fp?: string }
 const KEY = (id: string) => `rodi:report:${id}`;
 const load = (id: string): Frozen | null => {
   try { return JSON.parse(localStorage.getItem(KEY(id)) ?? "null") as Frozen | null; } catch { return null; }
 };
+/** What the customer report is built from. If the receptionist went back with the flow arrows
+ *  and changed any of it (plate, photos, manual values), the frozen report is regenerated. */
+const fingerprint = (a: InspectionAggregate) =>
+  JSON.stringify([
+    a.plate,
+    a.media.map((m) => m.id).sort(),
+    Object.entries(a.tyres).sort().map(([p, t]) => [p, t?.normalized, t?.dot_week, t?.dot_year, t?.source]),
+    Object.entries(a.tread).sort().map(([p, t]) => [p, t?.inner_mm, t?.center_mm, t?.outer_mm, t?.method]),
+  ]);
 const save = (id: string, f: Frozen) => {
   try { localStorage.setItem(KEY(id), JSON.stringify(f)); } catch { /* private mode */ }
 };
@@ -34,17 +43,17 @@ export function Deliver() {
   const [busy, setBusy] = useState(false);
   const hero = useLens<HTMLDivElement>();
 
-  const finalize = useCallback(() => {
+  const finalize = useCallback((fp?: string) => {
     setError(null);
     setBusy(true);
-    api
-      .finalize(id)
-      .then((f) => {
+    const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint, () => undefined);
+    Promise.all([api.finalize(id), fpNow])
+      .then(([f, fp]) => {
         setReport(f.report);
         setUrl(f.public_url);
         setToken(f.public_token);
         setVersion(f.version);
-        save(id, { token: f.public_token, url: f.public_url, version: f.version });
+        save(id, { token: f.public_token, url: f.public_url, version: f.version, fp });
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -55,9 +64,20 @@ export function Deliver() {
     const demo = id.startsWith("demo-");
     const frozen = demo ? { token: id, url: `${window.location.origin}/r/${id}`, version: null } : load(id);
     if (!frozen) return finalize();
-    api
-      .getPublicReport(frozen.token)
+    const current: Promise<string | undefined> = demo ? Promise.resolve(undefined) : api.getInspection(id).then(fingerprint, () => undefined);
+    current
+      .then((fp) => {
+        // Data changed since the report was frozen: new version. Old entries (no fp) are kept.
+        const was = (frozen as Frozen).fp;
+        if (fp && was && fp !== was) {
+          finalize(fp);
+          return null;
+        }
+        if (fp && !was && !demo) save(id, { ...(frozen as Frozen), fp });
+        return api.getPublicReport(frozen.token);
+      })
       .then((p) => {
+        if (!p) return;
         setReport(p.report);
         setUrl(frozen.url);
         setToken(frozen.token);
@@ -141,7 +161,7 @@ export function Deliver() {
         {!id.startsWith("demo-") && (
           <>
             {" · "}
-            <button className={`btn btn--plain btn--sm ${busy ? "is-loading" : ""}`} onClick={finalize} disabled={busy}>Regenerar</button>
+            <button className={`btn btn--plain btn--sm ${busy ? "is-loading" : ""}`} onClick={() => finalize()} disabled={busy}>Regenerar</button>
           </>
         )}
       </p>
