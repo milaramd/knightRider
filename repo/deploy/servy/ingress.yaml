@@ -1,0 +1,40 @@
+# k3s Traefik on servy -> rodi-api container on the host (192.168.1.78:18080).
+# Cert: Let's Encrypt via the existing `le` resolver (DNS-01 at INWX), so it is
+# issued even though public DNS for *.sofreg.it points at the VPS.
+#   kubectl apply -f deploy/servy/ingress.yaml
+apiVersion: v1
+kind: Namespace
+metadata: {name: rodi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: rodi-api, namespace: rodi}
+spec:
+  ports: [{name: http, port: 80, targetPort: 18080}]
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: rodi-api-host
+  namespace: rodi
+  labels: {kubernetes.io/service-name: rodi-api}
+addressType: IPv4
+ports: [{name: http, port: 18080, protocol: TCP}]
+endpoints: [{addresses: ["192.168.1.78"]}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rodi
+  namespace: rodi
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.certresolver: le
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: rodiride.sofreg.it
+      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: rodi-api, port: {name: http}}}}]}
+    - host: rodiride.ts.sofreg.it
+      http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: rodi-api, port: {name: http}}}}]}

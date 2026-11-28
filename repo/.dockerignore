@@ -1,0 +1,23 @@
+# Build context = repo/. Keep RODI-derived data and local junk out of images.
+.git
+**/node_modules
+web/dist
+web/android
+worker/.venv
+worker/models
+worker/l3sim
+worker/train
+bin
+out
+data
+calib/*.local.json
+testdata/l5
+**/__pycache__
+*.mp4
+*.mov
+*.webm
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
