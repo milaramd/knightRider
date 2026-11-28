@@ -1,0 +1,14 @@
+
+# Rodi Vision (HackEPS) -> servy k3s Traefik over the tailnet
+rodiride.sofreg.it, rodiride.ts.sofreg.it {
+	request_body {
+		max_size 600MB
+	}
+	reverse_proxy https://100.64.0.2 {
+		header_up Host {host}
+		transport http {
+			tls_server_name {host}
+		}
+		flush_interval -1
+	}
+}
