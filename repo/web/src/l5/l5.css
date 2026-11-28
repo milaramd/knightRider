@@ -6,10 +6,13 @@
 .l5 .bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: space-between; }
 .l5 .bar.cmp-bar { align-items: flex-end; }
 .l5 .cmp-bar .field { min-width: 10rem; }
+@media (max-width: 480px) { /* phone: Entrada, Salida, then a full-width Comparar */
+  .l5 .cmp-bar .field, .l5 .cmp-bar > .btn { flex: 1 1 100%; }
+  .l5 .cmp-bar > .btn { min-height: 48px; }
+}
 .l5 .page-head { margin-bottom: 0; align-items: flex-end; }
 .l5 > .muted { font-size: var(--fs-sm); margin: 0; }
-.l5 .banner { margin: 0; }
-.l5 .banner.alert { display: block; }
+.l5 > .alert, .l5 .card > .alert { margin: 0; }
 
 /* Car diagram (L5 intake frame) */
 .diagram-card { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -39,23 +42,24 @@
 .dot { position: absolute; transform: translate(-50%, -50%); width: 1.4rem; height: 1.4rem; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; pointer-events: none;
   font-size: .7rem; font-weight: 700; color: var(--on-warning); background: var(--warning);
-  box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(0,0,0,.5); }
+  box-shadow: 0 0 0 2px rgba(255,255,255,.92), 0 2px 8px rgba(0,0,0,.5); }
 .dot.confirmed { background: var(--danger); color: var(--on-danger); }
 
 /* Damage list */
 .dmg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .dmg { padding: var(--sp-3); border-radius: var(--r-lg); display: grid; grid-template-columns: 2.25rem 1fr; gap: var(--sp-2) var(--sp-3); cursor: pointer; }
-.dmg.rejected { opacity: .5; }
+.dmg.rejected > :not(.acts) { opacity: .55; } /* dim the item, keep its buttons readable */
 .dmg.sel { box-shadow: inset 0 0 0 1.5px rgba(var(--accent-rgb), .8), 0 0 18px -8px rgba(var(--accent-rgb), .7); }
 .dmg .num { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-weight: 700; color: var(--on-warning); background: var(--warning); }
 .dmg.confirmed .num { background: var(--danger); color: var(--on-danger); }
 .dmg.rejected .num { background: var(--glass-inset-hover); color: var(--text-tertiary); }
 .dmg .zone { font-weight: var(--fw-semibold); }
+.dmg .zone .badge { margin-left: var(--sp-2); vertical-align: middle; }
 .dmg .meta { font-size: var(--fs-xs); color: var(--text-tertiary); }
 .dmg .meta a { color: rgb(var(--accent-rgb)); }
 .dmg .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.dmg .acts .btn--sm { min-height: 40px; }
+.dmg .acts .btn--sm { min-height: 44px; }
 .dmg .acts .btn.on.conf { --_bg: color-mix(in srgb, var(--danger) 30%, transparent); --_ring: color-mix(in srgb, var(--danger) 60%, transparent); --_fg: var(--text); }
 .dmg .acts .btn.on.pend { --_bg: color-mix(in srgb, var(--warning) 28%, transparent); --_ring: color-mix(in srgb, var(--warning) 60%, transparent); --_fg: var(--text); }
 .dmg .acts .btn.on.rej  { --_bg: var(--glass-inset-hover); --_ring: var(--separator); --_fg: var(--text); }
@@ -67,15 +71,24 @@
   max-width: 40rem; margin: 0 auto; padding: var(--sp-5); border-radius: var(--r-2xl); display: flex; flex-direction: column; gap: var(--sp-3);
   animation: sheet-up var(--dur-slow) var(--ease-spring); }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+/* it covers the footer actions and the tab bar: denser than plain thick glass so nothing reads through */
+.sheet-modal { --_fill-top: color-mix(in srgb, var(--glass-fill-thick), var(--bg-elevated) 55%); --_fill-bottom: var(--_fill-top); }
 .sheet-modal .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
 .sheet-modal .chips .btn { padding: 0 var(--sp-2); font-size: var(--fs-sm); height: 48px; }
 .sheet-modal .sides { display: flex; gap: var(--sp-2); }
-.sheet-modal .sides .chip { flex: 1; justify-content: center; height: 40px; }
+.sheet-modal .sides .chip { flex: 1; justify-content: center; height: 44px; }
+/* tokens.css makes glass opaque under reduced transparency but forgets --glass-fill-thick */
+@media (prefers-reduced-transparency: reduce) {
+  .sheet-modal { --_fill-top: var(--bg-elevated); --_fill-bottom: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet-modal { animation: none; } }
 
 /* Sticky action bar at the bottom of the review */
 .footer-acts { position: sticky; bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); z-index: 40;
   display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl); }
 .footer-acts .btn { flex: 1 1 auto; }
+/* /l5/* routes are top-level, so the fixed tab bar (≈70px, 12px off the bottom) is on screen: sit above it */
+.app:has(> .app-tabbar) .footer-acts { bottom: calc(12px + 70px + var(--sp-3) + env(safe-area-inset-bottom)); }
 
 /* Processed videos index */
 .l5-videos .list-item .badge { flex: none; }
@@ -89,3 +102,4 @@
 .cmp-item.not_seen { box-shadow: none; outline: 2px dashed var(--separator); outline-offset: -2px; }
 .cmp-item img { width: 100%; border-radius: calc(var(--r-lg) - var(--sp-2)); }
 .cmp-item .cap { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--text-secondary); padding: 0 var(--sp-1); }
+.cmp-item .cap .badge { margin-right: var(--sp-2); vertical-align: middle; }

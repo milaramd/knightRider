@@ -3,7 +3,7 @@ import { l5api, draft } from "../l5/api";
 import type { Compare as CompareT, CompareItem, Intake, VideoEntry, View } from "../l5/types";
 import { VIEW_ES } from "../l5/types";
 import { zoneLabel } from "../l5/zonemap";
-import { GlassSelect } from "../ui/glass";
+import { Alert, GlassSelect } from "../ui/glass";
 import "../l5/l5.css";
 
 /** L5 extra: check-in vs check-out. Red = possible new damage (PENDING, a human decides),
@@ -43,6 +43,7 @@ export function Compare() {
           {img(it.checkin_frame)}
           {img(it.checkout_frame)}
           <div className="cap">
+            {cls === "new" && <span className="badge badge--danger">Nuevo</span>}
             {zoneLabel(it.part, it.side, "")} · entrada #{it.checkin_n ?? "—"} · salida #{it.checkout_n ?? "—"}
             {it.match_score != null && ` · coincidencia ${Math.round(it.match_score * 100)} %`}
           </div>
@@ -67,7 +68,7 @@ export function Compare() {
         <button className="btn btn--filled" disabled={!a || !b} onClick={run}>Comparar</button>
       </div>
       <p className="small muted mb-0">Empareja daños por pieza + lado (y cercanía en el diagrama). Sin registro de imagen todavía: lo nuevo queda «Pendiente» para decisión humana.</p>
-      {err && <p className="banner alert alert--danger">{err}</p>}
+      {err && <Alert type="danger">{err}</Alert>}
       {res && (
         <div className="cmp-cols glass card">
           {list(res.new, "new", "Posible daño nuevo")}

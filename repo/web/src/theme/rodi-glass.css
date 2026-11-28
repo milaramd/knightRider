@@ -373,3 +373,6 @@ a.list-item:hover { text-decoration: none; }
   .upload-list .glass-select.upload-slot { flex: 1 1 calc(100% - 56px); max-width: none; margin-left: 56px; }
 }
 
+/* ===== Audit C: L5 + shared ===== */
+/* SideLegend: SVG presentation attributes can't take var(); colour the driver's wheel here */
+.side-legend .side-legend-wheel { stroke: var(--blue); }

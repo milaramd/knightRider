@@ -5,7 +5,7 @@ export function SideLegend() {
       {/* steering wheel on the driver's (left) side of a top-view car */}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <rect x="5" y="2.5" width="14" height="19" rx="5" />
-        <circle cx="9.5" cy="10" r="2.6" stroke="var(--blue)" />
+        <circle className="side-legend-wheel" cx="9.5" cy="10" r="2.6" />
         <path d="M12 6.5V4" />
       </svg>
       <span className="side-legend-text"><b>IZQ</b> = lado conductor</span>
