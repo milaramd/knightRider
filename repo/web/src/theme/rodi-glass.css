@@ -306,3 +306,49 @@ a.list-item:hover { text-decoration: none; }
 .list-item > svg:last-child { width: 18px; height: 18px; color: var(--text-tertiary); flex: none; }
 .btn svg { pointer-events: none; }
 .capture-stage .capture-top .level-on { margin-right: 22px; } /* clear of the level bar */
+
+/* ===== Audit A: capture flow ===== */
+/* Capture-stage controls: 44px touch targets (gloves); busy shutter; warning pill with icon + text. */
+.capture-stage .capture-top { align-items: flex-start; }
+.capture-stage .capture-top .btn--clear { height: 44px; padding: 0 var(--sp-4); }
+.capture-stage .pill-clear svg { width: 14px; height: 14px; flex: none; }
+.capture-stage .pill-clear.is-warn { color: var(--warning); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 60%, transparent); }
+.shutter.is-busy::after { animation: shutter-busy 0.9s ease-in-out infinite alternate; }
+@keyframes shutter-busy { to { opacity: .35; transform: scale(.86); } }
+@media (prefers-reduced-motion: reduce) { .shutter.is-busy::after { animation: none; opacity: .5; } }
+.coverage .ring-label { color: rgba(255, 255, 255, .95); }
+.fallback-hint { justify-content: center; --gap: var(--sp-1); }
+.fallback-hint .btn { min-height: 44px; }
+
+/* Sidewall (L2): same column rhythm as tread capture; decoded fields as list rows. */
+.sidewall-capture { display: flex; flex-direction: column; gap: var(--sp-4); }
+.sidewall-capture .page-head { margin-bottom: var(--sp-1); }
+.sidewall-capture .guide b { color: var(--text); }
+.sidewall-result { padding: var(--sp-2); }
+.sidewall-result .list-item { min-height: 56px; }
+.sidewall-result .list-item + .list-item { box-shadow: inset 0 1px 0 var(--separator); border-radius: 0; }
+.sidewall-result .list-item .grow { display: flex; flex-direction: column; gap: 2px; }
+.sidewall-result .list-item b { font-size: var(--fs-body); }
+.sidewall-manual { display: flex; gap: var(--sp-2); }
+.sidewall-manual .input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.sidewall-manual .btn { flex: none; padding: 0 var(--sp-4); }
+
+/* Wheel map: tiles of different heights (tone pill, size line) stay top-aligned per row. */
+.wheelmap { align-items: stretch; }
+.wheelmap .car-top { align-self: center; }
+.wheel-tile .tone-pill { margin-top: auto; justify-content: center; padding: 0 var(--sp-2); min-width: 0; }
+
+/* ===== Audit B: shell, home, delivery, report ===== */
+/* Upload existing: no inline styles; 44px slot picker that wraps under the file name on phones. */
+.upload-plate { margin-bottom: var(--sp-4); }
+.dropzone.upload-drop { width: 100%; }
+.dropzone b { color: var(--text); }
+.upload-list .progress { margin-top: 6px; }
+.upload-list .upload-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
+.upload-list .upload-err svg { flex: none; }
+.upload-list .glass-select.upload-slot { height: 44px; }
+.upload-alert { margin-top: var(--sp-4); }
+@media (max-width: 480px) {
+  .upload-list .list-item { flex-wrap: wrap; }
+  .upload-list .glass-select.upload-slot { flex: 1 1 calc(100% - 56px); max-width: none; margin-left: 56px; }
+}
