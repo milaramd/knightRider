@@ -1,0 +1,4 @@
+# Receptionist time per tyre (stopwatch from "tyre in front of you" to "last photo uploaded").
+tyre_id,method,operator,seconds,retakes,notes
+t01,card,marcel,,,
+t01,stick,marcel,,,

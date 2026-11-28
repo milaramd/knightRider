@@ -70,3 +70,56 @@ func TestL3GroupsZonesAndSubdirs(t *testing.T) {
 		t.Fatalf("groups %v", got)
 	}
 }
+
+// L4: every invented input in testdata/l4/inputs yields exactly the expected
+// recommendation codes, one JSON per element, through the real grading shell.
+func TestL4Testdata(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "l4")
+	var exp struct {
+		RefDate string `json:"ref_date"`
+		Cases   map[string]struct {
+			Codes   []string `json:"codes"`
+			Overall string   `json:"overall"`
+		} `json:"cases"`
+	}
+	b, err := os.ReadFile(filepath.Join(root, "expected.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &exp); err != nil {
+		t.Fatal(err)
+	}
+	ref, _ := time.Parse("2006-01-02", exp.RefDate)
+	out := t.TempDir()
+	sum, err := Run(context.Background(), "l4", Options{In: filepath.Join(root, "inputs"), Out: out, RefDate: ref}, stubDeps(), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Total != len(exp.Cases) || sum.OK != sum.Total {
+		t.Fatalf("summary %+v, want %d ok", sum, len(exp.Cases))
+	}
+	for id, want := range exp.Cases {
+		b, err := os.ReadFile(filepath.Join(out, id+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r struct {
+			Overall string                         `json:"overall_status"`
+			Recs    []struct{ Code, Scope string } `json:"recommendations"`
+		}
+		_ = json.Unmarshal(b, &r)
+		got := map[string]int{}
+		for _, rc := range r.Recs {
+			got[rc.Code+"@"+rc.Scope]++
+		}
+		w := map[string]int{}
+		for _, c := range want.Codes {
+			w[c]++
+		}
+		gb, _ := json.Marshal(got)
+		wb, _ := json.Marshal(w)
+		if string(gb) != string(wb) || r.Overall != want.Overall {
+			t.Errorf("%s: got %s %s, want %s %s", id, gb, r.Overall, wb, want.Overall)
+		}
+	}
+}

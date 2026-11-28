@@ -1,0 +1,777 @@
+{
+ "note": "Hand-written SYNTHETIC fixtures (not recordings of real API calls). Each case = what the local OCR worker returned + what the VLM answered (served by an httptest server in the Anthropic Messages API response shape) + the expected fused rodi.tyre.v1 fields. ref_date 2026-11-28. Used by internal/tyrecode/sidewall_test.go (VLM mode \"always\"; review: confidences re-based on LowConfidence=0.5, so VLM_ONLY/VLM_UNCHECKED 0.45 and DISAGREE 0.35 are amber).",
+ "ref_date": "2026-11-28",
+ "cases": [
+  {
+   "id": "agree-all",
+   "ocr_lines": [
+    {
+     "text": "2O5/55R16 91V",
+     "score": 0.81,
+     "variant": "clahe",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    },
+    {
+     "text": "DOT EX2T 9RK 3423",
+     "score": 0.74,
+     "variant": "clahe",
+     "image": "a.png",
+     "box": [
+      [
+       30,
+       70
+      ],
+      [
+       170,
+       70
+      ],
+      [
+       170,
+       85
+      ],
+      [
+       30,
+       85
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "clear"
+     },
+     "size_text": "205/55 R16",
+     "load_speed_text": "91V",
+     "dot_text": "DOT EX2T 9RK 3423",
+     "dot_date_code": "3423",
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "source": "ocr+vlm",
+    "size": "205/55R16",
+    "ls": "91V",
+    "dot": "3423",
+    "outcomes": {
+     "size": "AGREE",
+     "load_speed": "AGREE",
+     "dot": "AGREE"
+    },
+    "conf": {
+     "size": 0.95,
+     "load_speed": 0.95,
+     "dot": 0.95
+    }
+   }
+  },
+  {
+   "id": "invented-load-speed-kept-amber",
+   "note": "The failure mode we measure: OCR sees only the size, the VLM 'reads' a plausible 91V. Default policy keeps it at 0.45 (amber in the UI).",
+   "ocr_lines": [
+    {
+     "text": "205/55R16",
+     "score": 0.77,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       140,
+       30
+      ],
+      [
+       140,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "not_in_image"
+     },
+     "size_text": "205/55 R16",
+     "load_speed_text": "91V",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "source": "ocr+vlm",
+    "size": "205/55R16",
+    "ls": "91V",
+    "dot": null,
+    "outcomes": {
+     "size": "AGREE",
+     "load_speed": "VLM_ONLY",
+     "dot": "NONE"
+    },
+    "conf": {
+     "load_speed": 0.45,
+     "dot": 0
+    },
+    "warnings_include": [
+     "NO_DOT",
+     "L2_LOAD_SPEED_VLM_ONLY"
+    ]
+   }
+  },
+  {
+   "id": "invented-load-speed-dropped-when-support-required",
+   "cfg": {
+    "require_support": [
+     "load_speed"
+    ]
+   },
+   "ocr_lines": [
+    {
+     "text": "205/55R16",
+     "score": 0.77,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       140,
+       30
+      ],
+      [
+       140,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "not_in_image"
+     },
+     "size_text": "205/55 R16",
+     "load_speed_text": "91V",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "205/55R16",
+    "ls": null,
+    "conf": {
+     "load_speed": 0
+    },
+    "warnings_include": [
+     "L2_LOAD_SPEED_DROPPED_UNSUPPORTED"
+    ]
+   }
+  },
+  {
+   "id": "ocr-confusions-count-as-support",
+   "ocr_lines": [
+    {
+     "text": "2O5/55RI6 9IV",
+     "score": 0.52,
+     "variant": "inv",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "not_in_image"
+     },
+     "size_text": "205/55 R16",
+     "load_speed_text": "91V",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "205/55R16",
+    "ls": "91V",
+    "outcomes": {
+     "size": "AGREE",
+     "load_speed": "AGREE"
+    }
+   }
+  },
+  {
+   "id": "partly-readable-value-is-dropped",
+   "note": "Model says the DOT is only partly readable but still fills a code: self-inconsistent, dropped.",
+   "ocr_lines": [
+    {
+     "text": "195/65R15 91H",
+     "score": 0.8,
+     "variant": "clahe",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "partly_readable"
+     },
+     "size_text": "195/65 R15",
+     "load_speed_text": "91H",
+     "dot_text": "DOT ... 1?22",
+     "dot_date_code": "1822",
+     "flags": [],
+     "notes": "second digit could be 8 or 6"
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "195/65R15",
+    "ls": "91H",
+    "dot": null,
+    "warnings_include": [
+     "VLM_DOT_INCONSISTENT"
+    ]
+   }
+  },
+  {
+   "id": "dot-not-last-group",
+   "ocr_lines": [],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "not_in_image",
+      "load_speed": "not_in_image",
+      "dot": "clear"
+     },
+     "size_text": null,
+     "load_speed_text": null,
+     "dot_text": "DOT 4521 EX2T",
+     "dot_date_code": "4521",
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": false,
+    "dot": null,
+    "warnings_include": [
+     "VLM_DOT_INCONSISTENT"
+    ]
+   }
+  },
+  {
+   "id": "grammar-rejects-impossible-size",
+   "ocr_lines": [
+    {
+     "text": "205/55R16 91V",
+     "score": 0.6,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "unreadable"
+     },
+     "size_text": "205/56 R16",
+     "load_speed_text": "91V",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "205/55R16",
+    "ls": "91V",
+    "outcomes": {
+     "size": "OCR_ONLY"
+    },
+    "warnings_include": [
+     "VLM_SIZE_GRAMMAR"
+    ]
+   }
+  },
+  {
+   "id": "future-dot-rejected",
+   "ocr_lines": [],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "clear"
+     },
+     "size_text": "225/45 ZR17",
+     "load_speed_text": "94W",
+     "dot_text": "DOT 3429",
+     "dot_date_code": "3429",
+     "flags": [
+      "XL"
+     ],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "225/45ZR17",
+    "ls": "94W",
+    "dot": null,
+    "flags": [
+     "XL"
+    ],
+    "warnings_include": [
+     "VLM_DOT_GRAMMAR"
+    ]
+   }
+  },
+  {
+   "id": "disagree-default-vlm-low-conf",
+   "ocr_lines": [
+    {
+     "text": "205/55R16 91V",
+     "score": 0.7,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "not_in_image"
+     },
+     "size_text": "195/65 R15",
+     "load_speed_text": "88H",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "195/65R15",
+    "ls": "88H",
+    "outcomes": {
+     "size": "DISAGREE",
+     "load_speed": "DISAGREE"
+    },
+    "conf": {
+     "size": 0.35
+    }
+   }
+  },
+  {
+   "id": "disagree-policy-ocr",
+   "cfg": {
+    "on_disagree": "ocr"
+   },
+   "ocr_lines": [
+    {
+     "text": "205/55R16 91V",
+     "score": 0.7,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "not_in_image"
+     },
+     "size_text": "195/65 R15",
+     "load_speed_text": "88H",
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "size": "205/55R16",
+    "ls": "91V",
+    "outcomes": {
+     "size": "DISAGREE"
+    }
+   }
+  },
+  {
+   "id": "refusal-falls-back-to-ocr",
+   "ocr_lines": [
+    {
+     "text": "175/65R14 82T",
+     "score": 0.66,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "refusal",
+    "answer": null
+   },
+   "expect": {
+    "ok": true,
+    "source": "ocr",
+    "size": "175/65R14",
+    "ls": "82T",
+    "warnings_include": [
+     "VLM_FAILED"
+    ]
+   },
+   "note": "Review: no VLM answer => plain OCR result, no fusion outcome codes."
+  },
+  {
+   "id": "ocr-worker-down",
+   "ocr_lines": null,
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "clear",
+      "load_speed": "clear",
+      "dot": "clear"
+     },
+     "size_text": "215/65 R16C",
+     "load_speed_text": "109/107R",
+     "dot_text": "DOT XXXX 0123",
+     "dot_date_code": "0123",
+     "flags": [
+      "C"
+     ],
+     "notes": null
+    }
+   },
+   "expect": {
+    "ok": true,
+    "source": "vlm",
+    "size": "215/65R16C",
+    "ls": "109/107R",
+    "dot": "0123",
+    "outcomes": {
+     "size": "VLM_UNCHECKED"
+    },
+    "conf": {
+     "size": 0.45
+    },
+    "warnings_include": [
+     "OCR_UNAVAILABLE"
+    ]
+   }
+  },
+  {
+   "id": "offline-no-vlm",
+   "ocr_lines": [
+    {
+     "text": "185/60R15 88H XL",
+     "score": 0.83,
+     "variant": "clahe",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    },
+    {
+     "text": "185/60R15 88H",
+     "score": 0.71,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    },
+    {
+     "text": "DOT 4521",
+     "score": 0.7,
+     "variant": "clahe",
+     "image": "a.png",
+     "box": [
+      [
+       30,
+       70
+      ],
+      [
+       100,
+       70
+      ],
+      [
+       100,
+       85
+      ],
+      [
+       30,
+       85
+      ]
+     ]
+    }
+   ],
+   "vlm": null,
+   "expect": {
+    "ok": true,
+    "source": "ocr",
+    "size": "185/60R15",
+    "ls": "88H",
+    "dot": "4521",
+    "flags": []
+   },
+   "note": "Review: a flag needs two independent OCR views (option A rule); XL is seen by one variant only here, so no flag."
+  },
+  {
+   "id": "nothing-anywhere",
+   "ocr_lines": [
+    {
+     "text": "MICHELIN",
+     "score": 0.9,
+     "variant": "flat",
+     "image": "a.png",
+     "box": [
+      [
+       40,
+       30
+      ],
+      [
+       160,
+       30
+      ],
+      [
+       160,
+       50
+      ],
+      [
+       40,
+       50
+      ]
+     ]
+    }
+   ],
+   "vlm": {
+    "stop_reason": "end_turn",
+    "answer": {
+     "legibility": {
+      "size": "unreadable",
+      "load_speed": "unreadable",
+      "dot": "not_in_image"
+     },
+     "size_text": null,
+     "load_speed_text": null,
+     "dot_text": null,
+     "dot_date_code": null,
+     "flags": [],
+     "notes": "only brand visible"
+    }
+   },
+   "expect": {
+    "ok": false,
+    "size": null,
+    "ls": null,
+    "dot": null
+   }
+  }
+ ]
+}

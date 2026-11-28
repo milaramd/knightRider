@@ -6,6 +6,7 @@ package grade
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -41,6 +42,9 @@ type Deps struct {
 	Tread    tread.Measurer
 	Report   report.Engine
 	Intake   intake.Analyzer
+	// ReportRenderer (optional, L4): also write <element>.html and, when a PDF
+	// backend exists, <element>.pdf next to the JSON.
+	ReportRenderer report.Renderer
 }
 
 type Summary struct {
@@ -76,8 +80,12 @@ func SafeID(s string) string {
 // ---------- discovery ----------
 
 // DiscoverL1: a .txt (one code per line, '#' comments), a .csv (id,text with
-// optional header), a .json (array of strings or {id,text}), or a directory
-// of such files / single-code .txt files (one element per file).
+// optional header), a .json (array of strings or {id,text|code|input}, an
+// object wrapping such an array under "cases"/"items"/"codes"/"elements"/
+// "data", a single {id,text} object, or JSON Lines), or a directory of such
+// files / single-code .txt files (one element per file). Content is sniffed:
+// a .json that is really plain text is read one code per line, and a .txt
+// holding JSON is read as JSON.
 func DiscoverL1(in string) ([]Element, error) {
 	st, err := os.Stat(in)
 	if err != nil {
@@ -87,8 +95,13 @@ func DiscoverL1(in string) ([]Element, error) {
 		entries, _ := os.ReadDir(in)
 		var out []Element
 		for _, e := range entries {
-			if e.IsDir() {
+			if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 				continue
+			}
+			switch strings.ToLower(filepath.Ext(e.Name())) {
+			case ".txt", ".csv", ".json", ".jsonl", ".ndjson", "":
+			default:
+				continue // README.md, images, ... are not L1 input
 			}
 			p := filepath.Join(in, e.Name())
 			els, err := DiscoverL1(p)
@@ -102,55 +115,99 @@ func DiscoverL1(in string) ([]Element, error) {
 		}
 		return out, nil
 	}
-	f, err := os.Open(in)
+	b, err := os.ReadFile(in)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	switch strings.ToLower(filepath.Ext(in)) {
-	case ".json":
-		return l1FromJSON(f)
-	case ".csv":
-		return l1FromCSV(f)
-	default:
-		var out []Element
-		sc := bufio.NewScanner(f)
-		n := 0
-		for sc.Scan() {
-			n++
-			line := strings.TrimSpace(sc.Text())
-			if line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			out = append(out, Element{ID: fmt.Sprintf("line-%04d", n), Text: line})
-		}
-		return out, sc.Err()
+	b = []byte(strings.TrimPrefix(string(b), "\ufeff")) // UTF-8 BOM
+	if strings.EqualFold(filepath.Ext(in), ".csv") {
+		return l1FromCSV(strings.NewReader(string(b)))
 	}
+	if t := strings.TrimSpace(string(b)); strings.HasPrefix(t, "[") || strings.HasPrefix(t, "{") {
+		if els, err := l1FromJSON(strings.NewReader(t)); err == nil {
+			return els, nil
+		} else if strings.EqualFold(filepath.Ext(in), ".json") {
+			return nil, err
+		}
+	}
+	return l1FromText(strings.NewReader(string(b)))
 }
 
-func l1FromJSON(r io.Reader) ([]Element, error) {
-	var raw []json.RawMessage
-	if err := json.NewDecoder(r).Decode(&raw); err != nil {
-		return nil, err
+func l1FromText(r io.Reader) ([]Element, error) {
+	var out []Element
+	sc := bufio.NewScanner(r)
+	n := 0
+	for sc.Scan() {
+		n++
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		out = append(out, Element{ID: fmt.Sprintf("line-%04d", n), Text: line})
 	}
-	out := make([]Element, 0, len(raw))
-	for i, item := range raw {
+	return out, sc.Err()
+}
+
+// l1FromJSON accepts an array, an object wrapping an array, a single object,
+// or JSON Lines (one value per line).
+func l1FromJSON(r io.Reader) ([]Element, error) {
+	dec := json.NewDecoder(r)
+	var vals []json.RawMessage
+	for {
+		var v json.RawMessage
+		if err := dec.Decode(&v); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, err
+		}
+		vals = append(vals, v)
+	}
+	var items []json.RawMessage
+	for _, v := range vals {
+		var arr []json.RawMessage
+		if json.Unmarshal(v, &arr) == nil {
+			items = append(items, arr...)
+			continue
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(v, &obj); err != nil {
+			items = append(items, v) // bare string per line (JSON Lines)
+			continue
+		}
+		wrapped := false
+		for _, k := range []string{"cases", "items", "codes", "elements", "data", "tyres"} {
+			if json.Unmarshal(obj[k], &arr) == nil && arr != nil {
+				items, wrapped = append(items, arr...), true
+				break
+			}
+		}
+		if !wrapped {
+			items = append(items, v)
+		}
+	}
+	out := make([]Element, 0, len(items))
+	for i, item := range items {
 		var s string
 		if json.Unmarshal(item, &s) == nil {
 			out = append(out, Element{ID: fmt.Sprintf("item-%04d", i+1), Text: s})
 			continue
 		}
-		var o struct{ ID, Text, Code string }
-		if err := json.Unmarshal(item, &o); err != nil {
-			return nil, err
+		var m map[string]any
+		if err := json.Unmarshal(item, &m); err != nil {
+			return nil, fmt.Errorf("item %d: %w", i+1, err)
 		}
-		if o.Text == "" {
-			o.Text = o.Code
+		text := ""
+		for _, k := range []string{"text", "code", "input", "raw", "raw_text", "tyre_code", "value"} {
+			if v, ok := m[k].(string); ok && v != "" {
+				text = v
+				break
+			}
 		}
-		if o.ID == "" {
-			o.ID = fmt.Sprintf("item-%04d", i+1)
+		id := fmt.Sprintf("item-%04d", i+1)
+		if v, ok := m["id"]; ok && v != nil && fmt.Sprint(v) != "" {
+			id = fmt.Sprint(v)
 		}
-		out = append(out, Element{ID: SafeID(o.ID), Text: o.Text})
+		out = append(out, Element{ID: SafeID(id), Text: text})
 	}
 	return out, nil
 }
@@ -360,7 +417,11 @@ func runOne(ctx context.Context, level string, el Element, opt Options, d Deps) 
 		var res *schema.Report
 		if err == nil {
 			in.Element = el.ID
+			DecodeRawTyres(ctx, d.Decoder, in)
 			res, err = d.Report.Build(ctx, *in)
+		}
+		if err == nil && res != nil && d.ReportRenderer != nil {
+			renderReport(ctx, d.ReportRenderer, opt.Out, el.ID, res)
 		}
 		if err != nil || res == nil {
 			res = &schema.Report{Envelope: schema.Envelope{Schema: schema.ReportV1, Level: 4, Element: el.ID},
@@ -416,26 +477,38 @@ func writeJSON(path string, v any) error {
 
 // LoadReportInput reads a rodi.report-input.v1 file (see schemas/).
 // Wheel values may be full rodi.tread.v1 objects, {inner_mm,center_mm,outer_mm}
-// or {mm}; only the depth fields are read here.
+// or {mm}. "tyre" may be a rodi.tyre.v1 object or a raw code string (decoded
+// later by the L1 decoder, see decodeRawTyres). Optional top-level "lang".
 func LoadReportInput(path string, ref time.Time) (*report.Input, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
+	return ParseReportInput(b, ref)
+}
+
+// ParseReportInput is LoadReportInput on bytes (also used by POST /api/v1/report/render).
+func ParseReportInput(b []byte, ref time.Time) (*report.Input, error) {
 	var raw struct {
 		Vehicle schema.Vehicle `json:"vehicle"`
+		Lang    string         `json:"lang"`
 		Wheels  map[string]struct {
-			InnerMM  *float64 `json:"inner_mm"`
-			CenterMM *float64 `json:"center_mm"`
-			OuterMM  *float64 `json:"outer_mm"`
-			MM       *float64 `json:"mm"`
-			Source   string   `json:"source"`
+			InnerMM    *float64        `json:"inner_mm"`
+			CenterMM   *float64        `json:"center_mm"`
+			OuterMM    *float64        `json:"outer_mm"`
+			MM         *float64        `json:"mm"`
+			Confidence *float64        `json:"confidence"`
+			Source     string          `json:"source"`
+			Tyre       json.RawMessage `json:"tyre"`
 		} `json:"wheels"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil, err
 	}
-	in := &report.Input{Vehicle: raw.Vehicle, RefDate: ref, Lang: "es", Wheels: map[schema.WheelPos]report.WheelInput{}}
+	in := &report.Input{Vehicle: raw.Vehicle, RefDate: ref, Lang: raw.Lang, Wheels: map[schema.WheelPos]report.WheelInput{}}
+	if in.Lang == "" {
+		in.Lang = "es"
+	}
 	for k, w := range raw.Wheels {
 		pos := schema.WheelPos(strings.ToUpper(k))
 		tr := schema.NewTreadResult(string(pos))
@@ -443,12 +516,64 @@ func LoadReportInput(path string, ref time.Time) (*report.Input, error) {
 		if w.MM != nil && w.InnerMM == nil && w.CenterMM == nil && w.OuterMM == nil {
 			tr.CenterMM = w.MM
 		}
+		tr.Confidence = w.Confidence
 		tread.Finalize(tr)
 		src := w.Source
 		if src == "" {
 			src = "MANUAL"
 		}
-		in.Wheels[pos] = report.WheelInput{Tread: tr, TreadSource: src}
+		wi := report.WheelInput{Tread: tr, TreadSource: src}
+		if len(w.Tyre) > 0 && string(w.Tyre) != "null" {
+			var code string
+			if json.Unmarshal(w.Tyre, &code) == nil {
+				t := schema.NewTyreResult(1, string(pos), "MANUAL")
+				t.RawText = &code
+				wi.Tyre, wi.TyreSource = t, "MANUAL"
+			} else {
+				t := schema.NewTyreResult(1, string(pos), "MANUAL")
+				if err := json.Unmarshal(w.Tyre, t); err != nil {
+					return nil, fmt.Errorf("wheels.%s.tyre: %w", k, err)
+				}
+				wi.Tyre, wi.TyreSource = t, t.Source
+			}
+		}
+		in.Wheels[pos] = wi
 	}
 	return in, nil
+}
+
+// DecodeRawTyres runs the L1 decoder on tyres given as raw code strings. If
+// the decoder is unavailable/fails, the tyre keeps only raw_text and the
+// report simply shows no tyre data for that wheel (no invented values).
+func DecodeRawTyres(ctx context.Context, dec tyrecode.Decoder, in *report.Input) {
+	for pos, w := range in.Wheels {
+		if dec == nil || w.Tyre == nil || w.Tyre.RawText == nil || w.Tyre.WidthMM != nil {
+			continue
+		}
+		if t, err := dec.Decode(ctx, string(pos), *w.Tyre.RawText, in.RefDate); err == nil && t != nil {
+			w.Tyre = t
+			in.Wheels[pos] = w
+		}
+	}
+}
+
+func renderReport(ctx context.Context, rd report.Renderer, out, id string, res *schema.Report) {
+	hp := filepath.Join(out, id+".html")
+	if f, err := os.Create(hp); err == nil {
+		if rd.HTML(ctx, f, res) == nil {
+			name := filepath.Base(hp)
+			res.HTMLPath = &name
+		}
+		f.Close()
+	}
+	var buf bytes.Buffer
+	if err := rd.PDF(ctx, &buf, res); err != nil {
+		fmt.Fprintf(os.Stderr, "l4 %s: pdf skipped: %v\n", id, err)
+		return
+	}
+	pp := filepath.Join(out, id+".pdf")
+	if os.WriteFile(pp, buf.Bytes(), 0o644) == nil {
+		name := filepath.Base(pp)
+		res.PDFPath = &name
+	}
 }

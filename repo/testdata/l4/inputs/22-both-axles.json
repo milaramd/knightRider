@@ -1,0 +1,3 @@
+{"schema":"rodi.report-input.v1","_note":"invented: both axles below 3 mm -> no NEW_TYRES_TO_REAR",
+ "vehicle":{"plate":"7777 TST"},
+ "wheels":{"FL":{"mm":2.5},"FR":{"mm":2.6},"RL":{"mm":2.8},"RR":{"mm":1.5}}}

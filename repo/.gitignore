@@ -15,3 +15,20 @@ __pycache__/
 *.mov
 *.webm
 .pytest_cache/
+# integrator additions
+node_modules/
+.venv/
+dist/
+bin/
+data/media/
+out/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
+*.engine
+models/
+runs/
+calib-data/
+.DS_Store

@@ -1,0 +1,77 @@
+{
+ "schema": "rodi.report-input.v1",
+ "vehicle": {
+  "plate": "0000 TST",
+  "make_model": "Seat León",
+  "color": "Blanco",
+  "odometer_km": 87400,
+  "order_no": "OT-0001",
+  "centre": "Lleida"
+ },
+ "wheels": {
+  "FL": {
+   "mm": 4.8,
+   "source": "GAUGE",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text",
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  },
+  "FR": {
+   "mm": 4.5,
+   "source": "GAUGE",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text",
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  },
+  "RL": {
+   "mm": 2.7,
+   "source": "GAUGE",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text",
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  },
+  "RR": {
+   "mm": 2.9,
+   "source": "GAUGE",
+   "tyre": {
+    "schema": "rodi.tyre.v1",
+    "width_mm": 205,
+    "aspect_pct": 55,
+    "construction": "R",
+    "rim_in": 16,
+    "load_index": 91,
+    "speed_symbol": "V",
+    "source": "text",
+    "dot_week": 34,
+    "dot_year": 2023
+   }
+  }
+ }
+}

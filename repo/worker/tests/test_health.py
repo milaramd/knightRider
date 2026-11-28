@@ -8,4 +8,6 @@ def test_health_and_stubs() -> None:
     r = c.get("/health")
     assert r.status_code == 200 and r.json()["status"] == "ready"
     r = c.post("/tread/measure", files=[("images", ("a.jpg", b"x", "image/jpeg"))], data={"meta": "{}"})
-    assert r.status_code == 501
+    assert r.status_code == 200  # L3 router implemented: undecodable image -> null + warning
+    z = r.json()["zones"][0]
+    assert z["mm"] is None and "cannot decode image" in z["warnings"]

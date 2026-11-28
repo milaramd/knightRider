@@ -16,10 +16,12 @@ dependencies = [
 # L2: PP-OCR models through ONNX Runtime (avoids PaddlePaddle-on-Blackwell risk).
 ocr = ["rapidocr>=3.0", "onnxruntime>=1.19"]
 # L5 local models on the RTX 5070 (sm_120 => PyTorch cu128+ wheels, see deploy/arch-setup.md).
-gpu = ["torch>=2.7", "torchvision>=0.22", "ultralytics>=8.3"]
+gpu = ["torch>=2.7", "torchvision>=0.22", "ultralytics>=8.3", "transformers>=4.45", "lap>=0.5"]  # transformers: L3 option C Depth Anything V2 (off by default); lap: ByteTrack assignment (L5-B)
 # Hosted VLM fallback (declared in README; enabled with RODI_USE_CLOUD=1).
 cloud = ["anthropic>=0.40", "httpx>=0.27"]
 dev = ["pytest>=8", "httpx>=0.27"]
+# L3 synthetic ray-traced renderer (tools/l3/sim), not needed at runtime.
+sim = ["numba>=0.60"]
 
 [tool.uv]
 # torch for sm_120 comes from the PyTorch cu128 index, not PyPI's default build.
@@ -40,3 +42,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["rodi_worker"]
+
+[tool.pytest.ini_options]
+# train/test_prepare.py imports `train.prepare_cardd`; importlib mode keeps train/train.py from shadowing the `train` package.
+testpaths = ["tests", "train"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib"

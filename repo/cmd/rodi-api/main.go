@@ -9,6 +9,10 @@
 //	RODI_STATIC       built SPA                 (default ./web/dist)
 //	RODI_WORKER_URL   inference worker          (default http://127.0.0.1:8090)
 //	RODI_NO_DB=1      run without Postgres (health, SPA, L1 decode only)
+//	RODI_GOTENBERG_URL  Gotenberg for report PDFs (fallback: local Chrome/Chromium, RODI_CHROME)
+//	RODI_PUBLIC_URL     base URL of the customer link in the QR (e.g. https://x.trycloudflare.com)
+//	RODI_DEMO_DIR       serve rodi.report-input.v1 files as /r/demo-<name> (e.g. testdata/l4/inputs)
+//	RODI_LLM_URL        optional OpenAI-compatible endpoint for the guarded rephrase (RODI_LLM_MODEL, RODI_LLM_KEY)
 package main
 
 import (
@@ -25,6 +29,8 @@ import (
 	"github.com/marcel/rodi-vision/internal/events"
 	"github.com/marcel/rodi-vision/internal/jobs"
 	"github.com/marcel/rodi-vision/internal/media"
+	"github.com/marcel/rodi-vision/internal/report"
+	"github.com/marcel/rodi-vision/internal/report/explain"
 	"github.com/marcel/rodi-vision/internal/store"
 	"github.com/marcel/rodi-vision/internal/tyrecode"
 )
@@ -49,12 +55,20 @@ func main() {
 		os.Exit(1)
 	}
 	srv := &api.Server{
-		Blobs:     blobs,
-		Broker:    events.NewBroker(),
-		Decoder:   tyrecode.NewDecoder(),
-		StaticDir: env("RODI_STATIC", "./web/dist"),
-		Log:       log,
-		Version:   version,
+		Blobs:   blobs,
+		Broker:  events.NewBroker(),
+		Decoder: tyrecode.NewDecoder(),
+		// L4: PDF via Gotenberg when RODI_GOTENBERG_URL is set (e.g. http://127.0.0.1:3000),
+		// falling back to local headless Chrome/Chromium (RODI_CHROME).
+		ReportEngine:   report.NewEngine(),
+		ReportRenderer: report.NewRenderer(os.Getenv("RODI_GOTENBERG_URL")),
+		ReportPDF:      report.PDFAvailable(os.Getenv("RODI_GOTENBERG_URL")),
+		PublicBaseURL:  os.Getenv("RODI_PUBLIC_URL"),
+		DemoDir:        os.Getenv("RODI_DEMO_DIR"),
+		Rephraser:      explain.RephraserFromEnv(), // nil unless RODI_LLM_URL is set
+		StaticDir:      env("RODI_STATIC", "./web/dist"),
+		Log:            log,
+		Version:        version,
 	}
 
 	if os.Getenv("RODI_NO_DB") != "1" {

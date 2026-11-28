@@ -41,8 +41,13 @@ export const api = {
   getPublicReport: (token: string) =>
     fetch(`${BASE}/public/${encodeURIComponent(token)}`, { cache: "no-store" }).then(json<PublicReport>),
 
-  /** L4: freeze the customer report and get the public link for the QR. */
-  finalize: (id: string) => fetch(`${BASE}/inspections/${id}/finalize`, { method: "POST" }).then(json<FinalizeResult>),
+  /** L4: freeze the customer report and get the public link for the QR.
+   *  L5: pass the reviewed intake to also freeze the intake sheet (kind INTAKE). */
+  finalize: (id: string, intake?: unknown) =>
+    fetch(`${BASE}/inspections/${id}/finalize`, {
+      method: "POST",
+      ...(intake ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intake }) } : {}),
+    }).then(json<FinalizeResult>),
 
   /** Plain multipart (P0). XHR instead of fetch so the UI gets upload progress. */
   uploadMedia(

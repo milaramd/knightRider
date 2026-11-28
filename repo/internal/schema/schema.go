@@ -269,8 +269,18 @@ type Sector struct {
 }
 
 type Walk struct {
-	Direction string   `json:"direction"` // CW | CCW | UNKNOWN (seen from above)
-	Sectors   []Sector `json:"sectors,omitempty"`
+	Direction string     `json:"direction"` // CW | CCW | UNKNOWN (seen from above)
+	Sectors   []Sector   `json:"sectors,omitempty"`
+	Method    string     `json:"method,omitempty"`
+	Keyframes []Keyframe `json:"keyframes,omitempty"` // evidence strip for the review UI
+}
+
+// Keyframe is one evidence frame of the walk-around (L5).
+type Keyframe struct {
+	T         float64 `json:"t_s"`
+	View      string  `json:"view"`
+	Path      string  `json:"path,omitempty"`
+	Sharpness float64 `json:"sharpness,omitempty"`
 }
 
 type Evidence struct {

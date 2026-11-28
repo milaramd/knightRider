@@ -1,61 +1,89 @@
 # Rodi Vision
 
-HackEPS 2026 — RODI Motor Services challenge. A receptionist captures the 4 tyres and one 360° walk-around with a phone in under 3 minutes. The app reads the tyre code (L1/L2), measures tread depth (L3), writes the customer report (L4) and the shop intake sheet with located damage (L5).
+HackEPS 2026: the RODI Motor Services challenge. A receptionist uses a phone to capture the 4 tyres and one 360° walk-around in under 3 minutes. The app then:
+- reads the tyre code (L1/L2);
+- measures tread depth (L3);
+- writes the customer report (L4);
+- writes the shop intake sheet with located damage (L5).
 
-Architecture and decisions: `../docs/02-unified/ARCHITECTURE.md` · Work packages: `../docs/02-unified/LEVEL-BRIEFS.md`.
+Architecture and decisions: `../docs/02-unified/ARCHITECTURE.md`. Per-level reviews: `../docs/03-levels/L*/REVIEW.md`. Integration log: `docs/INTEGRATION.md` (copy of `../docs/04-integration/INTEGRATION.md`). Frontend hand-off: `docs/FRONTEND-HANDOFF.md`.
 
-> **RODI data is not in this repo and must not be published.** The sample videos and report PDFs live in `../_input/` (outside the repo). `testdata/l5/*.gt.json` is derived from RODI's sheets. It is for local evaluation only: keep the repo private, or delete `testdata/l5/` before publishing anything.
+> **RODI data is not in this repo and must not be published.**
+> - The sample videos and report PDFs live in `../_input/`, outside the repo. `*.mp4` is git-ignored.
+> - `testdata/l5/*.gt.json` and `testdata/l5/*.views.json` are derived from RODI's sheets and videos. So is `testdata/l5/cues/*.cues.json` (per-second colour/plate cues, no pixels).
+> - **These files are for local evaluation only.** Keep the repo private, or delete `testdata/l5/` before publishing anything.
+
+## Level status (measured by the reviewers, 2026-11-28)
+
+**Synthetic vs real.** Most numbers below are on synthetic or reviewer-made data. Only the L5 side engine and the L3 router "no false number" check ran on RODI's real videos. Re-measure everything on RODI's data on Saturday.
+
+| Level | Method merged | Measured | Data |
+|---|---|---|---|
+| **L1** tyre code decode | Option B tokenizer + field state machine (Go). C's bounded-edit search is kept only for L2 candidates | 154 hand cases: **100 %** exact (B alone 97.4 %). In-model noise (2,307): **99.4 %** exact, 0 high-confidence wrong. Out-of-model noise: 14.2 % exact, which is the honest floor | synthetic / hand-written |
+| **L2** sidewall OCR | A's 21-view close-up ensemble on RapidOCR (CPU) + B's wheel-ellipse polar unwrap (auto when a wheel is found) + C's gated VLM fallback (only for missing/amber fields, only if a provider is configured). Every line is judged by the L1 grammar | 66 tyres / 78 images: size **93 %**, load/speed 90 %, DOT 93 %, all fields **86.4 %** (best single option 69.7 %). 2 confident-wrong (correlated misreads), 1 amber invention. ~20 s per photo on a contended 2-CPU box | **synthetic** renders only; real rubber is untested |
+| **L3** tread depth | Router → ArUco depth stick (A2) → €1 coin (B) → profile card (A1). No-reference (C) is **off**. Go zones, calibration and rounding | LOTO MAE: stick **0.157 mm**, coin 0.194 (with IMU), card 0.285. Bad-phone stack: stick 0.208. **0 numbers** on 226 real coin-less RODI frames (null + manual entry) | **synthetic** renders (the coin is optimistic: inverse crime); the router check is real |
+| **L4** customer report | A's rule engine + RODI-style HTML/PDF, B's React page `/r/{token}` + QR + finalize, C's labelled months-to-change estimate, optional guarded LLM rephrase (off) | 25/25 test inputs exact vs `expected.json`; 35/35 schema-valid; garbage values discarded | invented inputs |
+| **L5** 360° intake | C's classical view/side engine + review UI + sheet + compare; A's VLM proposer (PENDING only); B's YOLO path optional | Side accuracy **0.831**, **0 opposite-flank flips** (5 RODI videos, 154 labelled s). Damage recall: **not measured** (no API key, no damage model). Oracle ceiling 0.93 with the front-direction tie-breaker | **real** videos, hand labels |
 
 ## Layout
 
 ```
 cmd/rodi-api/        Go: REST + SSE + SPA + uploads + in-process job runners (one binary)
 cmd/rodi-grade/      Go: correction script, one JSON per element (no DB, no API)
-internal/schema      Go mirror of schemas/*.json + enums + zone catalogue
-internal/tyrecode    L1 decoder, L2 sidewall reader (grammar shared)
-internal/tread       L3 measurer, zone assignment, calibration, traffic light
-internal/report      L4 rules engine + renderer (HTML / Gotenberg PDF)
-internal/intake      L5 analyzer, compare, GT loader/evaluation
-internal/{store,jobs,events,media,infer,api,grade}   platform
+cmd/rodi-l3-calib/   Go: L3 bench calibration (LOTO) + bake-off decision rule
+cmd/rodi-l5/         Go: L5 run | eval | sheet | compare | views | simulate
+cmd/rodi-l2bench/    Go: L2 bench run | score | probe (labels.csv)
+internal/tyrecode    L1 decoder + L2 sidewall vote / VLM fallback (one grammar)
+internal/l2eval      L2 scoring (exact fields, confident-wrong, invention CI)
+internal/tread       L3 zones, repeats, calibration, rounding, traffic light
+internal/report      L4 rule engine, estimate, HTML/PDF renderer (+ explain/: guarded rephrase)
+internal/intake      L5 views/sectors, keyframes, VLM + YOLO proposers, dedup, sheet, compare, eval
+internal/vlm         shared VLM client (Anthropic / OpenAI-compatible / record-replay), owned by L2
+internal/{store,jobs,events,media,infer,api,grade,schema}   platform
 schemas/             JSON Schemas of every output (grading contract) + zones.json
 db/migrations/       Postgres schema (applied at API start)
 worker/              Python inference worker (FastAPI, uv). Stateless, never touches the DB
-web/                 Vite + React + TS mobile web app (CaptureProvider: web | native)
+web/                 Vite + React + TS mobile web app
+assets/l3/           printable L3 depth stick + profile card (PDF/SVG, print at 100 %)
+tools/l3/            L3 asset generator, focal tool, ray-traced sim, cross-evaluation
 deploy/              docker-compose (Postgres 17, optional Gotenberg), Caddyfile, arch-setup.md
-testdata/            l1/cases.json (expected decodes), l5/*.gt.json (corrected ground truth)
+testdata/            l1 (cases, adversarial, frozen noise), l2 (VLM mock cases), l4 (25 inputs + expected), l5 (GT, labels, cues)
 ```
 
 ## Run
 
-Requirements: Go ≥ 1.24, Node ≥ 20.19, Docker, `uv`. On Arch, see `deploy/arch-setup.md`.
+Requirements: Go ≥ 1.24, Node ≥ 20.19, Docker, `uv`, `ffmpeg` (L5), and Chromium or Gotenberg (PDF). On Arch, see `deploy/arch-setup.md`.
 
 ```bash
 make db                      # Postgres 17 on 127.0.0.1:5432 (rodi/rodi)
-make worker                  # inference worker on :8090  (EXTRAS="--extra ocr --extra gpu" for models)
+make worker                  # inference worker on :8090  (EXTRAS="--extra ocr" for L2; "--extra gpu" for YOLO/DINOv2/Depth-Anything)
 make dev                     # rodi-api :8080 + vite :5173
 tailscale serve --bg --https=443 http://127.0.0.1:5173   # phone opens https://<laptop>.<tailnet>.ts.net
 ```
 
-To run without Postgres (health, SPA and L1 decode only): `RODI_NO_DB=1 go run ./cmd/rodi-api`.
-
-Production-style: `make build` builds `web/dist` plus `bin/rodi-api` and `bin/rodi-grade`. Then run `RODI_STATIC=web/dist bin/rodi-api`.
+Other ways to run:
+- **Without Postgres** (health, SPA, L1 decode, stateless L4 render, L5 demo routes): `RODI_NO_DB=1 go run ./cmd/rodi-api`.
+- **Production-style:** `make build` (SPA + `bin/rodi-api`, `bin/rodi-grade`, `bin/rodi-l3-calib`, `bin/rodi-l5`, `bin/rodi-l2bench`), then `RODI_STATIC=web/dist bin/rodi-api`.
+- **Demos without a car:**
+  - `RODI_DEMO_DIR=testdata/l4/inputs` serves `/r/demo-01-brief-example`.
+  - `make demo-seed REPLAY=1` processes the 5 sample videos into `out/l5` (needs `../_input/videos-360` and `ffmpeg`). Then open `/l5`.
 
 ## Correction script (graded L1–L3; L4/L5 provided too)
 
 ```bash
 make worker &                                   # L2/L3/L5 call the worker; L1/L4 are pure Go
-go run ./cmd/rodi-grade l1 --in codes.txt --out out/l1 --ref-date 2026-11-28
+go run ./cmd/rodi-grade l1 --in codes.txt --out out/l1 --ref-date 2026-11-28 [--age-mode completed|calendar]
 go run ./cmd/rodi-grade l2 --in sidewall_photos/ --out out/l2
-go run ./cmd/rodi-grade l3 --in tread_photos/ --out out/l3
-go run ./cmd/rodi-grade l4 --in vehicles/ --out out/l4
-go run ./cmd/rodi-grade l5 --in ../_input/videos-360 --out out/l5
+go run ./cmd/rodi-grade l3 --in tread_photos/ --out out/l3 [--calib calib/l3.json] [--l3-fill-missing]
+go run ./cmd/rodi-grade l4 --in testdata/l4/inputs --out out/l4      # + <id>.html/.pdf (RODI_L4_RENDER=0: JSON only)
+go run ./cmd/rodi-grade l5 --in ../_input/videos-360 --out out/l5    # RODI_REPLAY=1: cached cues, no worker
 ```
 
 Input layout:
 
 | Level | One element is | Accepted input |
 |---|---|---|
-| L1 | one code | `.txt` (one per line, `#` comments), `.csv` (`id,text`), `.json` (array of strings or `{id,text}`), or a directory of these |
+| L1 | one code | `.txt` (one per line, `#` comments), `.csv` (`id,text`), `.json` (array of strings or objects with `id` + `text`/`code`/`input`/…, or wrapped under `cases`/`items`/…), JSON Lines, or a directory of these. The content is sniffed, a BOM is ok |
 | L2 | one tyre | each image in `--in`, or each sub-directory (all its images = one tyre, e.g. size + DOT close-up) |
 | L3 | one tyre (1–3 photos) | each sub-directory, or flat files grouped by suffix `<id>_inner/_center/_outer` (also `_int/_c/_ext`, `_1/_2/_3`) |
 | L4 | one vehicle | `rodi.report-input.v1` JSON files |
@@ -64,34 +92,91 @@ Input layout:
 Output:
 - `--out/<element>.json` per element, validated by `schemas/<level>.v1.json`.
 - `--out/_summary.json` for the whole run.
+- L3 debug overlays go in `--out/debug/`.
+- L4 also writes `<element>.html` and `<element>.pdf`.
+- L5 also writes keyframes, `*.cues.json` and `*.timings.json`.
 
 Behaviour:
-- A failed element still gets its file, with `"ok": false, "error": "..."`. Every numeric key is present (`null` when unknown).
+- A failed element still gets its file, with `"ok": false, "error": "..."`. Every numeric key is present (`null` when unknown, never 0).
 - The exit code is 0 when the run completes and 2 on usage errors.
 - `--ref-date` fixes the tyre age so the output is reproducible.
 
-## Services used (declared as required by the FAQ)
+## Services and models used (declared as the FAQ requires)
 
-| Service | Where | Required? |
+| Service / model | Where | Licence | Required? |
+|---|---|---|---|
+| PostgreSQL 17 (Docker) | API persistence, job queue | PostgreSQL | yes for the app; not for `rodi-grade` |
+| OpenCV (`opencv-contrib-python-headless`, incl. `cv2.aruco`) | L3 measurement, L5 cues, worker | Apache-2.0 | yes |
+| RapidOCR (PP-OCR models on ONNX Runtime), CPU | L2 OCR (`--extra ocr`) | Apache-2.0 | yes for L2 |
+| ffmpeg | L5 keyframes and frame sampling | LGPL/GPL (system binary) | yes for L5 |
+| Gotenberg 8 (Docker) **or** local Chrome/Chromium | HTML → PDF (L4 report; L5 sheet needs Gotenberg) | MIT / BSD | optional: HTML and browser print otherwise |
+| Fira Sans (embedded in the L4 report) | report typography | SIL OFL 1.1 | bundled |
+| Hosted VLM: Anthropic Claude (`claude-sonnet-5-5` by default) | L5 damage proposals; L2 fallback for missing/amber fields | API terms | **optional**, only with `RODI_USE_CLOUD=1` + `ANTHROPIC_API_KEY`. Never on the L1/L3 graded path. **Ask RODI whether their images may go to a hosted API** |
+| Local VLM over an OpenAI-compatible API (e.g. Ollama + Qwen-VL) | same as above, offline | model-dependent | optional (`RODI_VLM_PROVIDER=openai-compat`) |
+| Local LLM over an OpenAI-compatible API | L4 guarded rephrase at finalize | model-dependent | optional (`RODI_LLM_URL`), off by default |
+| PyTorch + Ultralytics YOLO11-seg | L5 optional YOLO proposer (`--extra gpu`) | **AGPL-3.0** (Ultralytics) | optional, opt-in `RODI_L5_PROPOSER=yolo` |
+| Carparts-seg dataset (training only) | L5 YOLO parts model | CC BY 4.0 (Roboflow "car-seg", G. Russo) | optional |
+| CarDD dataset (training only) | L5 YOLO damage model | **non-commercial, prior consent, no redistribution** | optional; not obtained. Never commit images or `damage.pt` |
+| DINOv2 (`facebookresearch/dinov2`, torch hub) | L5 YOLO-path crop embeddings (colour-histogram fallback) | Apache-2.0 | optional (`RODI_DINOV2=off` disables it) |
+| Depth Anything V2 Small (HF transformers) | L3 option C no-reference depth | Apache-2.0 (Small only; larger variants are CC BY-NC) | optional, **off** (`RODI_L3C_DEPTH=1`) |
+| Tailscale serve / cloudflared | HTTPS for the phone camera | – | demo only |
+
+## Environment variables
+
+| Variable | Default | Effect |
 |---|---|---|
-| PostgreSQL 17 (Docker) | API persistence, job queue | yes for the app; not for `rodi-grade` |
-| Gotenberg 8 (Docker, Chromium) | HTML → PDF of reports | optional; browser print otherwise |
-| RapidOCR (PP-OCR models on ONNX Runtime), OpenCV | L2 OCR, L3 measurement — local, CPU | yes for L2/L3 |
-| PyTorch + Ultralytics YOLO (local, RTX 5070 optional) | L5 damage/part detection | optional |
-| Hosted VLM API (Anthropic Claude) | L2 low-confidence fallback, L5 damage proposals | optional, only with `RODI_USE_CLOUD=1` + `ANTHROPIC_API_KEY` |
-| Tailscale serve / cloudflared | HTTPS for the phone camera | demo only |
-
-Update this table when a level package merges a new model or API.
+| `DATABASE_URL` | `postgres://rodi:rodi@127.0.0.1:5432/rodi?sslmode=disable` | API database |
+| `RODI_NO_DB` | – | `1`: run the API without Postgres |
+| `RODI_ADDR` | `127.0.0.1:8080` | API listen address |
+| `RODI_DATA` | `./data/media` | content-addressed media store |
+| `RODI_STATIC` | `./web/dist` | built SPA served by the API |
+| `RODI_WORKER_URL` | `http://127.0.0.1:8090` | Python worker (Makefile; `--worker` flag in the CLIs) |
+| `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
+| `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |
+| `RODI_L2_REQUIRE_SUPPORT`, `RODI_L2_ON_DISAGREE`, `RODI_L2_MAX_IMAGES`, `RODI_L2_SUPPORT_FULL` | – | L2 VLM guard policies (e.g. `REQUIRE_SUPPORT=load_speed` blocks VLM-only load/speed) |
+| `RODI_L2_REPAIR` | off | L2: also vote L1 `Candidates` repairs (measured worse on OCR) |
+| `RODI_L2_MODE`, `RODI_L2_MIN_WHEEL_SCORE`, `RODI_L2_UNWRAP_VARIANTS`, `RODI_L2_WHEEL_DIRECT` (worker) | `auto`, `0.6`, `flat,inv`, `all` | L2 direct vs. wheel-unwrap path |
+| `RODI_OCR_VARIANTS`, `RODI_OCR_ROTATIONS`, `RODI_OCR_TILES`, `RODI_OCR_MIN_SCORE`, `RODI_OCR_CUDA`, `RODI_L2_DEBUG_DIR` (worker) | ensemble on | OCR ensemble size (`RODI_OCR_ROTATIONS=0` halves time at no measured cost) |
+| `RODI_L3_CALIB` | `calib/l3.json` | L3 calibration file (`rodi-grade --calib`) |
+| `RODI_L3_ORDER` (worker) / `VITE_L3_ORDER` (web build) | `aruco_stick,eur1_coin,profile_card` / `stick,coin,card` | L3 method order; set from the `rodi-l3-calib` bake-off |
+| `RODI_L3C_DEPTH` | off | L3 option C (Depth Anything) on |
+| `RODI_DEPTH_MODEL` | `depth-anything/Depth-Anything-V2-Small-hf` | model for L3 option C |
+| `RODI_L3_FOCAL_PX`, `RODI_L3_FOCAL_REF_W` | – | demo-phone focal length (from `tools/l3/focal.py`) |
+| `RODI_L3_ASSUMED_ELEV_DEG` | `12` | coin lean when the photo has no IMU gravity |
+| `RODI_COIN_DARK_RATIO` | `0.7` | router: dark-rubber guard around a €1 coin |
+| `RODI_COIN_EUR2`, `RODI_ARUCO_DICT` | –, `DICT_4X4_50` | router tweaks |
+| `RODI_L4_RENDER` | on | `0`: `rodi-grade l4` writes JSON only |
+| `RODI_GOTENBERG_URL` | – | Gotenberg for PDFs (L4 falls back to local Chrome; the L5 sheet needs Gotenberg) |
+| `RODI_CHROME` | auto-detect | Chrome/Chromium binary for the L4 PDF fallback |
+| `RODI_PUBLIC_URL` | request host | base of the customer link in the QR (e.g. the cloudflared hostname) |
+| `RODI_DEMO_DIR` | – | serve `rodi.report-input.v1` files as `/r/demo-<name>` |
+| `RODI_LLM_URL`, `RODI_LLM_MODEL`, `RODI_LLM_KEY` | – | optional guarded L4 rephrase at finalize (OpenAI-compatible) |
+| `RODI_USE_CLOUD` | off | `1` allows hosted providers (Anthropic). Without it, no hosted call is ever made |
+| `ANTHROPIC_API_KEY` | – | key for the hosted VLM |
+| `RODI_VLM_PROVIDER` | `anthropic` if `RODI_USE_CLOUD=1`, else none | `anthropic` \| `openai-compat` \| `replay` \| `none` |
+| `RODI_VLM_MODEL` | `claude-sonnet-5-5` (anthropic) | VLM model id. Check it against `GET /v1/models` on the day |
+| `RODI_VLM_URL`, `RODI_VLM_API_KEY`, `RODI_VLM_API_VERSION` | –, –, `2026-10-21` | VLM endpoint override, OpenAI-compatible key, `anthropic-version` header |
+| `RODI_VLM_RECORD` / `RODI_VLM_REPLAY` | – | record VLM exchanges into DIR / answer only from DIR (offline demo) |
+| `RODI_L5_PROPOSER` | `vlm` if a VLM is configured, else none | `vlm` \| `yolo` \| `vlm,yolo` |
+| `RODI_L5_OUT` | `out/l5` | directory served by the no-DB `/api/v1/l5/*` routes and used for sheet images |
+| `RODI_REPLAY`, `RODI_REPLAY_DIR` | –, `testdata/l5/cues` | L5: use cached cues, no worker |
+| `RODI_YOLO_REPLAY_DIR` | `data/replay` | L5 YOLO replay cache |
+| `RODI_PARTS_WEIGHTS`, `RODI_DAMAGE_WEIGHTS` | `worker/models/{parts,damage}.pt` | worker YOLO weights (not committed) |
+| `RODI_L5_IMGSZ`, `RODI_L5_DEVICE`, `RODI_DINOV2`, `RODI_DINOV2_REPO` | – | worker YOLO / embedding tuning |
+| `RODI_TEST_DATABASE_URL` | – | enables the Postgres integration tests (jobs, store) |
+| `RODI_L1_EVAL` | – | `1`: run the slow L1 candidate-ranking evaluation test |
 
 ## Conventions
 
-- **Left/right** means the vehicle's own sides, as seen from the driver's seat (`side_convention: VEHICLE_DRIVER_SEAT`). RODI's sample `bea.txt` and `sergi.txt` are mirrored relative to their PDFs. `testdata/l5` uses the PDF (vehicle) frame.
-- **AI never confirms.** Every machine-proposed damage is `PENDING` ("Pendiente de verificar") until a human taps Confirmar.
-- **Traffic light** (from `min_mm`): `<1.6` ILLEGAL · `[1.6,3.0)` CHANGE · `[3.0,4.0]` PLAN · `>4.0` OK.
+- **Left/right** means the vehicle's own sides, as seen from the driver's seat (`side_convention: VEHICLE_DRIVER_SEAT`). RODI's sample `bea.txt` and `sergi.txt` are mirrored relative to their PDFs; `testdata/l5` uses the PDF (vehicle) frame.
+- **AI never confirms.** Every machine-proposed damage stays `PENDING` ("Pendiente de verificar") until a human taps Confirmar.
+- **Traffic light** (from the rounded `min_mm`): `<1.6` ILLEGAL · `[1.6,3.0)` CHANGE · `[3.0,4.0]` PLAN · `>4.0` OK.
+- **Finalize** (`POST /api/v1/inspections/{id}/finalize`) freezes the customer report (kind CUSTOMER). With an optional body `{"intake": <rodi.intake.v1>}` it also freezes the intake sheet (kind INTAKE), served to staff at `/api/v1/inspections/{id}/intake(.html|.pdf)`.
 
 ## Tests
 
 ```bash
-make test                                                         # go vet + go test + tsc (+ worker pytest)
-RODI_TEST_DATABASE_URL=postgres://rodi:rodi@127.0.0.1:5432/rodi go test ./internal/jobs   # queue integration
+make test                                    # go vet + go test + tsc (+ worker pytest if the venv exists)
+cd worker && uv sync --extra dev --extra ocr --extra sim && uv run pytest -q
+RODI_TEST_DATABASE_URL=postgres://rodi:rodi@127.0.0.1:5432/rodi?sslmode=disable go test -p 1 ./...   # + Postgres integration
 ```

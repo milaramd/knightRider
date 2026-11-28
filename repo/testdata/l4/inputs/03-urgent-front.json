@@ -1,0 +1,36 @@
+{
+ "schema": "rodi.report-input.v1",
+ "vehicle": {
+  "plate": "0002 TST",
+  "make_model": "Renault Clio",
+  "color": "Rojo",
+  "odometer_km": 142000,
+  "centre": "Lleida"
+ },
+ "wheels": {
+  "FL": {
+   "inner_mm": 1.3,
+   "center_mm": 2.0,
+   "outer_mm": 2.4,
+   "source": "MANUAL"
+  },
+  "FR": {
+   "inner_mm": 1.9,
+   "center_mm": 2.3,
+   "outer_mm": 2.6,
+   "source": "MANUAL"
+  },
+  "RL": {
+   "inner_mm": 5.6,
+   "center_mm": 5.9,
+   "outer_mm": 5.7,
+   "source": "MANUAL"
+  },
+  "RR": {
+   "inner_mm": 5.4,
+   "center_mm": 5.8,
+   "outer_mm": 5.6,
+   "source": "MANUAL"
+  }
+ }
+}

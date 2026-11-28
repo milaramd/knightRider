@@ -1,0 +1,172 @@
+{"id":"a0001","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55 R16 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0002","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55 R16 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0003","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55 R16 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0004","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5 R16 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0005","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5S R16 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0006","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 RI6 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0007","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R1G 91V DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0008","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 9IV DOT XXXX XXXX 3423","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0009","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT XXXX XXXX 34Z3","truth":"205/55 R16 91V DOT XXXX XXXX 3423"}
+{"id":"a0010","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"I95/65R15 91H","truth":"195/65R15 91H"}
+{"id":"a0011","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"19S/65R15 91H","truth":"195/65R15 91H"}
+{"id":"a0012","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/G5R15 91H","truth":"195/65R15 91H"}
+{"id":"a0013","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/6SR15 91H","truth":"195/65R15 91H"}
+{"id":"a0014","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/65RI5 91H","truth":"195/65R15 91H"}
+{"id":"a0015","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/65R1S 91H","truth":"195/65R15 91H"}
+{"id":"a0016","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/65R15 9IH","truth":"195/65R15 91H"}
+{"id":"a0017","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z25/45 ZR17 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0018","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2Z5/45 ZR17 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0019","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"22S/45 ZR17 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0020","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"225/4S ZR17 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0021","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"225/45 ZRI7 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0022","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"225/45 ZR1T 94W XL","truth":"225/45 ZR17 94W XL"}
+{"id":"a0023","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z35/35R19 91Y XL","truth":"235/35R19 91Y XL"}
+{"id":"a0024","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"23S/35R19 91Y XL","truth":"235/35R19 91Y XL"}
+{"id":"a0025","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/3SR19 91Y XL","truth":"235/35R19 91Y XL"}
+{"id":"a0026","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/35RI9 91Y XL","truth":"235/35R19 91Y XL"}
+{"id":"a0027","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/35R19 9IY XL","truth":"235/35R19 91Y XL"}
+{"id":"a0028","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"I75/65 R14 82T","truth":"175/65 R14 82T"}
+{"id":"a0029","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"1T5/65 R14 82T","truth":"175/65 R14 82T"}
+{"id":"a0030","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"17S/65 R14 82T","truth":"175/65 R14 82T"}
+{"id":"a0031","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"175/G5 R14 82T","truth":"175/65 R14 82T"}
+{"id":"a0032","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"175/6S R14 82T","truth":"175/65 R14 82T"}
+{"id":"a0033","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"175/65 RI4 82T","truth":"175/65 R14 82T"}
+{"id":"a0034","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"175/65 R14 B2T","truth":"175/65 R14 82T"}
+{"id":"a0035","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"175/65 R14 8ZT","truth":"175/65 R14 82T"}
+{"id":"a0036","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"I85/60R15 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0037","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"1B5/60R15 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0038","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"18S/60R15 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0039","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/G0R15 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0040","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/6OR15 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0041","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60RI5 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0042","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R1S 88H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0043","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R15 B8H XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0044","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R15 8BH XL DOT 4521","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0045","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R15 88H XL DOT 4S21","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0046","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R15 88H XL DOT 45Z1","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0047","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"185/60R15 88H XL DOT 452I","truth":"185/60R15 88H XL DOT 4521"}
+{"id":"a0048","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z15/60 R16 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0049","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2I5/60 R16 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0050","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"21S/60 R16 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0051","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/G0 R16 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0052","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/6O R16 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0053","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/60 RI6 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0054","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/60 R1G 99V XL","truth":"215/60 R16 99V XL"}
+{"id":"a0055","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"I55/80 R13 79T","truth":"155/80 R13 79T"}
+{"id":"a0056","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"1S5/80 R13 79T","truth":"155/80 R13 79T"}
+{"id":"a0057","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"15S/80 R13 79T","truth":"155/80 R13 79T"}
+{"id":"a0058","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"155/B0 R13 79T","truth":"155/80 R13 79T"}
+{"id":"a0059","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"155/8O R13 79T","truth":"155/80 R13 79T"}
+{"id":"a0060","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"155/80 RI3 79T","truth":"155/80 R13 79T"}
+{"id":"a0061","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"155/80 R13 T9T","truth":"155/80 R13 79T"}
+{"id":"a0062","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55r16 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0063","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55r16 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0064","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55r16 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0065","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5r16 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0066","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5Sr16 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0067","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55rI6 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0068","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55r1G 91v dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0069","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55r16 9Iv dot 0123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0070","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55r16 91v dot O123","truth":"205/55r16 91v dot 0123"}
+{"id":"a0071","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55r16 91v dot 0I23","truth":"205/55r16 91v dot 0123"}
+{"id":"a0072","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55r16 91v dot 01Z3","truth":"205/55r16 91v dot 0123"}
+{"id":"a0073","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"I95/55 R16 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0074","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"19S/55 R16 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0075","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/S5 R16 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0076","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/5S R16 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0077","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 RI6 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0078","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R1G 87H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0079","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R16 B7H DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0080","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R16 8TH DOT 2219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0081","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R16 87H DOT Z219","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0082","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R16 87H DOT 2Z19","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0083","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"195/55 R16 87H DOT 22I9","truth":"195/55 R16 87H DOT 2219"}
+{"id":"a0084","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z15/65 R16C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0085","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2I5/65 R16C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0086","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"21S/65 R16C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0087","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/G5 R16C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0088","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/6S R16C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0089","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 RI6C 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0090","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R1GC 109/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0091","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R16C I09/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0092","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R16C 1O9/107R","truth":"215/65 R16C 109/107R"}
+{"id":"a0093","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R16C 109/I07R","truth":"215/65 R16C 109/107R"}
+{"id":"a0094","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R16C 109/1O7R","truth":"215/65 R16C 109/107R"}
+{"id":"a0095","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"215/65 R16C 109/10TR","truth":"215/65 R16C 109/107R"}
+{"id":"a0096","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z65/70 R17 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0097","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2G5/70 R17 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0098","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"26S/70 R17 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0099","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/T0 R17 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0100","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/7O R17 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0101","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/70 RI7 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0102","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/70 R1T 115T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0103","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/70 R17 I15T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0104","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/70 R17 1I5T M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0105","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"265/70 R17 11ST M+S","truth":"265/70 R17 115T M+S"}
+{"id":"a0106","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55 R16 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0107","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55 R16 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0108","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55 R16 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0109","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5 R16 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0110","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5S R16 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0111","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 RI6 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0112","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R1G 91V DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0113","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 9IV DOT 3427","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0114","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 34Z7","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0115","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 342T","truth":"205/55 R16 91V DOT 3427"}
+{"id":"a0116","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"PZ15/65R15 95H","truth":"P215/65R15 95H"}
+{"id":"a0117","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P2I5/65R15 95H","truth":"P215/65R15 95H"}
+{"id":"a0118","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P21S/65R15 95H","truth":"P215/65R15 95H"}
+{"id":"a0119","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P215/G5R15 95H","truth":"P215/65R15 95H"}
+{"id":"a0120","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P215/6SR15 95H","truth":"P215/65R15 95H"}
+{"id":"a0121","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P215/65RI5 95H","truth":"P215/65R15 95H"}
+{"id":"a0122","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P215/65R1S 95H","truth":"P215/65R15 95H"}
+{"id":"a0123","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"P215/65R15 9SH","truth":"P215/65R15 95H"}
+{"id":"a0124","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05 / 55 R 16 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0125","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5 / 55 R 16 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0126","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S / 55 R 16 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0127","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205 / S5 R 16 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0128","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205 / 5S R 16 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0129","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205 / 55 R I6 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0130","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205 / 55 R 1G 91 V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0131","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205 / 55 R 16 9I V","truth":"205 / 55 R 16 91 V"}
+{"id":"a0132","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z45/45 R17 99Y XL RFT","truth":"245/45 R17 99Y XL RFT"}
+{"id":"a0133","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"24S/45 R17 99Y XL RFT","truth":"245/45 R17 99Y XL RFT"}
+{"id":"a0134","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"245/4S R17 99Y XL RFT","truth":"245/45 R17 99Y XL RFT"}
+{"id":"a0135","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"245/45 RI7 99Y XL RFT","truth":"245/45 R17 99Y XL RFT"}
+{"id":"a0136","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"245/45 R1T 99Y XL RFT","truth":"245/45 R17 99Y XL RFT"}
+{"id":"a0137","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55 R16 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0138","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55 R16 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0139","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55 R16 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0140","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5 R16 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0141","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5S R16 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0142","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 RI6 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0143","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R1G 91V DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0144","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 9IV DOT 345","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0145","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 34S","truth":"205/55 R16 91V DOT 345"}
+{"id":"a0146","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z35/40 ZR18 (95Y)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0147","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"23S/40 ZR18 (95Y)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0148","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/4O ZR18 (95Y)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0149","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/40 ZRI8 (95Y)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0150","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/40 ZR1B (95Y)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0151","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"235/40 ZR18 (9SY)","truth":"235/40 ZR18 (95Y)"}
+{"id":"a0152","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55 R16 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0153","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55 R16 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0154","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55 R16 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0155","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5 R16 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0156","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5S R16 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0157","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 RI6 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0158","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R1G 91V DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0159","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 9IV DOT 5320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0160","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT S320","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0161","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 53Z0","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0162","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 532O","truth":"205/55 R16 91V DOT 5320"}
+{"id":"a0163","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"Z05/55 R16 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0164","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"2O5/55 R16 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0165","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"20S/55 R16 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0166","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/S5 R16 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0167","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/5S R16 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0168","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 RI6 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0169","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R1G 91V DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0170","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 9IV DOT 5323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0171","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT S323","truth":"205/55 R16 91V DOT 5323"}
+{"id":"a0172","in_model":true,"set":"A-ocr1","tag":"digit-\u003eletter x1","text":"205/55 R16 91V DOT 53Z3","truth":"205/55 R16 91V DOT 5323"}

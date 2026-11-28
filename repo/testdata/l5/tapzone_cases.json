@@ -1,0 +1,23 @@
+{"comment": "ZoneFromTap cases (Go: internal/intake/zonemap_test.go; TS mirror: web/src/l5/zonemap.ts). x,y on the upright keyframe, [0,1].",
+ "cases": [
+  {"view": "LEFT",        "x": 0.1,  "y": 0.5,  "part": "FENDER_FRONT", "side": "LEFT"},
+  {"view": "LEFT",        "x": 0.35, "y": 0.55, "part": "DOOR_FRONT",   "side": "LEFT"},
+  {"view": "LEFT",        "x": 0.65, "y": 0.75, "part": "DOOR_REAR",    "side": "LEFT"},
+  {"view": "LEFT",        "x": 0.9,  "y": 0.8,  "part": "RIM_REAR",     "side": "LEFT"},
+  {"view": "RIGHT",       "x": 0.9,  "y": 0.5,  "part": "FENDER_FRONT", "side": "RIGHT"},
+  {"view": "RIGHT",       "x": 0.1,  "y": 0.5,  "part": "QUARTER_REAR", "side": "RIGHT"},
+  {"view": "RIGHT",       "x": 0.5,  "y": 0.9,  "part": "SILL",         "side": "RIGHT"},
+  {"view": "FRONT",       "x": 0.15, "y": 0.8,  "part": "BUMPER_FRONT", "side": "RIGHT"},
+  {"view": "FRONT",       "x": 0.85, "y": 0.62, "part": "HEADLIGHT",    "side": "LEFT"},
+  {"view": "FRONT",       "x": 0.5,  "y": 0.4,  "part": "BONNET",       "side": "CENTER"},
+  {"view": "REAR",        "x": 0.15, "y": 0.8,  "part": "BUMPER_REAR",  "side": "LEFT"},
+  {"view": "REAR",        "x": 0.85, "y": 0.5,  "part": "TAILLIGHT",    "side": "RIGHT"},
+  {"view": "REAR",        "x": 0.5,  "y": 0.5,  "part": "TAILGATE",     "side": "CENTER"},
+  {"view": "FRONT_LEFT",  "x": 0.2,  "y": 0.8,  "part": "BUMPER_FRONT", "side": "LEFT"},
+  {"view": "FRONT_LEFT",  "x": 0.55, "y": 0.5,  "part": "FENDER_FRONT", "side": "LEFT"},
+  {"view": "FRONT_RIGHT", "x": 0.8,  "y": 0.8,  "part": "BUMPER_FRONT", "side": "RIGHT"},
+  {"view": "REAR_RIGHT",  "x": 0.2,  "y": 0.8,  "part": "BUMPER_REAR",  "side": "RIGHT"},
+  {"view": "REAR_RIGHT",  "x": 0.6,  "y": 0.5,  "part": "QUARTER_REAR", "side": "RIGHT"},
+  {"view": "REAR_LEFT",   "x": 0.8,  "y": 0.45, "part": "TAILLIGHT",    "side": "LEFT"},
+  {"view": "REAR_LEFT",   "x": 0.4,  "y": 0.5,  "part": "QUARTER_REAR", "side": "LEFT"}
+ ]}

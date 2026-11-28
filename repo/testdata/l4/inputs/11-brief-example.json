@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "CHANGE", "codes": ["AXLE_REAR_REPLACE"]},
+  "vehicle": {"plate": "0000 AAA", "make_model": "Ejemplo del enunciado"},
+  "wheels": {
+    "FL": {"mm": 4.8, "source": "GAUGE"},
+    "FR": {"mm": 4.5, "source": "GAUGE"},
+    "RL": {"mm": 2.7, "source": "GAUGE"},
+    "RR": {"mm": 2.9, "source": "GAUGE"}
+  }
+}

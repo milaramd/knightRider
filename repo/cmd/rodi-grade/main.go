@@ -18,9 +18,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/marcel/rodi-vision/internal/grade"
+	"github.com/marcel/rodi-vision/internal/infer"
 	"github.com/marcel/rodi-vision/internal/intake"
 	"github.com/marcel/rodi-vision/internal/report"
 	"github.com/marcel/rodi-vision/internal/tread"
@@ -30,7 +32,8 @@ import (
 var version = "dev"
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `usage: rodi-grade <l1|l2|l3|l4|l5> --in PATH --out DIR [--ref-date YYYY-MM-DD] [--worker URL] [--jsonl]
+	fmt.Fprintf(os.Stderr, `usage: rodi-grade <l1|l2|l3|l4|l5> --in PATH --out DIR [--ref-date YYYY-MM-DD] [--age-mode completed|calendar] [--worker URL] [--jsonl]
+       L3: [--calib calib/l3.json] [--l3-fill-missing]   L4: RODI_L4_RENDER=0 for JSON only
 `)
 	os.Exit(2)
 }
@@ -59,6 +62,9 @@ func main() {
 	worker := fs.String("worker", defWorker, "inference worker base URL")
 	jsonl := fs.Bool("jsonl", false, "also print one JSON per line to stdout")
 	debug := fs.Bool("debug", false, "write debug overlays next to outputs")
+	ageMode := fs.String("age-mode", os.Getenv("RODI_AGE_MODE"), "L1/L2 age_years: completed (default) | calendar (ref year - DOT year)")
+	calibPath := fs.String("calib", envOr("RODI_L3_CALIB", tread.DefaultCalibPath), "L3 calibration ([]tread.Calibration); missing file = raw values")
+	l3Fill := fs.Bool("l3-fill-missing", false, "L3: fill un-photographed zones with the tyre mean (flagged \"filled\"; only if RODI scores 3 zones)")
 	_ = fs.Parse(os.Args[2:])
 	if *in == "" {
 		usage()
@@ -73,13 +79,32 @@ func main() {
 		ref = t
 	}
 
-	dec := tyrecode.NewDecoder()
+	am, err := tyrecode.ParseAgeMode(*ageMode)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "bad --age-mode:", err)
+		os.Exit(2)
+	}
+	dec := tyrecode.NewDecoderWithAge(am)
+	cal, err := tread.LoadCalibration(*calibPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "rodi-grade:", err)
+		os.Exit(2)
+	}
+	if level == "l3" && cal == nil {
+		fmt.Fprintf(os.Stderr, "rodi-grade: WARNING no %s, L3 values are uncalibrated\n", *calibPath)
+	}
+	// L3 overlays are always written (the jury trusts a visible line); cloud is never on this path.
+	l3 := tread.NewMeasurerWith(infer.New(*worker), cal, tread.Options{DebugDir: filepath.Join(*out, "debug"), FillMissingZones: *l3Fill})
 	deps := grade.Deps{
 		Decoder:  dec,
 		Sidewall: tyrecode.NewSidewallReader(*worker, dec),
-		Tread:    tread.NewMeasurer(*worker, nil), // TODO(L3): load calibration from calib/l3.json
+		Tread:    l3,
 		Report:   report.NewEngine(),
 		Intake:   intake.NewAnalyzer(*worker),
+	}
+	if level == "l4" && os.Getenv("RODI_L4_RENDER") != "0" {
+		// <element>.html always; <element>.pdf via Gotenberg (RODI_GOTENBERG_URL) or local Chrome.
+		deps.ReportRenderer = report.NewRenderer(os.Getenv("RODI_GOTENBERG_URL"))
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -90,4 +115,11 @@ func main() {
 	}
 	fmt.Fprintf(os.Stderr, "rodi-grade %s: %d elements, %d ok, %d failed -> %s (%d ms)\n",
 		level, sum.Total, sum.OK, sum.Failed, *out, sum.ElapsedMS)
+}
+
+func envOr(k, d string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return d
 }

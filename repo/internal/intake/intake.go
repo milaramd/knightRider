@@ -34,37 +34,3 @@ type SheetRenderer interface {
 	HTML(ctx context.Context, w io.Writer, in *schema.Intake) error
 	PDF(ctx context.Context, w io.Writer, in *schema.Intake) error
 }
-
-type stubAnalyzer struct{}
-
-func NewAnalyzer(workerURL string) Analyzer { return stubAnalyzer{} }
-
-func (stubAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOptions) (*schema.Intake, error) {
-	return nil, schema.ErrNotImplemented
-}
-
-type stubComparer struct{}
-
-func NewComparer() Comparer { return stubComparer{} }
-
-func (stubComparer) Compare(ctx context.Context, a, b *schema.Intake) (*schema.Compare, error) {
-	return nil, schema.ErrNotImplemented
-}
-
-// Metrics is the offline L5 evaluation against testdata/l5/*.gt.json.
-type Metrics struct {
-	Video        string  `json:"video"`
-	GTItems      int     `json:"gt_items"`
-	Predicted    int     `json:"predicted"`
-	Matched      int     `json:"matched"`      // same side + (part or alt_part)
-	SideCorrect  int     `json:"side_correct"` // matched part, correct side
-	Recall       float64 `json:"recall"`
-	Precision    float64 `json:"precision"`
-	TimeOverlapS float64 `json:"time_overlap_s"`
-}
-
-// Evaluate scores a prediction against ground truth (to be implemented by the
-// L5 work package; matching rule is documented in LEVEL-BRIEFS.md).
-func Evaluate(gt *GroundTruth, pred *schema.Intake) (*Metrics, error) {
-	return nil, schema.ErrNotImplemented
-}

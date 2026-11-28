@@ -57,12 +57,16 @@ type Media struct {
 // Aggregate is GET /api/v1/inspections/{id}.
 type Aggregate struct {
 	Inspection
-	Media   []Media                             `json:"media"`
-	Tyres   map[schema.WheelPos]json.RawMessage `json:"tyres"`
-	Tread   map[schema.WheelPos]json.RawMessage `json:"tread"`
-	Damages []json.RawMessage                   `json:"damages"`
-	Reports map[string]json.RawMessage          `json:"reports"`
-	Jobs    []map[string]any                    `json:"jobs"`
+	Media []Media                             `json:"media"`
+	Tyres map[schema.WheelPos]json.RawMessage `json:"tyres"`
+	Tread map[schema.WheelPos]json.RawMessage `json:"tread"`
+	// Row-level source (AUTO|CORRECTED|MANUAL|GAUGE) per wheel; rodi.tread.v1
+	// itself has no source key. Read by the L4 report builder.
+	TyreSource  map[schema.WheelPos]string `json:"tyre_source"`
+	TreadSource map[schema.WheelPos]string `json:"tread_source"`
+	Damages     []json.RawMessage          `json:"damages"`
+	Reports     map[string]json.RawMessage `json:"reports"`
+	Jobs        []map[string]any           `json:"jobs"`
 }
 
 type DamagePatch struct {
@@ -85,6 +89,9 @@ type Store interface {
 	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error
 	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error
 	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error)
+	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE)
+	// and returns its version number. Old versions are kept (audit).
+	SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error)
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
 	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
 	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
@@ -196,6 +203,7 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 	}
 	agg := &Aggregate{Inspection: *in, Media: []Media{},
 		Tyres: map[schema.WheelPos]json.RawMessage{}, Tread: map[schema.WheelPos]json.RawMessage{},
+		TyreSource: map[schema.WheelPos]string{}, TreadSource: map[schema.WheelPos]string{},
 		Damages: []json.RawMessage{}, Reports: map[string]json.RawMessage{}, Jobs: []map[string]any{}}
 
 	rows, err := s.Pool.Query(ctx, `
@@ -214,23 +222,44 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 	if err != nil {
 		return nil, err
 	}
-	for table, dst := range map[string]map[schema.WheelPos]json.RawMessage{"tyres": agg.Tyres, "tread_readings": agg.Tread} {
-		rows, err := s.Pool.Query(ctx, `SELECT wheel_pos, result FROM `+table+` WHERE inspection_id = $1`, id)
+	type wheelTable struct {
+		dst map[schema.WheelPos]json.RawMessage
+		src map[schema.WheelPos]string
+	}
+	for table, t := range map[string]wheelTable{"tyres": {agg.Tyres, agg.TyreSource}, "tread_readings": {agg.Tread, agg.TreadSource}} {
+		rows, err := s.Pool.Query(ctx, `SELECT wheel_pos, result, source FROM `+table+` WHERE inspection_id = $1`, id)
 		if err != nil {
 			return nil, err
 		}
 		for rows.Next() {
-			var pos string
+			var pos, src string
 			var res json.RawMessage
-			if err := rows.Scan(&pos, &res); err != nil {
+			if err := rows.Scan(&pos, &res, &src); err != nil {
 				rows.Close()
 				return nil, err
 			}
-			dst[schema.WheelPos(pos)] = res
+			t.dst[schema.WheelPos(pos)] = res
+			t.src[schema.WheelPos(pos)] = src
 		}
 		rows.Close()
 	}
-	// Damages, reports and jobs: filled by the L5/L4 work packages.
+	// Latest version of each report kind (L4 CUSTOMER, L5 INTAKE/COMPARE).
+	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data FROM reports
+		WHERE inspection_id = $1 ORDER BY kind, version DESC`, id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var kind string
+		var data json.RawMessage
+		if err := rows.Scan(&kind, &data); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		agg.Reports[kind] = data
+	}
+	rows.Close()
+	// Damages and jobs: filled by the L5 work package.
 	return agg, nil
 }
 
@@ -267,6 +296,30 @@ func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.Wh
 
 func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
 	return "", schema.ErrNotImplemented
+}
+
+func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error) {
+	b, err := json.Marshal(data)
+	if err != nil {
+		return 0, err
+	}
+	var v int
+	// Serialise concurrent finalize calls per inspection with an advisory xact lock.
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, inspectionID+"/"+kind); err != nil {
+		return 0, err
+	}
+	if err := tx.QueryRow(ctx, `
+		INSERT INTO reports (inspection_id, kind, version, data)
+		VALUES ($1, $2, coalesce((SELECT max(version) FROM reports WHERE inspection_id=$1 AND kind=$2), 0) + 1, $3)
+		RETURNING version`, inspectionID, kind, b).Scan(&v); err != nil {
+		return 0, err
+	}
+	return v, tx.Commit(ctx)
 }
 
 func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {

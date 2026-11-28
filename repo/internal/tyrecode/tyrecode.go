@@ -33,20 +33,17 @@ type SidewallReader interface {
 	Read(ctx context.Context, element string, images []media.Image, ref time.Time) (*schema.TyreResult, error)
 }
 
-type stubDecoder struct{}
+// NewDecoder returns the L1 implementation: the hand-written tokenizer +
+// field state machine in decoder.go (review: option B). age_years follows
+// $RODI_AGE_MODE (completed|calendar, default completed).
+func NewDecoder() Decoder { return &Parser{AgeMode: AgeModeFromEnv()} }
 
-// NewDecoder returns the current L1 implementation (stub until merged).
-func NewDecoder() Decoder { return stubDecoder{} }
+// NewDecoderWithAge is NewDecoder with an explicit age policy (rodi-grade --age-mode).
+func NewDecoderWithAge(m AgeMode) Decoder { return &Parser{AgeMode: m} }
 
-func (stubDecoder) Decode(ctx context.Context, element, raw string, ref time.Time) (*schema.TyreResult, error) {
-	return nil, schema.ErrNotImplemented
-}
+// NewScorer returns the L1 grammar as an L2 plausibility scorer. Candidates
+// (candidates.go) enumerates bounded repairs of an OCR string; every
+// candidate it returns has been re-decoded by this same parser.
+func NewScorer() Scorer { return &Parser{AgeMode: AgeModeFromEnv()} }
 
-type stubSidewall struct{}
-
-// NewSidewallReader returns the current L2 implementation (stub until merged).
-func NewSidewallReader(workerURL string, dec Decoder) SidewallReader { return stubSidewall{} }
-
-func (stubSidewall) Read(ctx context.Context, element string, images []media.Image, ref time.Time) (*schema.TyreResult, error) {
-	return nil, schema.ErrNotImplemented
-}
+// NewSidewallReader (L2) lives in sidewall.go.

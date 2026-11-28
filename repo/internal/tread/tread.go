@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/marcel/rodi-vision/internal/infer"
 	"github.com/marcel/rodi-vision/internal/media"
 	"github.com/marcel/rodi-vision/internal/schema"
 )
@@ -20,6 +21,27 @@ type Request struct {
 	Element  string
 	WheelPos *schema.WheelPos
 	Images   []media.Image // ZoneHint set when known (filename or UI step)
+	// TyreRadiusMM feeds the card tangent correction and the coin's tread-curvature
+	// prior (0 = worker default 315 mm). See TyreRadiusMM().
+	TyreRadiusMM float64
+	// DebugDir, when set, receives the worker's overlay PNGs (paths go to debug_images).
+	// Overrides Options.DebugDir.
+	DebugDir string
+	// Captures is optional phone sensor data, same order as Images (API path; the
+	// capture screen also embeds it in the JPEG COM segment so files-only grading has it).
+	Captures []CaptureMeta
+}
+
+// CaptureMeta is per-photo phone data: gravity in camera coordinates, focal px, tread plane.
+type CaptureMeta = infer.TreadCapture
+
+// TyreRadiusMM is the nominal tread radius from the size code: rim/2 + section height.
+// 205/55 R16 -> 16*25.4/2 + 205*0.55 = 315.95 mm. Returns 0 if any input is missing.
+func TyreRadiusMM(widthMM, aspectPct int, rimIn float64) float64 {
+	if widthMM <= 0 || aspectPct <= 0 || rimIn <= 0 {
+		return 0
+	}
+	return rimIn*25.4/2 + float64(widthMM)*float64(aspectPct)/100
 }
 
 // Measurer is L3.
@@ -115,13 +137,4 @@ func GroupKey(name string) string {
 		return stem[:loc[0]]
 	}
 	return stem
-}
-
-type stubMeasurer struct{}
-
-// NewMeasurer returns the current L3 implementation (stub until merged).
-func NewMeasurer(workerURL string, cal []Calibration) Measurer { return stubMeasurer{} }
-
-func (stubMeasurer) Measure(ctx context.Context, req Request) (*schema.TreadResult, error) {
-	return nil, schema.ErrNotImplemented
 }

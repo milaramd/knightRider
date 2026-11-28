@@ -5,7 +5,9 @@ Contract mirrored by internal/infer/client.go (Go). Keep both in sync.
     GET  /health          -> {"status": "ready"|"loading", "device": "cuda"|"cpu", "models": {...}}
     POST /ocr/sidewall    multipart images[]            -> {"lines": [...], "timings_ms": {}, "warnings": []}
     POST /tread/measure   multipart images[], meta JSON -> {"method": str, "zones": [...]}
-    POST /damage/detect   multipart frames[], meta JSON -> {"detections": [...], "views": [...]}
+    POST /damage/detect   multipart frames[], meta JSON -> {"detections": [...], "views": [...], "parts": [...]}
+    POST /embed           multipart images[]            -> {"model": str, "dim": int, "vectors": [[...]]}  (L5 YOLO proposer)
+    POST /video/cues      multipart video, meta {"fps"} -> per-frame classical cues (L5 option C, frames.py)
 
 Run:  uv run uvicorn rodi_worker.main:app --host 127.0.0.1 --port 8090
 Rules:
@@ -23,7 +25,7 @@ from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
-from . import ocr, tread, damage
+from . import ocr, tread, damage, embed, frames
 
 app = FastAPI(title="rodi-worker", version="0.1.0")
 _STARTED = time.time()
@@ -44,7 +46,7 @@ def health() -> dict[str, Any]:
         "status": "ready",
         "device": _device(),
         "uptime_s": round(time.time() - _STARTED, 1),
-        "models": {"ocr": ocr.MODEL, "tread": tread.METHOD, "damage": damage.MODEL},
+        "models": {"ocr": ocr.MODEL, "tread": tread.METHOD, "damage": damage.MODEL, "cues": frames.VERSION, **{f"l5_{k}": v for k, v in damage.status().items()}},
         "use_cloud": os.environ.get("RODI_USE_CLOUD") == "1",
     }
 
@@ -84,3 +86,32 @@ async def damage_detect(frames: list[UploadFile] = File(...), meta: str | None =
         return damage.detect(await _read(frames), _meta(meta))
     except NotImplementedError as e:
         raise HTTPException(501, f"damage not implemented: {e}") from e
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/embed")
+async def embed_crops(images: list[UploadFile] = File(...)) -> dict[str, Any]:
+    """L5 YOLO proposer: crop embeddings (DINOv2, colour-histogram fallback)."""
+    try:
+        return embed.embed(await _read(images))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/video/cues")
+async def video_cues(video: UploadFile = File(...), meta: str | None = Form(None)) -> dict[str, Any]:
+    """L5 option C: per-frame cues; Go maps them to vehicle-frame views."""
+    import tempfile
+
+    m = _meta(meta)
+    suffix = os.path.splitext(video.filename or "v.mp4")[1] or ".mp4"
+    with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:  # stateless: deleted on exit
+        tmp.write(await video.read())
+        tmp.flush()
+        try:
+            out = frames.analyse(tmp.name, float(m.get("fps", 4.0)))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+    out["video"] = video.filename or out["video"]
+    return out

@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "PLAN", "codes": ["AXLE_REAR_PLAN", "OVERINFLATION", "UNDERINFLATION"]},
+  "vehicle": {"plate": "4444 FFF", "make_model": "Toyota Corolla"},
+  "wheels": {
+    "FL": {"inner_mm": 6.0, "center_mm": 6.1, "outer_mm": 6.0, "source": "GAUGE"},
+    "FR": {"inner_mm": 6.1, "center_mm": 6.2, "outer_mm": 6.0, "source": "GAUGE"},
+    "RL": {"inner_mm": 4.8, "center_mm": 3.2, "outer_mm": 4.9, "source": "GAUGE"},
+    "RR": {"inner_mm": 3.5, "center_mm": 5.0, "outer_mm": 3.6, "source": "GAUGE"}
+  }
+}

@@ -37,7 +37,7 @@
           "confidence": {"type": ["number", "null"]},
           "image": {"type": "string"},
           "n_readings": {"type": "integer"},
-          "zone_assigned_by": {"enum": ["filename", "order", "geometry", "single_image"]}
+          "zone_assigned_by": {"enum": ["filename", "ui_step", "order", "geometry", "single_image", "filled"]}
         }
       }
     },

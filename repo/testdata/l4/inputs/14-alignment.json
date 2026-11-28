@@ -1,0 +1,11 @@
+{
+  "schema": "rodi.report-input.v1",
+  "_expect": {"overall_status": "CHANGE", "codes": ["AXLE_FRONT_REPLACE", "AXLE_FRONT_SIDE_DIFF", "ALIGNMENT_CHECK", "NEW_TYRES_TO_REAR"]},
+  "vehicle": {"plate": "3333 DDD", "make_model": "Volkswagen Golf"},
+  "wheels": {
+    "FL": {"inner_mm": 2.8, "center_mm": 4.6, "outer_mm": 5.0, "source": "MANUAL"},
+    "FR": {"inner_mm": 4.9, "center_mm": 5.0, "outer_mm": 5.1, "source": "MANUAL"},
+    "RL": {"inner_mm": 6.0, "center_mm": 6.1, "outer_mm": 6.0, "source": "MANUAL"},
+    "RR": {"inner_mm": 6.1, "center_mm": 6.0, "outer_mm": 6.2, "source": "MANUAL"}
+  }
+}

@@ -6,6 +6,9 @@
 //	POST /ocr/sidewall          multipart: images[]                 -> OCRResponse
 //	POST /tread/measure         multipart: images[], meta (JSON)    -> TreadResponse
 //	POST /damage/detect         multipart: frames[], meta (JSON)    -> DamageResponse
+//	POST /embed                 multipart: images[]                 -> EmbedResponse (L5 YOLO proposer, optional)
+//	POST /video/cues            multipart: video, meta {"fps"}      -> raw per-frame cues (L5 option C;
+//	                            decoded by internal/intake.Cues — kept raw here to avoid an import cycle)
 package infer
 
 import (
@@ -46,17 +49,42 @@ type OCRLine struct {
 	Box     [][]float64 `json:"box,omitempty"` // 4 points, pixels
 }
 
+// OCRGeometry: what the worker found per image before OCR (L2 unwrap path, option B).
+type OCRGeometry struct {
+	Image   string         `json:"image"`
+	Wheel   map[string]any `json:"wheel"` // cx, cy, a, b, phi_deg, s_tyre, support, visible, score, method, notes; null if none
+	Used    bool           `json:"used"`  // unwrap path ran (wheel score >= RODI_L2_MIN_WHEEL_SCORE)
+	StripPx []int          `json:"strip_px,omitempty"`
+}
+
 // OCRResponse: raw text lines; Go applies the L1 grammar to choose.
 type OCRResponse struct {
 	Lines    []OCRLine          `json:"lines"`
+	Geometry []OCRGeometry      `json:"geometry,omitempty"` // L2: wheel ellipse per image when found (UI overlay / debug)
 	Timings  map[string]float64 `json:"timings_ms"`
 	Warnings []string           `json:"warnings"`
 }
 
 type TreadMeta struct {
-	Method string   `json:"method"`          // "aruco_gauge" | "eur1_coin" | "profile_card" | "wearbar" | "auto"
+	Method string   `json:"method"`          // "auto" (router) | "profile_card" | "aruco_stick" | "eur1_coin" | "noref"
 	Zones  []string `json:"zones,omitempty"` // per image: INNER|CENTER|OUTER|""
 	Debug  bool     `json:"debug"`
+	// L3: tread radius from the decoded size (L1/L2), mm; 0 = worker default (315 mm).
+	TyreRadiusMM float64 `json:"tyre_radius_mm,omitempty"`
+	// L3: optional phone sensor data, one entry per image (same order). Empty for rodi-grade.
+	Captures []TreadCapture `json:"captures,omitempty"`
+	// L3: lets option C ask a hosted VLM (also needs RODI_USE_CLOUD=1 on the worker).
+	// Only the API may set it; rodi-grade never does (ARCHITECTURE ruling #16).
+	AllowCloud bool `json:"allow_cloud,omitempty"`
+}
+
+// TreadCapture is per-photo phone data (L3 coin lean correction): gravity in camera
+// coordinates (x right, y down, z forward, unit, pointing down), focal px when known,
+// and where on the tyre the reference sits ("top").
+type TreadCapture struct {
+	GravityCam []float64 `json:"gravity_cam,omitempty"`
+	FocalPx    float64   `json:"focal_px,omitempty"`
+	TreadPlane string    `json:"tread_plane,omitempty"`
 }
 
 type TreadZone struct {
@@ -67,11 +95,35 @@ type TreadZone struct {
 	Reference  string   `json:"reference"` // ARUCO_GAUGE | EUR1_COIN | PROFILE_CARD | WEAR_BAR | NONE
 	DebugPNG   string   `json:"debug_png_b64,omitempty"`
 	Warnings   []string `json:"warnings"`
+	// L3: the option that produced this reading (router chain A/B/C) and what the router saw.
+	Method string          `json:"method,omitempty"`
+	Router json.RawMessage `json:"router,omitempty"`
+	// L3-A profile card: one entry per groove seen in the image.
+	Groove         int      `json:"groove,omitempty"`
+	XMM            *float64 `json:"x_mm,omitempty"`             // lateral position on the card, +X = outer side
+	WidthMM        *float64 `json:"width_mm,omitempty"`         // opening at half depth
+	RaySlope       *float64 `json:"ray_slope,omitempty"`        // lateral drift of the viewing ray (0 = on the camera axis)
+	VisibleLimitMM *float64 `json:"visible_limit_mm,omitempty"` // deepest depth this view can show for this groove
+	ElevationDeg   *float64 `json:"elevation_deg,omitempty"`    // L3-A stick: view elevation above the rib
+}
+
+// TreadImageInfo is per-image QA from the worker (target found, pose, scale).
+type TreadImageInfo struct {
+	Image        string    `json:"image"`
+	Target       *string   `json:"target"`
+	Markers      int       `json:"markers,omitempty"`
+	ReprojRMSPx  float64   `json:"reproj_rms_px,omitempty"`
+	PxPerMM      float64   `json:"px_per_mm,omitempty"`
+	CameraMM     []float64 `json:"camera_mm,omitempty"`
+	ElevationDeg float64   `json:"elevation_deg,omitempty"`
+	Warnings     []string  `json:"warnings"`
+	DebugPNG     string    `json:"debug_png_b64,omitempty"`
 }
 
 type TreadResponse struct {
-	Method string      `json:"method"`
-	Zones  []TreadZone `json:"zones"`
+	Method string           `json:"method"`
+	Zones  []TreadZone      `json:"zones"`
+	Images []TreadImageInfo `json:"images,omitempty"`
 }
 
 type DamageMeta struct {
@@ -79,7 +131,8 @@ type DamageMeta struct {
 	FrameTS   []float64 `json:"frame_t_s"` // one per frame, same order
 	UseCloud  bool      `json:"use_cloud"`
 	MinScore  float64   `json:"min_score"`
-	WantParts bool      `json:"want_parts"` // also return car-part masks/viewpoint
+	WantParts bool      `json:"want_parts"`      // also return car-part masks/viewpoint
+	Track     bool      `json:"track,omitempty"` // L5-B: frames are one ordered sequence -> ByteTrack ids
 }
 
 type Detection struct {
@@ -91,6 +144,19 @@ type Detection struct {
 	SideHint  string    `json:"side_hint,omitempty"` // only from vehicle-frame logic, never dataset L/R labels
 	Model     string    `json:"model"`
 	Rationale string    `json:"rationale,omitempty"`
+	TrackID   int       `json:"track_id,omitempty"` // L5-B: ByteTrack id within one request (0 = untracked)
+	Class     string    `json:"class,omitempty"`    // L5-B: raw model class name (Go maps it to Type)
+}
+
+// PartSeg is one car-part instance (L5-B). Class is the raw, side-agnostic
+// model class (e.g. "front_door"); Go maps it to schemas/zones.json parts and
+// decides left/right from vehicle-frame geometry.
+type PartSeg struct {
+	Frame int          `json:"frame"`
+	Class string       `json:"class"`
+	Score float64      `json:"score"`
+	BBox  []float64    `json:"bbox"` // x,y,w,h normalised
+	Poly  [][2]float64 `json:"poly"` // simplified outer contour, normalised
 }
 
 type FrameView struct {
@@ -100,8 +166,19 @@ type FrameView struct {
 }
 
 type DamageResponse struct {
-	Detections []Detection `json:"detections"`
-	Views      []FrameView `json:"views"`
+	Detections []Detection        `json:"detections"`
+	Views      []FrameView        `json:"views"`
+	Parts      []PartSeg          `json:"parts,omitempty"`  // L5-B, when meta.want_parts
+	Models     map[string]string  `json:"models,omitempty"` // L5-B: which weights answered
+	Timings    map[string]float64 `json:"timings_ms,omitempty"`
+	Warnings   []string           `json:"warnings,omitempty"`
+}
+
+// EmbedResponse: one L2-normalised vector per input crop, same order (L5-B).
+type EmbedResponse struct {
+	Model   string      `json:"model"` // "dinov2_vits14" | "colorhist-fallback"
+	Dim     int         `json:"dim"`
+	Vectors [][]float32 `json:"vectors"`
 }
 
 func (c *Client) Health(ctx context.Context) (*Health, error) {
@@ -123,6 +200,21 @@ func (c *Client) TreadMeasure(ctx context.Context, images []media.Image, meta Tr
 func (c *Client) DamageDetect(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
 	var out DamageResponse
 	return &out, c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &out)
+}
+
+// VideoCues uploads a walk-around video and returns the worker's per-frame
+// classical cues (plate, tail-light red, optical flow, sharpness) as raw JSON.
+func (c *Client) VideoCues(ctx context.Context, video media.Video, fps float64) (json.RawMessage, error) {
+	var out json.RawMessage
+	return out, c.postFiles(ctx, "/video/cues", "video", []media.Image{{Path: video.Path, Name: video.Name}},
+		map[string]any{"fps": fps}, &out)
+}
+
+// Embed returns crop embeddings (DINOv2 when available) for dedup and
+// check-in/check-out matching (L5-B).
+func (c *Client) Embed(ctx context.Context, crops []media.Image) (*EmbedResponse, error) {
+	var out EmbedResponse
+	return &out, c.postFiles(ctx, "/embed", "images", crops, nil, &out)
 }
 
 func (c *Client) postFiles(ctx context.Context, path, field string, imgs []media.Image, meta any, out any) error {

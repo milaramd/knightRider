@@ -79,6 +79,21 @@
               "t_end_s": {"type": "number"}
             }
           }
+        },
+        "method": {"type": "string", "description": "How views were assigned, e.g. 'classical-lap-v1' (L5 option C)."},
+        "keyframes": {
+          "type": "array",
+          "description": "Evidence frames per sector for the review strip (paths relative to the intake file / served by the API).",
+          "items": {
+            "type": "object",
+            "required": ["t_s", "view"],
+            "properties": {
+              "t_s": {"type": "number"},
+              "view": {"enum": ["FRONT", "FRONT_LEFT", "LEFT", "REAR_LEFT", "REAR", "REAR_RIGHT", "RIGHT", "FRONT_RIGHT"]},
+              "path": {"type": "string"},
+              "sharpness": {"type": "number"}
+            }
+          }
         }
       }
     },

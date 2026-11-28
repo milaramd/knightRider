@@ -17,6 +17,8 @@ import (
 	"github.com/marcel/rodi-vision/internal/events"
 	"github.com/marcel/rodi-vision/internal/jobs"
 	"github.com/marcel/rodi-vision/internal/media"
+	"github.com/marcel/rodi-vision/internal/report"
+	"github.com/marcel/rodi-vision/internal/report/explain"
 	"github.com/marcel/rodi-vision/internal/schema"
 	"github.com/marcel/rodi-vision/internal/store"
 	"github.com/marcel/rodi-vision/internal/tyrecode"
@@ -24,14 +26,21 @@ import (
 )
 
 type Server struct {
-	Store     store.Store // nil => DB-backed routes answer 503 (lets the SPA/health run alone)
-	Blobs     media.BlobStore
-	Broker    *events.Broker
-	Queue     jobs.Queue
-	Decoder   tyrecode.Decoder
-	StaticDir string // built SPA (web/dist)
-	Log       *slog.Logger
-	Version   string
+	Store   store.Store // nil => DB-backed routes answer 503 (lets the SPA/health run alone)
+	Blobs   media.BlobStore
+	Broker  *events.Broker
+	Queue   jobs.Queue
+	Decoder tyrecode.Decoder
+	// L4 (nil => report.NewEngine() / report.NewRenderer("") i.e. local Chrome only)
+	ReportEngine   report.Engine
+	ReportRenderer report.Renderer
+	ReportPDF      bool              // a PDF backend exists: advertise pdf_url to the customer page
+	PublicBaseURL  string            // RODI_PUBLIC_URL: base of the customer link in the QR
+	DemoDir        string            // RODI_DEMO_DIR: serve <dir>/<name>.json as /r/demo-<name>
+	Rephraser      explain.Rephraser // RODI_LLM_URL: guarded rephrase at finalize (nil = off)
+	StaticDir      string            // built SPA (web/dist)
+	Log            *slog.Logger
+	Version        string
 }
 
 func (s *Server) Handler() http.Handler {
@@ -55,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/inspections/{id}/media", s.needDB(s.uploadMedia))
 	mux.HandleFunc("GET /api/v1/inspections/{id}/events", s.sse)
 	mux.HandleFunc("GET /api/v1/blobs/{name}", s.blob)
+	s.registerL5(mux) // L5 option C: stateless review/sheet/compare helpers (l5.go)
 
 	// Level work packages replace these stubs (see LEVEL-BRIEFS.md).
 	for _, p := range []string{
@@ -62,17 +72,13 @@ func (s *Server) Handler() http.Handler {
 		"PUT /api/v1/inspections/{id}/tread/{pos}",     // L3 manual/corrected
 		"POST /api/v1/inspections/{id}/damages",        // L5 manual add
 		"PATCH /api/v1/inspections/{id}/damages/{did}", // L5 confirm/reject/edit/merge
-		"POST /api/v1/inspections/{id}/finalize",       // L4+L5 render
-		"GET /api/v1/inspections/{id}/report",          // rodi.report.v1
-		"GET /api/v1/inspections/{id}/report.pdf",      //
-		"GET /api/v1/inspections/{id}/intake",          // rodi.intake.v1
-		"GET /api/v1/inspections/{id}/intake.pdf",      //
 		"GET /api/v1/inspections/{id}/compare",         // rodi.compare.v1
-		"GET /api/v1/public/{token}",                   // customer page data
 		"GET /api/v1/vehicles/{plate}/inspections",     // check-out lookup
 	} {
 		mux.HandleFunc(p, notImplemented)
 	}
+
+	s.registerReport(mux) // L4: report JSON/HTML/PDF + /r/{token}
 
 	mux.Handle("/", s.spa())
 	return s.logging(mux)

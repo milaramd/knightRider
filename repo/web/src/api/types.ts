@@ -170,4 +170,10 @@ export interface FinalizeResult {
   version: number;
   public_token: string;
   public_url: string;
+  /** L5 intake sheet frozen next to the report (rodi.intake.v1, see web/src/l5/types.ts); null when none. */
+  intake?: import("../l5/types").Intake | null;
+  /** New INTAKE version, 0 when the stored one was returned unchanged. */
+  intake_version?: number;
+  /** Staff-only sheet: /api/v1/inspections/{id}/intake.html (also /intake, /intake.pdf). */
+  intake_url?: string | null;
 }

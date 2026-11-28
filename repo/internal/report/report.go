@@ -1,6 +1,7 @@
 // Package report implements L4: deterministic recommendation rules over the
-// per-wheel tread/tyre data, and rendering (HTML via html/template, PDF via
-// Gotenberg). No LLM decides content; at most it rephrases (see LEVEL-BRIEFS).
+// per-wheel tread/tyre data (rules.go), and rendering (render.go: html/template
+// mirroring RODI's own PDF layout; pdf.go: Gotenberg or local headless Chrome).
+// No LLM decides content; at most it rephrases (see LEVEL-BRIEFS).
 package report
 
 import (
@@ -36,25 +37,4 @@ type Engine interface {
 type Renderer interface {
 	HTML(ctx context.Context, w io.Writer, r *schema.Report) error
 	PDF(ctx context.Context, w io.Writer, r *schema.Report) error
-}
-
-type stubEngine struct{}
-
-func NewEngine() Engine { return stubEngine{} }
-
-func (stubEngine) Build(ctx context.Context, in Input) (*schema.Report, error) {
-	return nil, schema.ErrNotImplemented
-}
-
-type stubRenderer struct{}
-
-// NewRenderer: gotenbergURL "" disables PDF (HTML + browser print only).
-func NewRenderer(gotenbergURL string) Renderer { return stubRenderer{} }
-
-func (stubRenderer) HTML(ctx context.Context, w io.Writer, r *schema.Report) error {
-	return schema.ErrNotImplemented
-}
-
-func (stubRenderer) PDF(ctx context.Context, w io.Writer, r *schema.Report) error {
-	return schema.ErrNotImplemented
 }

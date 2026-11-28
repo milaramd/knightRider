@@ -1,0 +1,29 @@
+{
+ "schema": "rodi.report-input.v1",
+ "vehicle": {
+  "plate": "0004 TST",
+  "make_model": "Peugeot 308",
+  "color": "Blanco",
+  "centre": "Lleida"
+ },
+ "wheels": {
+  "FL": {
+   "inner_mm": 5.1,
+   "center_mm": 5.3,
+   "outer_mm": 5.0,
+   "source": "AUTO",
+   "confidence": 0.82
+  },
+  "FR": {
+   "inner_mm": 4.9,
+   "center_mm": 5.2,
+   "outer_mm": 5.1,
+   "source": "AUTO",
+   "confidence": 0.35
+  },
+  "RL": {
+   "mm": 6.4,
+   "source": "GAUGE"
+  }
+ }
+}
