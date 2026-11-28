@@ -150,9 +150,11 @@ export function Alert({ type = "info", title, children }: { type?: "info" | "suc
 
 /** Glass dropdown that replaces a native <select>. The OS draws a native select's option
  *  popup, so it can't take the glass look. The trigger keeps the library's .select styling,
- *  and the list is a .menu.glass.glass--thick popover portalled to <body>, because glass
- *  cards clip it and their backdrop-filter breaks position: fixed for descendants.
- *  Keyboard behaviour follows the ARIA listbox pattern. */
+ *  and the list is a thick-glass popover (the library's menu look) portalled to <body>, because
+ *  glass cards clip it and their backdrop-filter breaks position: fixed for descendants.
+ *  It deliberately does NOT carry the `.menu` class: liquid-glass.js sets `hidden` on every
+ *  open `.menu` on any document click/Escape, which would hide the list on the very click that
+ *  opens it. Keyboard behaviour follows the ARIA select-only combobox pattern (with typeahead). */
 export function GlassSelect<V extends string>({
   value,
   onChange,
@@ -175,6 +177,7 @@ export function GlassSelect<V extends string>({
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number; up: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const typed = useRef({ text: "", at: 0 });
   const id = useId();
   const cur = options.findIndex((o) => o.value === value);
 
@@ -182,18 +185,26 @@ export function GlassSelect<V extends string>({
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const gap = 6, margin = 12;
-    const below = window.innerHeight - r.bottom - margin;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const below = vh - r.bottom - margin;
     const above = r.top - margin;
-    const up = below < 220 && above > below;
+    // flip up when the whole list (up to 320px) doesn't fit below and there's more room above,
+    // e.g. inside DamageReview's bottom sheet
+    const want = Math.min(320, options.length * 44 + 12);
+    const up = below < want && above > below;
     const width = Math.min(Math.max(r.width, 220), window.innerWidth - 2 * margin);
     const left = Math.max(margin, Math.min(r.left, window.innerWidth - margin - width));
     // opening upwards anchors the bottom edge, so the list grows away from the trigger
-    setPos({ left, width, top: up ? window.innerHeight - r.top + gap : r.bottom + gap, maxHeight: Math.min(320, (up ? above : below) - gap), up });
+    setPos({
+      left, width, up,
+      top: up ? window.innerHeight - r.top + gap : r.bottom + gap,
+      maxHeight: Math.max(132, Math.min(320, (up ? above : below) - gap)),
+    });
   };
   const show = () => {
     if (disabled || !options.length) return;
     place();
-    setActive(Math.max(0, cur));
+    setActive(cur); // nothing highlighted until a choice exists or the keyboard moves
     setOpen(true);
   };
   const close = (focus = true) => {
@@ -202,9 +213,13 @@ export function GlassSelect<V extends string>({
   };
   const pick = (i: number) => {
     const o = options[i];
-    if (o) onChange(o.value);
+    if (o && o.value !== value) onChange(o.value);
     close();
   };
+
+  useEffect(() => {
+    if (open && disabled) setOpen(false);
+  }, [open, disabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,38 +227,77 @@ export function GlassSelect<V extends string>({
       const t = e.target as Node;
       if (!btn.current?.contains(t) && !list.current?.contains(t)) close(false);
     };
-    const onMove = (e: Event) => {
+    const onScroll = (e: Event) => {
       if (list.current?.contains(e.target as Node)) return; // scrolling the list itself
       close(false);
     };
+    // phone URL bar / keyboard resizes the viewport: follow the trigger instead of closing
+    const onResize = () => place();
     document.addEventListener("pointerdown", onDown);
-    window.addEventListener("scroll", onMove, true);
-    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
+  // keep the active option visible; scroll only the list (scrollIntoView could scroll the page,
+  // which would close the list through the scroll listener above)
   useLayoutEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+    const ul = list.current;
+    const li = ul?.querySelector<HTMLElement>(`[data-i="${active}"]`);
+    if (!ul || !li) return;
+    if (li.offsetTop < ul.scrollTop) ul.scrollTop = li.offsetTop - 6;
+    else if (li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight)
+      ul.scrollTop = li.offsetTop + li.offsetHeight - ul.clientHeight + 6;
+  }, [open, active, pos]);
+
+  /** Typeahead like a native select: jump to the next option starting with the typed text. */
+  const typeahead = (ch: string) => {
+    const now = performance.now();
+    const t = typed.current;
+    t.text = now - t.at > 700 ? ch : t.text + ch;
+    t.at = now;
+    const text = (o: { label: ReactNode; value: V }) =>
+      (typeof o.label === "string" || typeof o.label === "number" ? String(o.label) : o.value).toLocaleLowerCase();
+    const q = t.text.toLocaleLowerCase();
+    const from = open ? active : cur;
+    const n = options.length;
+    // a repeated single letter cycles through the matches
+    const start = from < 0 ? 0 : q.length === 1 ? from + 1 : from;
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      if (text(options[i]).startsWith(q)) return i;
+    }
+    return -1;
+  };
 
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     const n = options.length;
+    if (e.key.length === 1 && e.key !== " " && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const i = typeahead(e.key);
+      if (i >= 0) {
+        if (open) setActive(i);
+        else if (options[i].value !== value) onChange(options[i].value);
+      }
+      return;
+    }
     if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); show(); }
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key) || (e.altKey && e.key === "ArrowDown")) { e.preventDefault(); show(); }
       return;
     }
     switch (e.key) {
       case "ArrowDown": e.preventDefault(); setActive((i) => Math.min(n - 1, i + 1)); break;
-      case "ArrowUp": e.preventDefault(); setActive((i) => Math.max(0, i - 1)); break;
+      case "ArrowUp": e.preventDefault(); if (e.altKey) pick(active); else setActive((i) => Math.max(0, i - 1)); break;
       case "Home": e.preventDefault(); setActive(0); break;
       case "End": e.preventDefault(); setActive(n - 1); break;
+      case "PageDown": e.preventDefault(); setActive((i) => Math.min(n - 1, i + 8)); break;
+      case "PageUp": e.preventDefault(); setActive((i) => Math.max(0, i - 8)); break;
       case "Enter": case " ": e.preventDefault(); pick(active); break;
       case "Escape": e.preventDefault(); close(); break;
-      case "Tab": close(false); break;
+      case "Tab": pick(active); break; // APG: Tab commits the highlighted option and moves on
     }
   };
 
@@ -256,8 +310,8 @@ export function GlassSelect<V extends string>({
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        aria-activedescendant={open ? `${id}-${active}` : undefined}
+        aria-controls={id}
+        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
         aria-label={label}
         disabled={disabled}
         onClick={() => (open ? close() : show())}
@@ -266,7 +320,7 @@ export function GlassSelect<V extends string>({
         <span className={cur < 0 ? "glass-select__value is-empty" : "glass-select__value"}>
           {cur < 0 ? placeholder : options[cur].label}
         </span>
-        <span className="glass-select__chev"><Icon name="chevron" size={14} /></span>
+        <span className="glass-select__chev" aria-hidden="true"><Icon name="chevron" size={14} /></span>
       </button>
       {open && pos &&
         createPortal(
@@ -275,8 +329,9 @@ export function GlassSelect<V extends string>({
             id={id}
             role="listbox"
             aria-label={label}
-            className={`menu glass glass--thick glass--float glass-select__menu${pos.up ? " is-up" : ""}`}
-            style={{ left: pos.left, width: pos.width, maxHeight: pos.maxHeight, ...(pos.up ? { bottom: pos.top } : { top: pos.top }) }}
+            tabIndex={-1}
+            className={`glass glass--thick glass-select__menu${pos.up ? " is-up" : ""}`}
+            style={{ position: "fixed", left: pos.left, width: pos.width, maxHeight: pos.maxHeight, ...(pos.up ? { bottom: pos.top } : { top: pos.top }) }}
           >
             {options.map((o, i) => (
               <li
@@ -286,7 +341,7 @@ export function GlassSelect<V extends string>({
                 role="option"
                 aria-selected={i === cur}
                 className={i === active ? "is-active" : undefined}
-                onPointerMove={() => setActive(i)}
+                onPointerMove={(e) => e.pointerType === "mouse" && setActive(i)}
                 onPointerDown={(e) => e.preventDefault() /* keep focus on the trigger */}
                 onClick={() => pick(i)}
               >

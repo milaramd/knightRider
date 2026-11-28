@@ -262,23 +262,36 @@
 .upload-list .select { height: 36px; font-size: var(--fs-xs); max-width: 11rem; }
 
 /* ===== Glass dropdown (ui/glass.tsx GlassSelect). It replaces native <select>, whose OS-drawn
-         option list can't be glass. The trigger reuses the library's .select and the list
-         reuses .menu.glass--thick. ===== */
-.glass-select { display: flex; align-items: center; gap: var(--sp-2); text-align: left; padding-right: 14px; background-image: none; }
+         option list can't be glass. The trigger reuses the library's .select; the list is
+         .glass.glass--thick with the library's .menu geometry copied below (not the .menu class
+         itself: liquid-glass.js hides every open .menu on any document click). ===== */
+/* Trigger. Our own chevron icon replaces .select's background-image (which the library's
+   .select:hover/:focus `background:` shorthand wipes anyway). ≥44px touch target. */
+.glass-select { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; text-align: left; padding-right: 14px; background-image: none; }
 .glass-select__chev { display: grid; place-items: center; flex: none; color: var(--text-tertiary); transform: rotate(90deg); transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast); }
 .glass-select[aria-expanded="true"] .glass-select__chev { transform: rotate(-90deg); color: var(--accent); }
 .glass-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glass-select__value.is-empty { color: var(--text-tertiary); }
 .glass-select[aria-expanded="true"] { background-color: var(--glass-inset-hover); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .8), var(--focus-ring); }
+/* Library .select:focus draws the focus ring on any focus (also after a tap); keep it for
+   keyboard focus only, like the rest of the library's controls. */
+.glass-select:focus:not(:focus-visible):not([aria-expanded="true"]) { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 2px 6px rgba(0,0,0,.18); }
+:root[data-theme="light"] .glass-select:focus:not(:focus-visible):not([aria-expanded="true"]) { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 1px 3px rgba(0,0,0,.06); }
+.glass-select:disabled .glass-select__chev { opacity: .6; }
+/* List: same geometry and material as the library's .menu (components.css) */
 .glass-select__menu {
-  position: fixed; z-index: 90; min-width: 0; margin: 0; list-style: none;
-  overflow-y: auto; overscroll-behavior: contain;
+  position: fixed; z-index: 90; min-width: 0; margin: 0; padding: 6px; border-radius: var(--r-lg);
+  list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none;
   transform-origin: top center; animation: glass-select-in var(--dur-base) var(--ease-spring);
 }
 .glass-select__menu.is-up { transform-origin: bottom center; }
+/* Options sit over form text: denser than the thick fill (72 %) so the text behind never reads
+   through, even where backdrop-filter is slow or off (low-end phones, software compositing). */
+.glass-select__menu { --_fill-top: color-mix(in srgb, var(--glass-fill-thick), var(--bg-elevated) 65%); --_fill-bottom: var(--_fill-top); }
 .glass-select__menu li {
-  display: flex; align-items: center; gap: var(--sp-3); min-height: 40px; padding: 8px 10px;
+  display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 8px 10px;
   border-radius: 10px; font-size: var(--fs-sm); color: var(--text); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
 }
 .glass-select__menu li[aria-selected="true"] { font-weight: var(--fw-semibold); }
 .glass-select__menu li svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
@@ -287,7 +300,14 @@
 @keyframes glass-select-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 .glass-select__menu.is-up { animation-name: glass-select-in-up; }
 @keyframes glass-select-in-up { from { opacity: 0; transform: translateY(6px) scale(.97); } }
-@media (prefers-reduced-motion: reduce) { .glass-select__menu { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-select__menu { animation: none; }
+  .glass-select__chev { transition: none; }
+}
+/* tokens.css makes .glass opaque under reduced transparency but forgets --glass-fill-thick */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-select__menu { --_fill-top: var(--bg-elevated); --_fill-bottom: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 
 /* ===== Stub placeholder ===== */
 .stub { border-style: dashed; }
@@ -352,3 +372,4 @@ a.list-item:hover { text-decoration: none; }
   .upload-list .list-item { flex-wrap: wrap; }
   .upload-list .glass-select.upload-slot { flex: 1 1 calc(100% - 56px); max-width: none; margin-left: 56px; }
 }
+
