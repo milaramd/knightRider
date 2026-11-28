@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { MediaKind, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
-import { Alert, Icon } from "../ui/glass";
+import { Alert, GlassSelect, Icon } from "../ui/glass";
 
 /** Tier 2: post existing photos/videos (RODI sample videos, private test photos).
  *  /subir?i=<inspection id> attaches to an inspection; otherwise a plate creates one. */
@@ -137,10 +137,8 @@ export function UploadExisting() {
               {it.state === "ok" ? (
                 <span className="badge badge--success"><Icon name="check" /> Subido</span>
               ) : (
-                <select className="select" aria-label={`Destino de ${it.file.name}`} value={it.slot} disabled={busy}
-                  onChange={(e) => patch(k, { slot: e.target.value as Slot })}>
-                  {SLOTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
+                <GlassSelect label={`Destino de ${it.file.name}`} value={it.slot} disabled={busy}
+                  onChange={(slot) => patch(k, { slot })} options={SLOTS} />
               )}
             </li>
           ))}

@@ -9,6 +9,7 @@ import { draft, l5api } from "./api";
 import { counts, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
+import { GlassSelect } from "../ui/glass";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
@@ -204,9 +205,8 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
         <strong>{zoneLabel(zone.part, zone.side, zone.position)}</strong>
         <span className="muted">{where}</span>
       </div>
-      <select className="select" value={zone.part} onChange={(e) => setZone({ ...zone, part: e.target.value, position: "" })} aria-label="Pieza">
-        {zones.parts.map((p) => <option key={p.part} value={p.part}>{p.label_es}</option>)}
-      </select>
+      <GlassSelect label="Pieza" value={zone.part} onChange={(part) => setZone({ ...zone, part, position: "" })}
+        options={zones.parts.map((p) => ({ value: p.part, label: p.label_es }))} />
       <div className="sides" style={{ marginTop: ".4rem" }}>
         {(["LEFT", "CENTER", "RIGHT"] as Side[]).filter((s) => sided || s === "CENTER" || s === zone.side).map((s) => (
           <button key={s} className="chip" aria-pressed={zone.side === s} onClick={() => setZone({ ...zone, side: s })}>{SIDE_ES[s]}</button>

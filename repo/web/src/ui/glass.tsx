@@ -1,7 +1,8 @@
 /* React helpers over glassyWeb (public/liquid-glass). The library's own behaviours scan the
    DOM once; React owns the DOM here, so stateful controls are re-implemented as components
    with the library's classes and markup. Spec: docs/02-unified/DESIGN-GLASS.md */
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 
 /** Real refraction (Chromium) on a .glass--lens element. Use on 1–3 surfaces per view. */
 export function useLens<T extends HTMLElement>(): RefObject<T | null> {
@@ -144,5 +145,158 @@ export function Alert({ type = "info", title, children }: { type?: "info" | "suc
         {children && <p>{children}</p>}
       </div>
     </div>
+  );
+}
+
+/** Glass dropdown that replaces a native <select>. The OS draws a native select's option
+ *  popup, so it can't take the glass look. The trigger keeps the library's .select styling,
+ *  and the list is a .menu.glass.glass--thick popover portalled to <body>, because glass
+ *  cards clip it and their backdrop-filter breaks position: fixed for descendants.
+ *  Keyboard behaviour follows the ARIA listbox pattern. */
+export function GlassSelect<V extends string>({
+  value,
+  onChange,
+  options,
+  placeholder = "—",
+  disabled,
+  label,
+  className,
+}: {
+  value: V;
+  onChange: (v: V) => void;
+  options: ReadonlyArray<{ value: V; label: ReactNode }>;
+  placeholder?: ReactNode;
+  disabled?: boolean;
+  label?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const id = useId();
+  const cur = options.findIndex((o) => o.value === value);
+
+  const place = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const gap = 6, margin = 12;
+    const below = window.innerHeight - r.bottom - margin;
+    const above = r.top - margin;
+    const up = below < 220 && above > below;
+    const width = Math.min(Math.max(r.width, 220), window.innerWidth - 2 * margin);
+    const left = Math.max(margin, Math.min(r.left, window.innerWidth - margin - width));
+    // opening upwards anchors the bottom edge, so the list grows away from the trigger
+    setPos({ left, width, top: up ? window.innerHeight - r.top + gap : r.bottom + gap, maxHeight: Math.min(320, (up ? above : below) - gap), up });
+  };
+  const show = () => {
+    if (disabled || !options.length) return;
+    place();
+    setActive(Math.max(0, cur));
+    setOpen(true);
+  };
+  const close = (focus = true) => {
+    setOpen(false);
+    if (focus) btn.current?.focus();
+  };
+  const pick = (i: number) => {
+    const o = options[i];
+    if (o) onChange(o.value);
+    close();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!btn.current?.contains(t) && !list.current?.contains(t)) close(false);
+    };
+    const onMove = (e: Event) => {
+      if (list.current?.contains(e.target as Node)) return; // scrolling the list itself
+      close(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const n = options.length;
+    if (!open) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); show(); }
+      return;
+    }
+    switch (e.key) {
+      case "ArrowDown": e.preventDefault(); setActive((i) => Math.min(n - 1, i + 1)); break;
+      case "ArrowUp": e.preventDefault(); setActive((i) => Math.max(0, i - 1)); break;
+      case "Home": e.preventDefault(); setActive(0); break;
+      case "End": e.preventDefault(); setActive(n - 1); break;
+      case "Enter": case " ": e.preventDefault(); pick(active); break;
+      case "Escape": e.preventDefault(); close(); break;
+      case "Tab": close(false); break;
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        className={["select", "glass-select", className].filter(Boolean).join(" ")}
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-activedescendant={open ? `${id}-${active}` : undefined}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => (open ? close() : show())}
+        onKeyDown={onKey}
+      >
+        <span className={cur < 0 ? "glass-select__value is-empty" : "glass-select__value"}>
+          {cur < 0 ? placeholder : options[cur].label}
+        </span>
+        <span className="glass-select__chev"><Icon name="chevron" size={14} /></span>
+      </button>
+      {open && pos &&
+        createPortal(
+          <ul
+            ref={list}
+            id={id}
+            role="listbox"
+            aria-label={label}
+            className={`menu glass glass--thick glass--float glass-select__menu${pos.up ? " is-up" : ""}`}
+            style={{ left: pos.left, width: pos.width, maxHeight: pos.maxHeight, ...(pos.up ? { bottom: pos.top } : { top: pos.top }) }}
+          >
+            {options.map((o, i) => (
+              <li
+                key={o.value}
+                id={`${id}-${i}`}
+                data-i={i}
+                role="option"
+                aria-selected={i === cur}
+                className={i === active ? "is-active" : undefined}
+                onPointerMove={() => setActive(i)}
+                onPointerDown={(e) => e.preventDefault() /* keep focus on the trigger */}
+                onClick={() => pick(i)}
+              >
+                <span className="grow">{o.label}</span>
+                {i === cur && <Icon name="check" size={16} />}
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )}
+    </>
   );
 }

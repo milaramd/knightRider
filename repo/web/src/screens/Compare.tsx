@@ -3,6 +3,7 @@ import { l5api, draft } from "../l5/api";
 import type { Compare as CompareT, CompareItem, Intake, VideoEntry, View } from "../l5/types";
 import { VIEW_ES } from "../l5/types";
 import { zoneLabel } from "../l5/zonemap";
+import { GlassSelect } from "../ui/glass";
 import "../l5/l5.css";
 
 /** L5 extra: check-in vs check-out. Red = possible new damage (PENDING, a human decides),
@@ -49,7 +50,8 @@ export function Compare() {
       ))}
     </div>
   );
-  const views: View[] = ["FRONT", "FRONT_RIGHT", "RIGHT", "REAR_RIGHT", "REAR", "REAR_LEFT", "LEFT", "FRONT_LEFT"];
+  const opts = videos.map((v) => ({ value: v.element, label: v.element }));
+  const views: View[] =["FRONT", "FRONT_RIGHT", "RIGHT", "REAR_RIGHT", "REAR", "REAR_LEFT", "LEFT", "FRONT_LEFT"];
   const best = (i: Intake, v: View) =>
     (i.walk.keyframes ?? []).filter((k) => k.view === v && k.path).sort((x, y) => (y.sharpness ?? 0) - (x.sharpness ?? 0))[0];
 
@@ -59,10 +61,10 @@ export function Compare() {
         <span className="eyebrow">L5 · extra</span>
         <h2>Entrada vs salida</h2>
       </div>
-      <div className="glass card card--sm bar">
-        <label className="field grow"><span className="label">Entrada</span><select className="select" value={a} onChange={(e) => setA(e.target.value)}><option value="">—</option>{videos.map((v) => <option key={v.element}>{v.element}</option>)}</select></label>
-        <label className="field grow"><span className="label">Salida</span><select className="select" value={b} onChange={(e) => setB(e.target.value)}><option value="">—</option>{videos.map((v) => <option key={v.element}>{v.element}</option>)}</select></label>
-        <button className="btn btn--filled btn--lg" disabled={!a || !b} onClick={run}>Comparar</button>
+      <div className="glass card card--sm bar cmp-bar">
+        <div className="field grow"><span className="label">Entrada</span><GlassSelect label="Vídeo de entrada" placeholder="Elige un vídeo" value={a} onChange={setA} options={opts} /></div>
+        <div className="field grow"><span className="label">Salida</span><GlassSelect label="Vídeo de salida" placeholder="Elige un vídeo" value={b} onChange={setB} options={opts} /></div>
+        <button className="btn btn--filled" disabled={!a || !b} onClick={run}>Comparar</button>
       </div>
       <p className="small muted mb-0">Empareja daños por pieza + lado (y cercanía en el diagrama). Sin registro de imagen todavía: lo nuevo queda «Pendiente» para decisión humana.</p>
       {err && <p className="banner alert alert--danger">{err}</p>}

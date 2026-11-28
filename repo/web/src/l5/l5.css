@@ -4,6 +4,8 @@
 .l5 h2 { margin: 0; }
 .l5 h3 { font-size: var(--fs-sm); color: var(--text-secondary); margin: var(--sp-2) 0; }
 .l5 .bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: space-between; }
+.l5 .bar.cmp-bar { align-items: flex-end; }
+.l5 .cmp-bar .field { min-width: 10rem; }
 .l5 .page-head { margin-bottom: 0; align-items: flex-end; }
 .l5 > .muted { font-size: var(--fs-sm); margin: 0; }
 .l5 .banner { margin: 0; }
