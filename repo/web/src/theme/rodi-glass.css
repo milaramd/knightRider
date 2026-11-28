@@ -104,6 +104,9 @@
 
 /* Back / forward arrows either side of the stepper */
 .flowbar .flow-arrow { flex: none; }
+/* Visual 28–32px, touch target ≥ 44px (DESIGN-GLASS): .btn--plain hides ::before, reuse it as hit area */
+.flowbar .flow-arrow::before { display: block; content: ""; inset: -8px; z-index: 0; pointer-events: auto;
+  background: none; border-radius: 50%; opacity: 1; }
 .flowbar .flow-arrow:disabled { opacity: .3; }
 .flowbar .flow-arrow--prev { margin-right: -6px; }
 .flowbar .flow-arrow--next { margin-left: -6px; }
