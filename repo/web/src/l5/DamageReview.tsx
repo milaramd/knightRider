@@ -130,11 +130,13 @@ export function DamageReview() {
     a.click();
   };
 
+  // The busy flag goes up only once a file is in hand: a cancelled camera or picker must
+  // never leave the buttons disabled or the sheet blocked.
   const attachVideo = async (get: () => Promise<CapturedFile | null>) => {
+    const f = await get().catch((e: Error) => (setApiNote(e.message), null));
+    if (!f) return;
     setVideoBusy(true);
     try {
-      const f = await get();
-      if (!f) return;
       const media_url = id ? (await api.uploadMedia(id, f, { kind: "DAMAGE" })).url : URL.createObjectURL(f.blob);
       act({ kind: "video", video: { media_url, name: f.name } });
     } catch (e) {
@@ -146,10 +148,10 @@ export function DamageReview() {
 
   // Per-damage fix for "sin foto ni vídeo": one photo straight from the camera.
   const attachPhoto = async (n: number) => {
+    const f = await cap.systemCamera("photo").catch((e: Error) => (setApiNote(e.message), null));
+    if (!f) return;
     setPhotoBusy(n);
     try {
-      const f = await cap.systemCamera("photo");
-      if (!f) return;
       const media_url = id ? (await api.uploadMedia(id, f, { kind: "DAMAGE" })).url : URL.createObjectURL(f.blob);
       act({ kind: "media", n, media_url });
     } catch (e) {
