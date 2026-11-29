@@ -1,6 +1,54 @@
 package intake
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func floorVid(name string, floor *float64) SweepVideo {
+	return SweepVideo{Name: name, Cache: &YOLOCache{DetectFloor: floor}}
+}
+
+func TestApplyFloorsDropsConfigsBelowAHighFloorCache(t *testing.T) {
+	ref := SweepParams{Fuse: DefaultFuse, Dedup: DefaultTrackDedup} // MinScore 0.25
+	cfgs := SweepGrid{MinScore: []float64{0.1, 0.15, 0.2, 0.25, 0.3}}.Configs(ref)
+	low, high := 0.0, 0.25
+	vids := []SweepVideo{floorVid("fresh", &low), floorVid("stale", &high)}
+	kept, warns, err := ApplyFloors(vids, cfgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept[0] != ref {
+		t.Fatalf("reference must stay first: %+v", kept[0])
+	}
+	for _, c := range kept {
+		if c.Fuse.MinScore < 0.25 {
+			t.Fatalf("config below the 0.25 floor kept: %+v", c.Fuse)
+		}
+	}
+	if len(kept) != 2 { // ref (0.25) + 0.3
+		t.Fatalf("kept %d configs, want 2", len(kept))
+	}
+	if len(warns) != 2 || !strings.Contains(warns[0], "stale") || !strings.Contains(warns[0], "0.25") {
+		t.Fatalf("warnings: %q", warns)
+	}
+
+	// All floors at or below the lowest grid value: nothing dropped, no warning.
+	if kept, warns, err := ApplyFloors([]SweepVideo{floorVid("a", &low), floorVid("b", &low)}, cfgs); err != nil || len(kept) != len(cfgs) || len(warns) != 0 {
+		t.Fatalf("low floors: %d/%d kept, %q, %v", len(kept), len(cfgs), warns, err)
+	}
+
+	// Old dump without a recorded floor: kept, but warned about.
+	if kept, warns, err := ApplyFloors([]SweepVideo{floorVid("old", nil), floorVid("b", &low)}, cfgs); err != nil || len(kept) != len(cfgs) || len(warns) != 1 || !strings.Contains(warns[0], "old") {
+		t.Fatalf("unrecorded floor: %d kept, %q, %v", len(kept), warns, err)
+	}
+
+	// A floor above the reference makes the comparison meaningless.
+	hot := 0.4
+	if _, _, err := ApplyFloors([]SweepVideo{floorVid("hot", &hot)}, cfgs); err == nil {
+		t.Fatal("floor above the reference MinScore must be an error")
+	}
+}
 
 func met(gt, pred, matched int) *Metrics {
 	return &Metrics{GTItems: gt, Predicted: pred, Matched: matched}

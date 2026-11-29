@@ -177,7 +177,9 @@ RODI_YOLO_DUMP_DIR=/tmp/l5cache go run ./cmd/rodi-l5 run --in VIDEOS --out /tmp/
 go run ./cmd/rodi-l5 sweep --cache /tmp/l5cache --gt testdata/l5 [--grid grid.json] [--min-precision 0.24] [--max-fpm 6] [--objective recall|f1]
 ```
 
-The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddings) is derived from the videos. Keep it out of git.
+`RODI_REPLAY=1` still replays the cues, but with `RODI_YOLO_DUMP_DIR` set the damage boxes always come from the backend, never from `data/replay/*.l5b.*.json` (those were fetched at the production 0.25 floor). Each dump records `detect_floor`, the confidence the damage backend was actually queried with; `sweep` warns on stderr when a cache's floor is above the lowest `MinScore` in the grid and drops the configs below it (they cannot be measured on that cache).
+
+The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddings) is derived from the videos. Keep it out of git (`*.l5cache.json` is in `.gitignore`).
 
 ## Environment variables
 
@@ -193,7 +195,7 @@ The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddi
 | `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |
 | `RODI_HACK26_CAPS` | `ocr,damage` | which calls go to hack-26 (`ocr`, `tread`, `damage`). Tread is opt-in. Damage views/parts still come from our worker. Logged once at startup |
 | `RODI_HACK26_DAMAGE_MIN` | `0.25` | confidence floor for hack-26 damage boxes (their default is 0.40; 0.25 measured 3× the recall on the RODI videos, every proposal stays PENDING for review) |
-| `RODI_YOLO_DUMP_DIR` | – | L5 YOLO proposer: also write `<video>.l5cache.json` there (raw answer even with warnings, backend floor only) for `rodi-l5 sweep` |
+| `RODI_YOLO_DUMP_DIR` | – | L5 YOLO proposer: also write `<video>.l5cache.json` there (raw answer even with warnings, queried at the backend floor only and recorded as `detect_floor`; never read from the replay cache) for `rodi-l5 sweep` |
 | `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires`. **Required for `tread`**: without it hack-26 returns no mm, so tread stays on our worker (logged once) |
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |

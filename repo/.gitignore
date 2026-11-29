@@ -36,3 +36,5 @@ models/
 runs/
 calib-data/
 .DS_Store
+# L5 sweep dumps (derived from RODI videos): never commit
+*.l5cache.json

@@ -67,7 +67,13 @@ func cmdSweep(args []string) error {
 			return fmt.Errorf("%s: %w", *gridFile, err)
 		}
 	}
-	cfgs := grid.Configs(ref) // cfgs[0] == ref
+	cfgs, warns, err := intake.ApplyFloors(vids, grid.Configs(ref)) // cfgs[0] == ref
+	for _, w := range warns {
+		fmt.Fprintln(os.Stderr, "sweep: warning:", w)
+	}
+	if err != nil {
+		return err
+	}
 	obj := intake.Objective{Mode: *mode, MinPrecision: *minP, MaxFPPerMin: *maxFPM}
 	res := intake.RunSweep(z, vids, cfgs)
 	all := make([]bool, len(vids))

@@ -26,15 +26,21 @@ const yoloCacheSchema = "rodi.l5b-cache.v1"
 
 // YOLOCache is one video's raw proposer inputs.
 type YOLOCache struct {
-	Schema     string                `json:"schema"`
-	Video      string                `json:"video"`
-	FPS        float64               `json:"fps"`
-	DurationS  float64               `json:"duration_s"`
-	FrameT     []float64             `json:"frame_t_s"`
-	Views      []View                `json:"views"` // smoothed ViewTrack view per frame
-	Response   *infer.DamageResponse `json:"response"`
-	Embeddings map[string][]float32  `json:"embeddings,omitempty"` // EmbedKey(frame, box) -> crop vector
-	Notes      []string              `json:"notes,omitempty"`
+	Schema    string                `json:"schema"`
+	Video     string                `json:"video"`
+	FPS       float64               `json:"fps"`
+	DurationS float64               `json:"duration_s"`
+	FrameT    []float64             `json:"frame_t_s"`
+	Views     []View                `json:"views"` // smoothed ViewTrack view per frame
+	Response  *infer.DamageResponse `json:"response"`
+	// DetectFloor is the confidence the damage backend was actually queried
+	// with (hack-26 raises MinScore 0 to its own floor). Detections below it
+	// are absent, so a sweep MinScore below it cannot be measured on this
+	// cache. nil in dumps written before it was recorded.
+	DetectFloor *float64             `json:"detect_floor,omitempty"`
+	Backend     string               `json:"backend,omitempty"`    // damage backend: worker | hack26
+	Embeddings  map[string][]float32 `json:"embeddings,omitempty"` // EmbedKey(frame, box) -> crop vector
+	Notes       []string             `json:"notes,omitempty"`
 }
 
 // EmbedKey names the crop of one detection box (what a candidate's BestFrame
@@ -119,8 +125,9 @@ const embedBatch = 64
 // detection crop, so any later fusion's BestBox has its vector.
 func (p *YOLOProposer) dump(ctx context.Context, v media.Video, frames []Frame, fdir string,
 	resp *infer.DamageResponse, ts []float64, path []View, dur float64) error {
+	floor := p.Worker.DamageFloor(p.queryMinScore())
 	c := &YOLOCache{Schema: yoloCacheSchema, Video: v.Name, FPS: p.FPS, DurationS: dur, FrameT: ts, Views: path,
-		Response: resp, Embeddings: map[string][]float32{}}
+		Response: resp, DetectFloor: &floor, Backend: p.Worker.Backend(infer.CapDamage), Embeddings: map[string][]float32{}}
 	cdir := filepath.Join(fdir, "dumpcrops")
 	if err := os.MkdirAll(cdir, 0o755); err != nil {
 		return err

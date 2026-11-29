@@ -63,9 +63,22 @@ func (p *YOLOProposer) replayPath(video string) string {
 	return filepath.Join(p.ReplayDir, stem+fmt.Sprintf(".l5b.%gfps%s.json", p.FPS, suffix))
 }
 
+// queryMinScore is the MinScore sent to the backend: the fusion's, or 0 when
+// dumping (keep everything the backend floor lets through; the sweep filters
+// offline).
+func (p *YOLOProposer) queryMinScore() float64 {
+	if p.DumpDir != "" {
+		return 0
+	}
+	return p.Fuse.MinScore
+}
+
 func (p *YOLOProposer) detect(ctx context.Context, v media.Video, frames []Frame) (*infer.DamageResponse, error) {
 	rp := p.replayPath(v.Path)
-	if p.Replay {
+	// A dump never reads the replay cache: that answer was fetched at the
+	// production MinScore and backend floor (neither is in its name), so it
+	// would silently truncate the sweep's low-threshold region.
+	if p.Replay && p.DumpDir == "" {
 		if b, err := os.ReadFile(rp); err == nil {
 			var r infer.DamageResponse
 			if err := json.Unmarshal(b, &r); err == nil {
@@ -79,11 +92,7 @@ func (p *YOLOProposer) detect(ctx context.Context, v media.Video, frames []Frame
 		imgs[i] = media.Image{Path: f.Path, Name: filepath.Base(f.Path)}
 		ts[i] = f.T
 	}
-	minScore := p.Fuse.MinScore
-	if p.DumpDir != "" {
-		minScore = 0 // keep everything the backend floor lets through; the sweep filters offline
-	}
-	r, err := p.Worker.DamageDetect(ctx, imgs, infer.DamageMeta{Video: v.Name, FrameTS: ts, MinScore: minScore,
+	r, err := p.Worker.DamageDetect(ctx, imgs, infer.DamageMeta{Video: v.Name, FrameTS: ts, MinScore: p.queryMinScore(),
 		WantParts: true, Track: true})
 	if err != nil {
 		return nil, err

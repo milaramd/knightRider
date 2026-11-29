@@ -5,6 +5,7 @@ package intake
 // on. Inputs are YOLOCache files (yolo_cache.go); `rodi-l5 sweep` drives it.
 
 import (
+	"fmt"
 	"math"
 	"runtime"
 	"sync"
@@ -84,6 +85,54 @@ type SweepVideo struct {
 	Name  string
 	Cache *YOLOCache
 	GT    *GroundTruth
+}
+
+// floorEps absorbs float noise between a grid MinScore and a recorded floor.
+const floorEps = 1e-9
+
+// ApplyFloors checks the grid against each cache's DetectFloor. A cache holds
+// no detection below its floor, so a MinScore below it would score the same as
+// the floor itself: such configs are invalid for that cache. Every config is
+// scored on every video (aggregates and LOVO folds span all of them), so a
+// config invalid for any cache is dropped. Order is kept, so cfgs[0] (the
+// reference) stays first; if the reference itself is below a floor the sweep
+// cannot compare against it and an error is returned. Warnings are meant for
+// stderr: one per cache whose floor is above the lowest grid MinScore, and one
+// per cache that does not record its floor (dumps written before it was).
+func ApplyFloors(vids []SweepVideo, cfgs []SweepParams) ([]SweepParams, []string, error) {
+	if len(cfgs) == 0 {
+		return cfgs, nil, nil
+	}
+	lowest := cfgs[0].Fuse.MinScore
+	for _, c := range cfgs {
+		lowest = math.Min(lowest, c.Fuse.MinScore)
+	}
+	var warns []string
+	floor := math.Inf(-1)
+	for _, v := range vids {
+		if v.Cache.DetectFloor == nil {
+			warns = append(warns, fmt.Sprintf("%s: cache does not record its detection floor (old dump); MinScore values below the floor it was queried with score like the floor itself. Re-dump to be sure", v.Name))
+			continue
+		}
+		f := *v.Cache.DetectFloor
+		if f > lowest+floorEps {
+			warns = append(warns, fmt.Sprintf("%s: detection floor %g is above the lowest grid MinScore %g; MinScore < %g is invalid for this cache and those configs are dropped (re-dump with a lower RODI_HACK26_DAMAGE_MIN to measure them)", v.Name, f, lowest, f))
+		}
+		floor = math.Max(floor, f)
+	}
+	if cfgs[0].Fuse.MinScore < floor-floorEps {
+		return nil, warns, fmt.Errorf("reference MinScore %g is below the caches' detection floor %g: re-dump with a lower RODI_HACK26_DAMAGE_MIN", cfgs[0].Fuse.MinScore, floor)
+	}
+	kept := make([]SweepParams, 0, len(cfgs))
+	for _, c := range cfgs {
+		if c.Fuse.MinScore >= floor-floorEps {
+			kept = append(kept, c)
+		}
+	}
+	if d := len(cfgs) - len(kept); d > 0 {
+		warns = append(warns, fmt.Sprintf("dropped %d of %d configs with MinScore below the detection floor %g", d, len(cfgs), floor))
+	}
+	return kept, warns, nil
 }
 
 // RunSweep evaluates every config on every video: res[config][video].
