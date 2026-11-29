@@ -34,8 +34,7 @@ func TestCompareMatchScoreClamped(t *testing.T) {
 // A proposal rejected at check-in that the analysis finds again at check-out
 // (same car, same video) is not "Posible daño nuevo": it is existing, marked
 // checkin_status REJECTED. Unmatched rejected proposals stay out of not_seen,
-// a real check-in damage wins over a rejected one at the same spot, and an
-// exact rejected match beats a weak proximity match with a real damage.
+// and a real check-in damage wins over a rejected one at the same spot.
 func TestCompareRejectedCheckin(t *testing.T) {
 	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
 	ci.Damages = []schema.Damage{
@@ -68,5 +67,73 @@ func TestCompareRejectedCheckin(t *testing.T) {
 	}
 	if len(c.Existing) != 3 || got["DOOR_FRONT"] != schema.Rejected || got["TAILGATE"] != "" || got["BUMPER_REAR"] != schema.Rejected {
 		t.Errorf("existing %+v, want door + bumper (rejected at check-in) and tailgate (real)", c.Existing)
+	}
+}
+
+func at(d schema.Damage, ty schema.DamageType, x, y float64) schema.Damage {
+	d.Type, d.Diagram = ty, &schema.DiagramPoint{X: x, Y: y}
+	return d
+}
+
+// A rejected proposal means nothing was there: a real damage elsewhere on the
+// same panel, or of another type at the same spot, stays "Posible daño nuevo".
+func TestCompareRejectedCheckinFarStaysNew(t *testing.T) {
+	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
+	ci.Damages = []schema.Damage{
+		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Rejected), schema.Scratch, 0.10, 0.40),
+		at(dmg(2, "HOOD", schema.Center, 2, schema.Rejected), schema.Scratch, 0.50, 0.10),
+	}
+	co.Damages = []schema.Damage{
+		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Confirmed), schema.Dent, 0.30, 0.60),
+		at(dmg(2, "HOOD", schema.Center, 2, schema.Pending), schema.Dent, 0.50, 0.10),
+	}
+	c, err := NewComparer().Compare(context.Background(), ci, co)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.New) != 2 || len(c.Existing) != 0 || len(c.NotSeen) != 0 {
+		t.Errorf("new %d existing %+v not_seen %d, want 2 new", len(c.New), c.Existing, len(c.NotSeen))
+	}
+}
+
+// A rejected proposal never takes a check-out damage from a real check-in
+// damage on the same panel: the real one keeps its match, and the other
+// check-out damage is new unless it sits right on the rejected proposal.
+func TestCompareRejectedCheckinCannotSteal(t *testing.T) {
+	run := func(second schema.Damage) *schema.Compare {
+		ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
+		ci.Damages = []schema.Damage{
+			at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Confirmed), schema.Dent, 0.10, 0.40),
+			at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Rejected), schema.Dent, 0.12, 0.42),
+		}
+		co.Damages = []schema.Damage{
+			at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Pending), schema.Dent, 0.11, 0.41),
+			second,
+		}
+		c, err := NewComparer().Compare(context.Background(), ci, co)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	// Far from both: the real damage keeps the close one, the far one is new.
+	c := run(at(dmg(2, "DOOR_FRONT", schema.Left, 12, schema.Pending), schema.Dent, 0.35, 0.65))
+	if len(c.Existing) != 1 || *c.Existing[0].CheckinN != 1 || c.Existing[0].CheckinStatus != "" || *c.Existing[0].CheckoutN != 1 {
+		t.Errorf("existing %+v, want only real #1 <-> check-out #1", c.Existing)
+	}
+	if len(c.New) != 1 || *c.New[0].CheckoutN != 2 || len(c.NotSeen) != 0 {
+		t.Errorf("new %+v not_seen %+v, want check-out #2 new", c.New, c.NotSeen)
+	}
+	// Right on the rejected proposal: it goes to existing, marked REJECTED,
+	// and the real damage still keeps its own match.
+	c = run(at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Pending), schema.Dent, 0.12, 0.42))
+	if len(c.New) != 0 || len(c.Existing) != 2 || len(c.NotSeen) != 0 {
+		t.Fatalf("new %+v existing %+v not_seen %+v, want 2 existing", c.New, c.Existing, c.NotSeen)
+	}
+	for _, it := range c.Existing {
+		wantRej := *it.CheckinN == 2
+		if (it.CheckinStatus == schema.Rejected) != wantRej || *it.CheckinN != *it.CheckoutN {
+			t.Errorf("existing item %+v: real #1 must pair with #1, rejected #2 with #2", it)
+		}
 	}
 }

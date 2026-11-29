@@ -31,10 +31,14 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	out := &schema.Compare{Schema: schema.CompareV1, OK: true, Checkin: ci.Element, Checkout: co.Element,
 		New: []schema.CompareItem{}, Existing: []schema.CompareItem{}, NotSeen: []schema.CompareItem{}}
 	// Proposals the receptionist rejected are not damage. Check-out ones are
-	// left out; check-in ones still take part in the matching: a check-out
-	// damage that matches a proposal rejected at check-in was visible when the
-	// car came in, so it is listed as existing (checkin_status REJECTED), not
-	// as new. An unmatched rejected proposal is not listed at all.
+	// left out; check-in ones still take part in the matching, but only after
+	// the real damages and only under a strict rule (matchRejected): a
+	// check-out damage of the same type close on the diagram to a proposal
+	// rejected at check-in was visible when the car came in, so it is listed
+	// as existing (checkin_status REJECTED), not as new. "Same panel" is not
+	// enough evidence: a rejected proposal means nothing was there, so a
+	// damage elsewhere on that panel stays new. An unmatched rejected proposal
+	// is not listed at all.
 	a := ci.Damages
 	var b []schema.Damage
 	for _, d := range co.Damages {
@@ -45,38 +49,46 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	type pair struct {
 		i, j  int
 		score float64
-		rej   bool
 	}
-	var pairs []pair
-	for i, x := range a {
-		for j, y := range b {
-			if s, ok := g.match(z, x, y); ok {
-				pairs = append(pairs, pair{i, j, s, x.Status == schema.Rejected})
+	usedA, usedB := map[int]bool{}, map[int]bool{}
+	// Two passes so a rejected proposal can never take a check-out damage a
+	// real check-in damage would have matched: first the real damages with the
+	// usual rule, then the rejected proposals against what is left.
+	for _, rej := range []bool{false, true} {
+		var pairs []pair
+		for i, x := range a {
+			if (x.Status == schema.Rejected) != rej || usedA[i] {
+				continue
+			}
+			for j, y := range b {
+				if usedB[j] {
+					continue
+				}
+				m := g.match
+				if rej {
+					m = g.matchRejected
+				}
+				if s, ok := m(z, x, y); ok {
+					pairs = append(pairs, pair{i, j, s})
+				}
 			}
 		}
-	}
-	// Best score first; on a tie a real check-in damage wins over a rejected one.
-	sort.SliceStable(pairs, func(p, q int) bool {
-		if pairs[p].score != pairs[q].score {
-			return pairs[p].score > pairs[q].score
+		sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
+		for _, p := range pairs { // greedy one-to-one, best score first
+			if usedA[p.i] || usedB[p.j] {
+				continue
+			}
+			usedA[p.i], usedB[p.j] = true, true
+			x, y := a[p.i], b[p.j]
+			it := schema.CompareItem{
+				CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
+				MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
+				CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
+			if rej {
+				it.CheckinStatus = schema.Rejected
+			}
+			out.Existing = append(out.Existing, it)
 		}
-		return !pairs[p].rej && pairs[q].rej
-	})
-	usedA, usedB := map[int]bool{}, map[int]bool{}
-	for _, p := range pairs { // greedy one-to-one
-		if usedA[p.i] || usedB[p.j] {
-			continue
-		}
-		usedA[p.i], usedB[p.j] = true, true
-		x, y := a[p.i], b[p.j]
-		it := schema.CompareItem{
-			CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
-			MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
-			CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
-		if p.rej {
-			it.CheckinStatus = schema.Rejected
-		}
-		out.Existing = append(out.Existing, it)
 	}
 	for j, y := range b {
 		if !usedB[j] {
@@ -97,20 +109,12 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 // diagram points closer than MaxDist (BUMPER_REAR corner vs QUARTER_REAR).
 // The score is in [0, 1]: the same type adds a small bonus, capped at 1.
 func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, bool) {
-	if !(x.Side == y.Side || x.Side == schema.Both || y.Side == schema.Both) {
+	if !sameSide(x, y) {
 		return 0, false
 	}
-	px, okx := z.Anchor(x.Part, x.Side)
-	py, oky := z.Anchor(y.Part, y.Side)
-	if x.Diagram != nil {
-		px, okx = *x.Diagram, true
-	}
-	if y.Diagram != nil {
-		py, oky = *y.Diagram, true
-	}
-	d := 1.0
-	if okx && oky {
-		d = math.Hypot(px.X-py.X, px.Y-py.Y)
+	d, known := dist(z, x, y)
+	if !known {
+		d = 1.0
 	}
 	if x.Part == y.Part {
 		s := 1 - 0.5*math.Min(1, d/g.MaxDist)
@@ -123,6 +127,41 @@ func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, 
 		return 0.5 * (1 - d/g.MaxDist), true
 	}
 	return 0, false
+}
+
+// matchRejected is the strict rule for a proposal rejected at check-in: same
+// side, same type and both points known and closer than MaxDist on the
+// diagram. Video time is not used: check-in and check-out are different
+// recordings, so their timestamps do not line up.
+func (g GeoComparer) matchRejected(z *schema.ZoneCatalog, x, y schema.Damage) (float64, bool) {
+	if !sameSide(x, y) || x.Type != y.Type {
+		return 0, false
+	}
+	if d, known := dist(z, x, y); !known || d >= g.MaxDist {
+		return 0, false
+	}
+	return g.match(z, x, y)
+}
+
+func sameSide(x, y schema.Damage) bool {
+	return x.Side == y.Side || x.Side == schema.Both || y.Side == schema.Both
+}
+
+// dist is the diagram distance between two damages, from their own diagram
+// point or else their part anchor; known is false when either is missing.
+func dist(z *schema.ZoneCatalog, x, y schema.Damage) (d float64, known bool) {
+	px, okx := z.Anchor(x.Part, x.Side)
+	py, oky := z.Anchor(y.Part, y.Side)
+	if x.Diagram != nil {
+		px, okx = *x.Diagram, true
+	}
+	if y.Diagram != nil {
+		py, oky = *y.Diagram, true
+	}
+	if !okx || !oky {
+		return 0, false
+	}
+	return math.Hypot(px.X-py.X, px.Y-py.Y), true
 }
 
 func framePath(in *schema.Intake, d schema.Damage) *string {
