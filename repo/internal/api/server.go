@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/marcel/rodi-vision/internal/calib"
 	"github.com/marcel/rodi-vision/internal/events"
 	"github.com/marcel/rodi-vision/internal/jobs"
 	"github.com/marcel/rodi-vision/internal/media"
@@ -40,6 +41,7 @@ type Server struct {
 	Rephraser      explain.Rephraser // RODI_LLM_URL: guarded rephrase at finalize (nil = off)
 	StaticDir      string            // built SPA (web/dist)
 	Pipeline       Pipeline          // L2/L3/L5 implementations the job handlers call (pipeline.go)
+	Calib          *calib.Store      // RODI_CALIB_DIR: staff bench captures + zips (calib.go); nil => 503
 	Log            *slog.Logger
 	Version        string
 }
@@ -83,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	}
 
 	s.registerReport(mux) // L4: report JSON/HTML/PDF + /r/{token}
+	s.registerCalib(mux)  // staff bench session: L3 gauge + L2 typed code, zips for the bench tools
 
 	mux.Handle("/", s.spa())
 	return s.logging(mux)

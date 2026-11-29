@@ -8,7 +8,8 @@ package tread
 //	tyre_id,zone,gauge1_mm,gauge2_mm,gauge3_mm,tyre_size,notes
 //	t01,INNER,4.1,4.2,4.1,205/55R16,
 //
-// The gauge value is the MEDIAN of the readings present (3 by protocol).
+// The gauge value is the MEDIAN of the readings present (3 by protocol; any number of
+// gauge<N>_mm columns is read, the app's calibration export writes one per typed reading).
 // Raw measurements come from rodi-l3-calib (worker run on calib-data/) or a raw.csv:
 //
 //	tyre_id,zone,method,operator,raw_mm,confidence,n_readings,images
@@ -20,6 +21,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -112,6 +114,29 @@ func parseMM(s string) (float64, bool) {
 	return v, err == nil && v >= 0 && v < 30
 }
 
+var gaugeColRe = regexp.MustCompile(`^gauge(\d+)_mm$`)
+
+// gaugeCols: the gauge<N>_mm columns of a row, in N order (any number of readings).
+func gaugeCols(m map[string]string) []string {
+	type col struct {
+		n int
+		k string
+	}
+	var cs []col
+	for k := range m {
+		if g := gaugeColRe.FindStringSubmatch(k); g != nil {
+			n, _ := strconv.Atoi(g[1])
+			cs = append(cs, col{n, k})
+		}
+	}
+	sort.Slice(cs, func(i, j int) bool { return cs[i].n < cs[j].n })
+	out := make([]string, len(cs))
+	for i, c := range cs {
+		out[i] = c.k
+	}
+	return out
+}
+
 // ParseLabels reads labels.csv (see file comment).
 func ParseLabels(r io.Reader) ([]Label, error) {
 	rows, err := readCSV(r)
@@ -125,7 +150,7 @@ func ParseLabels(r io.Reader) ([]Label, error) {
 			return nil, fmt.Errorf("labels row %d: need tyre_id and zone (INNER|CENTER|OUTER)", i+2)
 		}
 		l := Label{Tyre: m["tyre_id"], Zone: z, Size: m["tyre_size"]}
-		for _, k := range []string{"gauge1_mm", "gauge2_mm", "gauge3_mm", "gauge4_mm", "gauge5_mm"} {
+		for _, k := range gaugeCols(m) {
 			if v, ok := parseMM(m[k]); ok {
 				l.Readings = append(l.Readings, v)
 			}

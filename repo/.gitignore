@@ -1,6 +1,10 @@
 /bin/
 /out/
 /data/
+# Calibration bench downloads (real tyre photos, gauge readings): never commit
+/calib-data/
+/l2-photos/
+rodi-calib-*.zip
 /calib/*.local.json
 web/node_modules/
 web/dist/
