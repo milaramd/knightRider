@@ -8,8 +8,9 @@
 .cr.cr-loading { flex-direction: row; align-items: center; gap: var(--sp-3); color: var(--text-secondary); }
 .cr h1 { font-size: clamp(1.75rem, 7vw, 2.25rem); margin: var(--sp-2) 0 0; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .cr h2 { font-size: var(--fs-h4, 1.125rem); margin: 0 0 var(--sp-3); }
-.cr-head { padding: var(--sp-5) var(--sp-6); }
-.cr-brand { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+.cr h1 { text-align: center; }
+.cr-head { padding: var(--sp-5) var(--sp-6); text-align: center; }
+.cr-brand { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold);
   text-transform: uppercase; letter-spacing: var(--tracking-wide); color: var(--text-tertiary); }
 .cr-brand .brand-mark { width: 22px; height: 22px; border-radius: 7px; }
 .cr-brand .rodi-mark::after { font-size: 12px; }
