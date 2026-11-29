@@ -93,7 +93,9 @@ type sidewallReader struct {
 // (vlm.ConfigFromEnv); nothing configured => OCR only, fully offline.
 func NewSidewallReader(workerURL string, dec Decoder) SidewallReader {
 	p, err := vlm.New(vlm.ConfigFromEnv())
-	r := NewSidewallReaderWith(infer.New(workerURL), p, dec, SidewallConfigFromEnv()).(*sidewallReader)
+	// PhotoCache: each sidewall job re-reads all photos of its wheel; only new ones go to the
+	// worker. Not for hack-26, nor with RODI_L2_OCR_CACHE=0 (see OCRCacheFor).
+	r := NewSidewallReaderWith(OCRCacheFor(infer.New(workerURL)), p, dec, SidewallConfigFromEnv()).(*sidewallReader)
 	if err != nil {
 		r.initErr = err.Error()
 		fmt.Fprintln(os.Stderr, "L2: VLM disabled:", err)
