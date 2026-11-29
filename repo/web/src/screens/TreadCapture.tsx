@@ -5,6 +5,7 @@ import type { WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { Alert, Icon, Segmented, Stepper, toast } from "../ui/glass";
 import { markDone } from "./WheelMap";
+import { SourcePrompt } from "../capture/SourcePrompt";
 
 /**
  * Step 3 (x4): L3 tread capture, merged (docs/03-levels/L3/REVIEW.md).
@@ -155,16 +156,44 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
   const elev = lookDown(gravity);
   const levelOK = elev != null && elev >= guide.elev[0] && elev <= guide.elev[1];
   const fallback = order.filter((m) => m !== method && !(pos.startsWith("R") && m === "card"))[0];
+  // Camera only opens once the receptionist picks it in the source prompt.
+  const [camera, setCamera] = useState(false);
+  const live = camera && !!next;
 
   useEffect(() => {
     let h: PreviewHandle | null = null;
-    if (video.current)
+    if (live && video.current)
       cap.startPreview(video.current).then((p) => {
         h = p;
         setPreview(p);
       }, (e: Error) => setErr(e.message));
-    return () => h?.stop();
-  }, [cap]);
+    return () => {
+      h?.stop();
+      setPreview(null);
+    };
+  }, [cap, live]);
+
+  /** Existing photos fill the remaining zones in the order they were picked (interior, centro, exterior). */
+  async function uploadFiles() {
+    const todo = plan.slice(shots.filter((s) => s.ok).length);
+    const files = (await cap.pickFiles("image/*", true)).slice(0, todo.length);
+    setBusy(true);
+    try {
+      for (const [k, f] of files.entries()) {
+        const step = todo[k];
+        f.name = `${pos}_${method}_p${step.pass}_${step.zone.toLowerCase()}_${f.name}`;
+        try {
+          await api.uploadMedia(id, f, { kind: "TREAD", wheel_pos: pos as WheelPos, zone_hint: step.zone });
+          setShots((s) => [...s, { ...step, ok: true }]);
+        } catch (e) {
+          setShots((s) => [...s, { ...step, ok: false, err: (e as Error).message }]);
+          return;
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function pick(m: Method) {
     setMethod(m);
@@ -227,6 +256,16 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
         ))}
       </ol>
 
+      {next && !camera ? (
+        <SourcePrompt
+          what="las fotos de la banda"
+          filesLabel="Subir fotos"
+          filesHint="Una por surco, en orden: interior, centro, exterior"
+          busy={busy}
+          onCamera={() => { setCamera(true); void enableGravity(); }}
+          onFiles={uploadFiles}
+        />
+      ) : (
       <div className="capture-stage">
         <video ref={video} muted autoPlay playsInline />
         <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -268,6 +307,12 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
           )}
         </div>
       </div>
+      )}
+      {next && camera && (
+        <button className="btn btn--plain btn--sm btn--block" onClick={() => setCamera(false)}>
+          <Icon name="upload" /> Subir archivos en su lugar
+        </button>
+      )}
 
       <ul className="zone-track">
         {ZONES.map((z) => {
@@ -288,7 +333,7 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
       {done && (
         <Alert type="success" title="Fotos completas">
           Medida en curso. Puedes seguir con la siguiente rueda.{" "}
-          <button className="btn btn--plain btn--sm btn--accent" onClick={() => setShots([])}>Repetir fotos</button>
+          <button className="btn btn--plain btn--sm btn--accent" onClick={() => { setShots([]); setCamera(false); }}>Repetir fotos</button>
         </Alert>
       )}
       {fallback && !done && (

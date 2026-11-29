@@ -4,6 +4,7 @@ import { api, subscribe } from "../api/client";
 import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
+import { SourcePrompt } from "../capture/SourcePrompt";
 
 /**
  * Step 2 (x4), L2 capture protocol (review: option A's two close-ups; a whole-wheel photo also
@@ -45,18 +46,24 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TyreResult | null>(null);
   const [manual, setManual] = useState("");
+  // Camera only opens once the receptionist picks it in the source prompt.
+  const [camera, setCamera] = useState(false);
+  const live = camera && shot < SHOTS.length;
 
   useEffect(() => {
     let h: PreviewHandle | null = null;
-    if (video.current) {
+    if (live && video.current) {
       cap.startPreview(video.current).then(async (p) => {
         h = p;
         setPreview(p);
         setTorch(await p.setTorch(true)); // raking light is the whole trick
       }).catch((e) => setWarn(String(e)));
     }
-    return () => h?.stop();
-  }, [cap]);
+    return () => {
+      h?.stop();
+      setPreview(null);
+    };
+  }, [cap, live]);
 
   // Already read earlier (back/forward arrows): show the stored result, re-shooting stays possible.
   useEffect(() => {
@@ -84,18 +91,32 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     [id, pos],
   );
 
-  async function upload(f: CapturedFile) {
+  async function upload(f: CapturedFile): Promise<boolean> {
     setBusy(true);
     try {
       await api.uploadMedia(id, f, { kind: "SIDEWALL", wheel_pos: pos as WheelPos });
       setPending(null);
       setWarn(null);
       setShot((s) => s + 1);
+      return true;
     } catch (e) {
       setWarn((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Existing photos: one or two per wheel (MEDIDA, DOT), or a single whole-wheel photo. */
+  async function uploadFiles() {
+    const files = (await cap.pickFiles("image/*", true)).slice(0, SHOTS.length - shot);
+    for (const [k, f] of files.entries()) {
+      f.name = `${pos}-${SHOTS[Math.min(shot + k, SHOTS.length - 1)].key}-${f.name}`;
+      f.quality = await assessQuality(f.blob);
+      if (!(await upload(f))) return;
+    }
+    // One photo is enough when it shows the whole sidewall: don't ask for a second one.
+    if (files.length) setShot(SHOTS.length);
   }
 
   async function take() {
@@ -131,7 +152,16 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   return (
     <section>
       <h2>Flanco {pos}</h2>
-      {shot < SHOTS.length ? (
+      {shot < SHOTS.length && !camera ? (
+        <SourcePrompt
+          what="las fotos del flanco"
+          filesLabel="Subir fotos"
+          filesHint="1–2 fotos: medida y DOT, o la rueda entera"
+          busy={busy}
+          onCamera={() => setCamera(true)}
+          onFiles={uploadFiles}
+        />
+      ) : shot < SHOTS.length ? (
         <>
           <p>{SHOTS[shot].label}: {SHOTS[shot].hint}. Linterna encendida, móvil inclinado 30–45°.</p>
           <div style={{ position: "relative" }}>
@@ -141,7 +171,8 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
           <p>
             <button className="primary" disabled={busy || !preview} onClick={take}>Foto {SHOTS[shot].label}</button>{" "}
             <button onClick={async () => setTorch(preview ? await preview.setTorch(!torch) : false)}>Linterna {torch ? "ON" : "OFF"}</button>{" "}
-            <button onClick={() => setShot(SHOTS.length)}>Saltar</button>
+            <button onClick={() => setShot(SHOTS.length)}>Saltar</button>{" "}
+            <button onClick={() => setCamera(false)}>Subir archivos</button>
           </p>
           {pending && <button onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>Usar igualmente</button>}
         </>
@@ -162,7 +193,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
             <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="205/55 R16 91V DOT 3423" style={{ width: "100%" }} />
             <button onClick={saveManual} disabled={!manual}>Editar</button>{" "}
             <button className="primary" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>✓ Correcto</button>{" "}
-            <button onClick={() => { setResult(null); setShot(0); }}>Repetir fotos</button>
+            <button onClick={() => { setResult(null); setShot(0); setCamera(false); }}>Repetir fotos</button>
           </p>
         </>
       )}

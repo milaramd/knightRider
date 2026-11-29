@@ -4,6 +4,7 @@ import { api, subscribe } from "../api/client";
 import { useCapture, type CapturedFile, type PreviewHandle, type VideoRecording } from "../capture/CaptureProvider";
 import { Alert, Icon } from "../ui/glass";
 import { useLeaveGuard } from "../flow";
+import { SourcePrompt } from "../capture/SourcePrompt";
 
 /**
  * Step 4: one 360° walk-around video (L5).
@@ -71,9 +72,11 @@ export function Walkaround() {
     phase === "uploading" ? "El vídeo se está subiendo. Si sales ahora puede que no se guarde. ¿Salir?" : null,
   );
 
+  // Camera only opens once the receptionist picks it in the source prompt.
+  const [camera, setCamera] = useState(false);
   useEffect(() => {
     let h: PreviewHandle | null = null;
-    if (video.current)
+    if (camera && video.current)
       cap.startPreview(video.current).then(
         (p) => {
           h = p;
@@ -81,8 +84,11 @@ export function Walkaround() {
         },
         (e: Error) => setCamErr(e.message),
       );
-    return () => h?.stop();
-  }, [cap]);
+    return () => {
+      h?.stop();
+      setPreview(null);
+    };
+  }, [cap, camera]);
 
   useEffect(() => {
     if (phase !== "recording") return;
@@ -152,6 +158,19 @@ export function Walkaround() {
         <p>Camine despacio alrededor del coche, a 1–1,5 m, apuntando siempre a la carrocería.</p>
       </div>
 
+      {!camera ? (
+        (phase === "ready" || phase === "error") && (
+          <SourcePrompt
+            what="la vuelta 360°"
+            cameraLabel="Grabar con la cámara"
+            cameraHint="Con anillo de cobertura"
+            filesLabel="Subir un vídeo"
+            filesHint="Vídeo ya grabado con otro móvil o cámara"
+            onCamera={() => setCamera(true)}
+            onFiles={async () => upload((await cap.pickFiles("video/*", false))[0] ?? null)}
+          />
+        )
+      ) : (
       <div className="capture-stage">
         <video ref={video} muted autoPlay playsInline />
         <div className="capture-top">
@@ -175,6 +194,7 @@ export function Walkaround() {
           )}
         </div>
       </div>
+      )}
 
       {phase === "recording" && (full ? (
         <Alert type="success" title="Vuelta completa">Detén la grabación cuando vuelvas al punto de partida.</Alert>
@@ -208,7 +228,7 @@ export function Walkaround() {
             Ir a la revisión <Icon name="chevron" />
           </Link>
         )}
-        {(phase === "ready" || phase === "error") && (
+        {camera && (phase === "ready" || phase === "error") && (
           <div className="grid grid-2" style={{ gap: "var(--sp-3)" }}>
             <button className="btn btn--lg" onClick={async () => upload(await cap.systemCamera("video"))}>
               <Icon name="camera" /> Cámara del sistema
