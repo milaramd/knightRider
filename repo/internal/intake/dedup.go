@@ -314,6 +314,11 @@ func Finalize(z *schema.ZoneCatalog, in *schema.Intake) {
 		}
 	}
 	in.SummaryES = Summary(z, in)
+	if !in.OK && in.Error != "" {
+		// A failed walkaround saw nothing: never claim "no damage" for it.
+		// (NewIntake starts with ok=false, so the error is what marks a failure.)
+		in.SummaryES = FailedSummary(in.Error)
+	}
 	var missing []string
 	for _, g := range []struct{ k, es string }{{"front", "frontal"}, {"LEFT", "lateral izquierdo"}, {"rear", "trasera"}, {"RIGHT", "lateral derecho"}} {
 		if !cov[g.k] {
@@ -323,6 +328,14 @@ func Finalize(z *schema.ZoneCatalog, in *schema.Intake) {
 	if len(missing) > 0 {
 		in.Notes = appendUnique(in.Notes, "Zonas no cubiertas por el vídeo: "+joinES(missing)+".")
 	}
+}
+
+// FailedSummary is the "Resumen" of an intake whose analysis failed (ok=false).
+func FailedSummary(reason string) string {
+	if reason = strings.TrimSpace(reason); reason == "" {
+		return "No se ha podido analizar la vuelta 360°. Hay que repetir la grabación."
+	}
+	return "No se ha podido analizar la vuelta 360°: " + strings.TrimSuffix(reason, ".") + ". Hay que repetir la grabación."
 }
 
 // Summary writes the "Resumen" paragraph in RODI's wording.

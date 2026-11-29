@@ -4,7 +4,7 @@ import { useEffect } from "react";
 export const STAGES = ["Matrícula", "Ruedas", "Vuelta", "Revisión", "Entregar"] as const;
 export const STAGE_OF: Record<number, number> = { 0: 0, 1: 1, 2: 1, 3: 1, 4: 2, 5: 3, 6: 4 };
 
-/** Main page of each stage. Every stage keeps its progress (server + localStorage),
+/** Main page of each stage. Every stage keeps its progress (server + draft cache, see drafts.ts),
  *  so the top-bar arrows can jump back and forth freely. */
 export function stagePath(stage: number, id: string): string {
   switch (stage) {

@@ -6,6 +6,7 @@ import { QrCode } from "../report/QrCode";
 import { PRIORITY, STATUS } from "../report/copy";
 import { Alert, Icon, toast, useLens } from "../ui/glass";
 import "../report/report.css";
+import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts";
 
 /**
  * Step 6: freeze the customer report and hand it over.
@@ -15,10 +16,10 @@ import "../report/report.css";
  * reloads re-read the frozen report by its public token. "Regenerar" forces a new version.
  * TODO(L5): intake sheet PDF link next to the customer report.
  */
-interface Frozen { token: string; url: string; version: number | null; fp?: string }
-const KEY = (id: string) => `rodi:report:${id}`;
+type Frozen = FrozenReport;
 const load = (id: string): Frozen | null => {
-  try { return JSON.parse(localStorage.getItem(KEY(id)) ?? "null") as Frozen | null; } catch { return null; }
+  const r = getDraft(id)?.report;
+  return r && typeof r.token === "string" ? r : null;
 };
 /** What the customer report is built from. If the receptionist went back with the flow arrows
  *  and changed any of it (plate, photos, manual values), the frozen report is regenerated. */
@@ -30,7 +31,7 @@ const fingerprint = (a: InspectionAggregate) =>
     Object.entries(a.tread).sort().map(([p, t]) => [p, t?.inner_mm, t?.center_mm, t?.outer_mm, t?.method]),
   ]);
 const save = (id: string, f: Frozen) => {
-  try { localStorage.setItem(KEY(id), JSON.stringify(f)); } catch { /* private mode */ }
+  patchDraft(id, { report: f });
 };
 
 export function Deliver() {
@@ -53,7 +54,8 @@ export function Deliver() {
         setUrl(f.public_url);
         setToken(f.public_token);
         setVersion(f.version);
-        save(id, { token: f.public_token, url: f.public_url, version: f.version, fp });
+        // Finalized: the draft stops being "unfinished" but keeps the frozen report.
+        finishDraft(id, { report: { token: f.public_token, url: f.public_url, version: f.version, fp } });
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));

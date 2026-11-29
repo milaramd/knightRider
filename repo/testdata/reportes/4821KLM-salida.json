@@ -1,0 +1,261 @@
+{
+  "schema": "rodi.intake.v1",
+  "level": 5,
+  "element": "4821KLM-salida",
+  "ok": true,
+  "elapsed_ms": 0,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "vehicle": {
+    "plate": "4821 KLM",
+    "make_model": "Seat León",
+    "color": "Gris"
+  },
+  "video": {
+    "file": "4821KLM-salida.mp4",
+    "duration_s": 48,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080
+  },
+  "walk": {
+    "direction": "CW",
+    "sectors": [
+      {
+        "view": "FRONT",
+        "t_start_s": 0,
+        "t_end_s": 6
+      },
+      {
+        "view": "FRONT_RIGHT",
+        "t_start_s": 6,
+        "t_end_s": 12
+      },
+      {
+        "view": "RIGHT",
+        "t_start_s": 12,
+        "t_end_s": 18
+      },
+      {
+        "view": "REAR_RIGHT",
+        "t_start_s": 18,
+        "t_end_s": 24
+      },
+      {
+        "view": "REAR",
+        "t_start_s": 24,
+        "t_end_s": 30
+      },
+      {
+        "view": "REAR_LEFT",
+        "t_start_s": 30,
+        "t_end_s": 36
+      },
+      {
+        "view": "LEFT",
+        "t_start_s": 36,
+        "t_end_s": 42
+      },
+      {
+        "view": "FRONT_LEFT",
+        "t_start_s": 42,
+        "t_end_s": 48
+      }
+    ],
+    "method": "sample",
+    "keyframes": [
+      {
+        "t_s": 3,
+        "view": "FRONT",
+        "path": "4821KLM-salida_frames/kf_0000_t003.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 9,
+        "view": "FRONT_RIGHT",
+        "path": "4821KLM-salida_frames/kf_0001_t009.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 15,
+        "view": "RIGHT",
+        "path": "4821KLM-salida_frames/kf_0002_t015.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 21,
+        "view": "REAR_RIGHT",
+        "path": "4821KLM-salida_frames/kf_0003_t021.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 27,
+        "view": "REAR",
+        "path": "4821KLM-salida_frames/kf_0004_t027.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 33,
+        "view": "REAR_LEFT",
+        "path": "4821KLM-salida_frames/kf_0005_t033.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 39,
+        "view": "LEFT",
+        "path": "4821KLM-salida_frames/kf_0006_t039.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 45,
+        "view": "FRONT_LEFT",
+        "path": "4821KLM-salida_frames/kf_0007_t045.00.png",
+        "sharpness": 0.8
+      }
+    ]
+  },
+  "damages": [
+    {
+      "n": 1,
+      "part": "WINDSHIELD",
+      "side": "CENTER",
+      "position": null,
+      "zone_label_es": "Parabrisas",
+      "type": "CHIP",
+      "description_es": "Picotazo",
+      "severity": "LOW",
+      "confidence": 0.55,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 2,
+      "t_end_s": 4,
+      "evidence": {
+        "frame_t_s": 3,
+        "overview_path": "4821KLM-salida_frames/kf_0000_t003.00.png",
+        "bbox": [
+          0.49,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.5,
+        "y": 0.3
+      },
+      "group_id": null
+    },
+    {
+      "n": 2,
+      "part": "DOOR_REAR",
+      "side": "RIGHT",
+      "position": "zona baja",
+      "zone_label_es": "Puerta trasera, zona baja derecha",
+      "type": "DENT",
+      "description_es": "Abolladura / golpe",
+      "severity": "MEDIUM",
+      "confidence": 0.7,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 14,
+      "t_end_s": 16,
+      "evidence": {
+        "frame_t_s": 15,
+        "overview_path": "4821KLM-salida_frames/kf_0002_t015.00.png",
+        "bbox": [
+          0.41,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.96,
+        "y": 0.6
+      },
+      "group_id": null
+    },
+    {
+      "n": 3,
+      "part": "RIM_FRONT",
+      "side": "RIGHT",
+      "position": null,
+      "zone_label_es": "Llanta delantera derecha",
+      "type": "SCUFF",
+      "description_es": "Rozadura",
+      "severity": "LOW",
+      "confidence": 0.81,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 14,
+      "t_end_s": 16,
+      "evidence": {
+        "frame_t_s": 15,
+        "overview_path": "4821KLM-salida_frames/kf_0002_t015.00.png",
+        "bbox": [
+          0.25,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.98,
+        "y": 0.24
+      },
+      "group_id": null
+    },
+    {
+      "n": 4,
+      "part": "BUMPER_FRONT",
+      "side": "LEFT",
+      "position": "esquina",
+      "zone_label_es": "Paragolpes delantero, esquina izquierda",
+      "type": "SCRATCH",
+      "description_es": "Rayada",
+      "severity": "MEDIUM",
+      "confidence": 0.84,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 44,
+      "t_end_s": 46,
+      "evidence": {
+        "frame_t_s": 45,
+        "overview_path": "4821KLM-salida_frames/kf_0007_t045.00.png",
+        "bbox": [
+          0.33,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.22,
+        "y": 0.02
+      },
+      "group_id": null
+    }
+  ],
+  "no_damage_parts": [
+    "HEADLIGHT",
+    "BONNET",
+    "ROOF_EDGE",
+    "REAR_WINDOW",
+    "TAILGATE",
+    "TAILLIGHT",
+    "BUMPER_REAR",
+    "FENDER_FRONT",
+    "WHEEL_FRONT",
+    "MIRROR",
+    "DOOR_FRONT",
+    "SIDE_WINDOW",
+    "SILL",
+    "QUARTER_REAR",
+    "FUEL_FLAP",
+    "WHEEL_REAR",
+    "RIM_REAR"
+  ],
+  "summary_es": "Se han detectado 4 desperfectos en el exterior del vehículo. Los puntos marcados como pendiente de verificar se revisarán junto al cliente antes de firmar.",
+  "notes": [
+    "Datos de muestra inventados (tools/sample_reportes.py)."
+  ]
+}

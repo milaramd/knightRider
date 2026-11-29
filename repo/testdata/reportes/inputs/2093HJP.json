@@ -1,0 +1,41 @@
+{
+  "schema": "rodi.report-input.v1",
+  "vehicle": {
+    "plate": "2093 HJP",
+    "make_model": "Toyota Corolla",
+    "color": "Blanco",
+    "odometer_km": 23900,
+    "order_no": "OT-2611-019",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "inner_mm": 6.7,
+      "center_mm": 6.9,
+      "outer_mm": 6.8,
+      "source": "AUTO",
+      "tyre": "225/45 R17 94W DOT 9XC1 1825"
+    },
+    "FR": {
+      "inner_mm": 6.9,
+      "center_mm": 7.0,
+      "outer_mm": 6.8,
+      "source": "AUTO",
+      "tyre": "225/45 R17 94W DOT 9XC1 1825"
+    },
+    "RL": {
+      "inner_mm": 7.1,
+      "center_mm": 7.2,
+      "outer_mm": 7.0,
+      "source": "AUTO",
+      "tyre": "225/45 R17 94W DOT 9XC1 1825"
+    },
+    "RR": {
+      "inner_mm": 7.0,
+      "center_mm": 7.1,
+      "outer_mm": 7.0,
+      "source": "AUTO",
+      "tyre": "225/45 R17 94W DOT 9XC1 1825"
+    }
+  }
+}

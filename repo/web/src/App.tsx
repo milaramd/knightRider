@@ -4,6 +4,7 @@ import { routes } from "./routes";
 import { confirmLeave, flowTargets, STAGE_OF, STAGES } from "./flow";
 import { SideLegend } from "./components/SideLegend";
 import { Icon, useLens } from "./ui/glass";
+import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
 
 const TARGET_S = 180;
 
@@ -25,19 +26,19 @@ function useFlowTimer(id: string | undefined) {
     return () => clearInterval(t);
   }, [id]);
   if (!id) return null;
-  const key = `rodi:t0:${id}`;
-  let t0 = Number(safeGet(key));
-  if (!t0) {
-    t0 = Date.now();
-    safeSet(key, String(t0));
-  }
+  const t0 = (getDraft(id) ?? ensureDraft(id)).startedAt;
   return Math.max(0, Math.round((now - t0) / 1000));
 }
-function safeGet(k: string) {
-  try { return localStorage.getItem(k); } catch { return null; }
-}
-function safeSet(k: string, v: string) {
-  try { localStorage.setItem(k, v); } catch { /* private mode */ }
+
+/** Remembers the last flow page of the inspection, so it can be resumed after a reload. */
+function useTrackFlowPath(id: string | undefined, step: number | undefined) {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    if (!id || step == null || id.startsWith("demo-")) return;
+    const path = pathname + search;
+    const d = getDraft(id);
+    if (d?.path !== path || d.step !== step) patchDraft(id, { path, step });
+  }, [id, step, pathname, search]);
 }
 
 function FlowArrow({ to, dir }: { to: string | null; dir: "prev" | "next" }) {
@@ -130,6 +131,8 @@ export function App() {
   // The customer page (/r/:token) is public and has its own header: no receptionist chrome.
   const customer = pathname.startsWith("/r/");
   const inFlow = route?.step != null;
+  useTrackFlowPath(inFlow ? flowId : undefined, route?.step);
+  useEffect(() => { pruneDrafts(); }, []);
 
   useEffect(() => {
     document.title = route ? `${route.title} · Rodi Vision` : "Rodi Vision";

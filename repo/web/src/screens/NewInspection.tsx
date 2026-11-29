@@ -3,13 +3,15 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { getReceptionist, setReceptionist } from "../receptionist";
 import { Alert, Icon } from "../ui/glass";
+import { getDraft, NEW_INSPECTION, patchDraft, removeDraft, setDraftField, useDraftField } from "../drafts";
 
 /** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO.
  *  `?i=<id>` (back arrow from a later step): edit that inspection's plate instead of starting a new one. */
 export function NewInspection() {
   const [search] = useSearchParams();
   const existing = search.get("i");
-  const [plate, setPlate] = useState("");
+  // Unsubmitted plate survives reloads: in the inspection's draft, or in NEW_INSPECTION before it exists.
+  const [plate, setPlate] = useDraftField(existing ?? NEW_INSPECTION, "plateInput", "");
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +39,15 @@ export function NewInspection() {
     try {
       if (existing) {
         if (norm(plate) !== norm(saved ?? "")) await api.setPlate(existing, plate.trim());
+        patchDraft(existing, { plate: plate.trim() });
+        setDraftField(existing, "plateInput", undefined);
         nav(`/i/${existing}/ruedas`);
         return;
       }
       const insp = await api.createInspection(plate.trim());
+      const pending = getDraft(NEW_INSPECTION);
+      removeDraft(NEW_INSPECTION);
+      patchDraft(insp.id, { plate: plate.trim(), ...(pending?.createdBy ? { createdBy: pending.createdBy } : {}) });
       nav(`/i/${insp.id}/ruedas`);
     } catch (err) {
       setError((err as Error).message);

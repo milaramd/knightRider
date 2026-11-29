@@ -4,6 +4,7 @@ import { api, subscribe } from "../api/client";
 import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
+import { getDraft, patchWheel } from "../drafts";
 import { Alert, Icon } from "../ui/glass";
 
 /**
@@ -20,10 +21,9 @@ const SHOTS = [
   { key: "size", label: "MEDIDA", hint: "Encuadra 205/55 R16 91V dentro del recuadro" },
   { key: "dot", label: "DOT", hint: "Encuadra el código DOT (4 cifras en el óvalo)" },
 ] as const;
-/** Which shot this wheel is on, kept per device so the flow arrows don't restart the wheel. */
-const shotKey = (id: string, pos: string) => `rodi:sw:${id}:${pos}`;
+/** Which shot this wheel is on, kept in the draft so the flow arrows don't restart the wheel. */
 function readShot(id: string, pos: string): number {
-  try { return Math.min(SHOTS.length, Math.max(0, Number(localStorage.getItem(shotKey(id, pos))) || 0)); } catch { return 0; }
+  return Math.min(SHOTS.length, Math.max(0, Number(getDraft(id)?.wheels[pos as WheelPos]?.sidewallShot) || 0));
 }
 const BLUR_MIN = 60; // Laplacian variance on 320 px; TODO calibrate Saturday on real tyres
 const LOW = 0.5;
@@ -46,7 +46,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const [pending, setPending] = useState<CapturedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TyreResult | null>(null);
-  const [manual, setManual] = useState("");
+  const [manual, setManual] = useState(() => getDraft(id)?.wheels[pos as WheelPos]?.tyreCode ?? "");
 
   useEffect(() => {
     let h: PreviewHandle | null = null;
@@ -72,8 +72,11 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     return () => { live = false; };
   }, [id, pos]);
   useEffect(() => {
-    try { localStorage.setItem(shotKey(id, pos), String(shot)); } catch { /* private mode */ }
+    if (getDraft(id)?.wheels[pos as WheelPos]?.sidewallShot !== shot) patchWheel(id, pos as WheelPos, { sidewallShot: shot });
   }, [id, pos, shot]);
+  useEffect(() => {
+    if ((getDraft(id)?.wheels[pos as WheelPos]?.tyreCode ?? "") !== manual) patchWheel(id, pos as WheelPos, { tyreCode: manual || undefined });
+  }, [id, pos, manual]);
 
   useEffect(
     () =>
