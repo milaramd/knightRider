@@ -159,6 +159,28 @@ uv run python -m train.train parts --data /data/carparts-types/carparts-types.ya
 
 Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split (401 images). On the 5 RODI walk-arounds, with hack-26's ColCar damage boxes (`RODI_L5_PROPOSER=yolo RODI_HACK26_CAPS=damage`): 7 of 29 damages matched on part + time (recall 0.24, precision 0.24, side correct 0.80). 16 of the 29 RODI damages are types ColCar has no class for (chip, scuff, faded, missing).
 
+**Fusion tuning (2026-11-29).** `rodi-l5 sweep` re-runs the fusion (`FuseParams`, `MaxDamages`, a minimum box area) offline on cached backend answers and picks parameters with leave-one-video-out (LOVO) selection: for each video, choose on the other 4 and score on the held-out one. Objective: most matches with aggregate precision ≥ 0.24 and ≤ 6 false proposals per minute (each one costs the receptionist a reject tap). Held-out totals on the 5 videos (29 GT damages):
+
+| Selection | Predicted | Matched | Recall | Precision | F1 | FP/min |
+|---|---|---|---|---|---|---|
+| Current defaults (`DefaultFuse`, hack-26 floor 0.25) | 29 | 7 | 0.24 | 0.24 | 0.24 | 5.9 |
+| LOVO, full grid (30,720 configs) | 30 | 4 | 0.14 | 0.13 | 0.14 | 6.9 |
+| LOVO, coarse grid (`MinScore` × `MinFrames`) | 31 | 6 | 0.21 | 0.19 | 0.20 | 6.7 |
+| LOVO, coarse grid, limits relaxed to P ≥ 0.20, ≤ 8 FP/min | 32 | 8 | 0.28 | 0.25 | 0.26 | 6.4 |
+| LOVO, no limits (recall only) | 67 | 13 | 0.45 | 0.19 | 0.27 | 14.4 |
+
+The defaults stay. Within the FP budget, no configuration finds more than 7 matches even in-sample, and choosing on 4 videos does worse on the 5th. The detector limits recall, not the fusion. Recall roughly doubles only when the receptionist accepts about 14 false proposals per minute (`MinScore` 0.1, `MinFrames` 1, `LinkIoU` 0.5; those params are stable across folds). Re-run it on new videos:
+
+```bash
+RODI_REPLAY=1 RODI_HACK26_URL=http://127.0.0.1:8000 RODI_HACK26_CAPS=damage RODI_HACK26_DAMAGE_MIN=0.1 \
+RODI_YOLO_DUMP_DIR=/tmp/l5cache go run ./cmd/rodi-l5 run --in VIDEOS --out /tmp/l5run --proposer yolo --worker http://127.0.0.1:8091
+go run ./cmd/rodi-l5 sweep --cache /tmp/l5cache --gt testdata/l5 [--grid grid.json] [--min-precision 0.24] [--max-fpm 6] [--objective recall|f1]
+```
+
+`RODI_REPLAY=1` still replays the cues, but with `RODI_YOLO_DUMP_DIR` set the damage boxes always come from the backend, never from `data/replay/*.l5b.*.json` (those were fetched at the production 0.25 floor). Each dump records `detect_floor`, the confidence the damage backend was actually queried with; `sweep` warns on stderr when a cache's floor is above the lowest `MinScore` in the grid and drops the configs below it (they cannot be measured on that cache).
+
+The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddings) is derived from the videos. Keep it out of git (`*.l5cache.json` is in `.gitignore`).
+
 ## Environment variables
 
 | Variable | Default | Effect |
@@ -173,6 +195,7 @@ Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split
 | `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |
 | `RODI_HACK26_CAPS` | `ocr,damage` | which calls go to hack-26 (`ocr`, `tread`, `damage`). Tread is opt-in. Damage views/parts still come from our worker. Logged once at startup |
 | `RODI_HACK26_DAMAGE_MIN` | `0.25` | confidence floor for hack-26 damage boxes (their default is 0.40; 0.25 measured 3× the recall on the RODI videos, every proposal stays PENDING for review) |
+| `RODI_YOLO_DUMP_DIR` | – | L5 YOLO proposer: also write `<video>.l5cache.json` there (raw answer even with warnings, queried at the backend floor only and recorded as `detect_floor`; never read from the replay cache) for `rodi-l5 sweep` |
 | `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires`. **Required for `tread`**: without it hack-26 returns no mm, so tread stays on our worker (logged once) |
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |

@@ -275,6 +275,16 @@ func (c *Client) DamageDetect(ctx context.Context, frames []media.Image, meta Da
 	return &out, c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &out)
 }
 
+// DamageFloor is the detection confidence floor DamageDetect actually applies
+// for meta.MinScore = minScore: hack-26 raises it to its own floor, the worker
+// uses it as given. Nothing below it can be in the answer.
+func (c *Client) DamageFloor(minScore float64) float64 {
+	if c.useAlt(CapDamage) {
+		return c.Alt.DamageConfidence(minScore)
+	}
+	return minScore
+}
+
 // altDamage takes the damage boxes from the alt backend and, when our worker is
 // reachable, the per-frame views and car-part masks from it: hack-26 has no part
 // locator, and those are what place a damage on the car diagram.

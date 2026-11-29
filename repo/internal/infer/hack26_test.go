@@ -434,3 +434,24 @@ func TestHack26DamageMinFromEnv(t *testing.T) {
 		t.Errorf("out-of-range value must be ignored, got %v", h.DamageMin)
 	}
 }
+
+func TestDamageFloorFollowsBackend(t *testing.T) {
+	t.Setenv("RODI_HACK26_URL", "")
+	if f := New("http://127.0.0.1:1").DamageFloor(0); f != 0 {
+		t.Errorf("worker floor = %v, want the MinScore as sent (0)", f)
+	}
+	t.Setenv("RODI_HACK26_URL", "http://127.0.0.1:1")
+	t.Setenv("RODI_HACK26_CAPS", "damage")
+	t.Setenv("RODI_HACK26_DAMAGE_MIN", "")
+	c := New("http://127.0.0.1:1")
+	if f := c.DamageFloor(0); f != h26DamageMinConf {
+		t.Errorf("hack-26 default floor = %v, want %v", f, h26DamageMinConf)
+	}
+	if f := c.DamageFloor(0.5); f != 0.5 {
+		t.Errorf("higher MinScore must win, got %v", f)
+	}
+	t.Setenv("RODI_HACK26_DAMAGE_MIN", "0.1")
+	if f := New("http://127.0.0.1:1").DamageFloor(0); f != 0.1 {
+		t.Errorf("RODI_HACK26_DAMAGE_MIN floor = %v, want 0.1", f)
+	}
+}

@@ -36,6 +36,10 @@ type YOLOProposer struct {
 	Dedup     TrackDedupParams
 	ReplayDir string // cached worker answers <stem>.l5b.<fps>fps[.hack26].json
 	Replay    bool   // RODI_REPLAY=1: use the cache when present
+	// DumpDir (RODI_YOLO_DUMP_DIR) writes <stem>.l5cache.json there: the raw
+	// answer even with warnings, plus frame times, views and one embedding per
+	// detection, so `rodi-l5 sweep` can re-run fusion offline (yolo_cache.go).
+	DumpDir string
 }
 
 func NewYOLOProposer(workerURL string) *YOLOProposer {
@@ -44,7 +48,8 @@ func NewYOLOProposer(workerURL string) *YOLOProposer {
 		rd = filepath.Join("data", "replay")
 	}
 	return &YOLOProposer{Worker: infer.New(workerURL), FPS: 4, MaxSide: 960, Fuse: DefaultFuse,
-		Dedup: DefaultTrackDedup, ReplayDir: rd, Replay: os.Getenv("RODI_REPLAY") == "1"}
+		Dedup: DefaultTrackDedup, ReplayDir: rd, Replay: os.Getenv("RODI_REPLAY") == "1",
+		DumpDir: os.Getenv("RODI_YOLO_DUMP_DIR")}
 }
 
 func (p *YOLOProposer) Name() string { return "yolo" }
@@ -58,9 +63,22 @@ func (p *YOLOProposer) replayPath(video string) string {
 	return filepath.Join(p.ReplayDir, stem+fmt.Sprintf(".l5b.%gfps%s.json", p.FPS, suffix))
 }
 
+// queryMinScore is the MinScore sent to the backend: the fusion's, or 0 when
+// dumping (keep everything the backend floor lets through; the sweep filters
+// offline).
+func (p *YOLOProposer) queryMinScore() float64 {
+	if p.DumpDir != "" {
+		return 0
+	}
+	return p.Fuse.MinScore
+}
+
 func (p *YOLOProposer) detect(ctx context.Context, v media.Video, frames []Frame) (*infer.DamageResponse, error) {
 	rp := p.replayPath(v.Path)
-	if p.Replay {
+	// A dump never reads the replay cache: that answer was fetched at the
+	// production MinScore and backend floor (neither is in its name), so it
+	// would silently truncate the sweep's low-threshold region.
+	if p.Replay && p.DumpDir == "" {
 		if b, err := os.ReadFile(rp); err == nil {
 			var r infer.DamageResponse
 			if err := json.Unmarshal(b, &r); err == nil {
@@ -74,14 +92,14 @@ func (p *YOLOProposer) detect(ctx context.Context, v media.Video, frames []Frame
 		imgs[i] = media.Image{Path: f.Path, Name: filepath.Base(f.Path)}
 		ts[i] = f.T
 	}
-	r, err := p.Worker.DamageDetect(ctx, imgs, infer.DamageMeta{Video: v.Name, FrameTS: ts, MinScore: p.Fuse.MinScore,
+	r, err := p.Worker.DamageDetect(ctx, imgs, infer.DamageMeta{Video: v.Name, FrameTS: ts, MinScore: p.queryMinScore(),
 		WantParts: true, Track: true})
 	if err != nil {
 		return nil, err
 	}
 	// Cache only complete answers: a worker without weights would otherwise be
 	// replayed as "no damage" forever.
-	if len(r.Warnings) == 0 {
+	if len(r.Warnings) == 0 && p.DumpDir == "" {
 		if b, err := json.Marshal(r); err == nil && os.MkdirAll(p.ReplayDir, 0o755) == nil {
 			_ = os.WriteFile(rp, b, 0o644)
 		}
@@ -123,40 +141,38 @@ func (p *YOLOProposer) Propose(ctx context.Context, in ProposeInput) (*Proposals
 			path[i], _ = in.Track.ViewAt(f.T)
 		}
 	}
-	parts := map[int][]infer.PartSeg{}
-	for _, ps := range resp.Parts {
-		parts[ps.Frame] = append(parts[ps.Frame], ps)
+	fin := NewFuseInput(resp, ts, path)
+	if p.DumpDir != "" {
+		if err := p.dump(ctx, in.Video, frames, fdir, resp, ts, path, in.DurationS); err != nil {
+			out.Notes = append(out.Notes, "yolo: cache dump failed: "+err.Error())
+		}
 	}
-	geom := make([]FrameGeom, len(frames))
-	for i := range frames {
-		geom[i] = AnalyzeFrame(parts[i])
-	}
-	cands := Fuse(FuseInput{Detections: resp.Detections, Parts: parts, Geom: geom, Path: path, FrameT: ts}, p.Fuse)
 
 	// Evidence crops + optional embeddings (dedup of the same spot filmed twice).
 	crops := map[int]string{}
-	var cropPaths []string
-	var cropIdx []int
-	for i := range cands {
-		c := &cands[i]
-		cp := filepath.Join(fdir, fmt.Sprintf("crop_t%03d_%d.jpg", c.Track, c.BestFrame))
-		if err := WriteCrop(frames[c.BestFrame].Path, cp, [4]float64{c.BestBox.X, c.BestBox.Y, c.BestBox.W, c.BestBox.H}); err == nil {
-			cropPaths = append(cropPaths, cp)
-			cropIdx = append(cropIdx, i)
-			crops[c.Track] = cp
-		}
-	}
-	if len(cropPaths) > 0 {
-		if vecs, err := WorkerEmbedder(p.Worker)(ctx, cropPaths); err == nil && len(vecs) == len(cropPaths) {
-			for k, i := range cropIdx {
-				cands[i].Embedding = vecs[k]
+	embed := func(cands []TrackCandidate) {
+		var cropPaths []string
+		var cropIdx []int
+		for i := range cands {
+			c := &cands[i]
+			cp := filepath.Join(fdir, fmt.Sprintf("crop_t%03d_%d.jpg", c.Track, c.BestFrame))
+			if err := WriteCrop(frames[c.BestFrame].Path, cp, [4]float64{c.BestBox.X, c.BestBox.Y, c.BestBox.W, c.BestBox.H}); err == nil {
+				cropPaths = append(cropPaths, cp)
+				cropIdx = append(cropIdx, i)
+				crops[c.Track] = cp
 			}
-		} else {
-			out.Notes = append(out.Notes, "yolo: embeddings unavailable; dedup used part/side/type/time only")
+		}
+		if len(cropPaths) > 0 {
+			if vecs, err := WorkerEmbedder(p.Worker)(ctx, cropPaths); err == nil && len(vecs) == len(cropPaths) {
+				for k, i := range cropIdx {
+					cands[i].Embedding = vecs[k]
+				}
+			} else {
+				out.Notes = append(out.Notes, "yolo: embeddings unavailable; dedup used part/side/type/time only")
+			}
 		}
 	}
-	merged := DedupTracks(cands, p.Dedup)
-	groups := GroupIDs(merged, p.Dedup.GroupGapS)
+	merged, groups := FuseTracks(fin, p.Fuse, p.Dedup, embed)
 	out.Damages = buildTrackDamages(merged, groups, frames, crops, func(abs string) string { return in.RelPath(abs) })
 	return out, nil
 }

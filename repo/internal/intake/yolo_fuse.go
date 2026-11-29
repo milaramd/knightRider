@@ -15,6 +15,7 @@ type FuseParams struct {
 	MinScore    float64 // detections below this are ignored
 	LinkIoU     float64 // fallback IoU linker for untracked detections (track_id 0)
 	LinkMaxGapF int     // max frame gap the fallback linker bridges
+	MinBoxArea  float64 // detections whose box covers less of the frame (w*h, normalised) are ignored
 }
 
 var DefaultFuse = FuseParams{MinFrames: 2, SoloScore: 0.75, MinScore: 0.25, LinkIoU: 0.3, LinkMaxGapF: 2}
@@ -54,6 +55,52 @@ type FuseInput struct {
 	Geom       []FrameGeom             // by frame index
 	Path       []View                  // smoothed view, by frame index
 	FrameT     []float64               // seconds, by frame index
+
+	loc map[locKey]located // optional Locate memo (offline sweep: params never change it)
+}
+
+type locKey struct {
+	frame      int
+	x, y, w, h float64
+}
+
+type located struct {
+	part string
+	side schema.Side
+	pos  *string
+	conf float64
+}
+
+func keyOf(d infer.Detection) locKey {
+	b := RectFrom(d.BBox)
+	return locKey{d.Frame, b.X, b.Y, b.W, b.H}
+}
+
+// MemoizeLocate precomputes Locate for every detection, so repeated Fuse calls
+// on the same input (parameter sweeps) skip the polygon work.
+func (in *FuseInput) MemoizeLocate() {
+	in.loc = make(map[locKey]located, len(in.Detections))
+	for _, d := range in.Detections {
+		if d.Frame >= 0 && d.Frame < len(in.FrameT) {
+			in.loc[keyOf(d)] = in.locate(d)
+		}
+	}
+}
+
+func (in *FuseInput) locate(d infer.Detection) located {
+	if l, ok := in.loc[keyOf(d)]; ok {
+		return l
+	}
+	v := Front
+	if d.Frame < len(in.Path) {
+		v = in.Path[d.Frame]
+	}
+	var g FrameGeom
+	if d.Frame < len(in.Geom) {
+		g = in.Geom[d.Frame]
+	}
+	part, side, pos, pc := Locate(RectFrom(d.BBox), in.Parts[d.Frame], g, v)
+	return located{part, side, pos, pc}
 }
 
 // Fuse groups detections into tracks, applies the persistence filter, and
@@ -61,7 +108,7 @@ type FuseInput struct {
 func Fuse(in FuseInput, p FuseParams) []TrackCandidate {
 	dets := make([]infer.Detection, 0, len(in.Detections))
 	for _, d := range in.Detections {
-		if d.Score >= p.MinScore && d.Frame >= 0 && d.Frame < len(in.FrameT) {
+		if d.Score >= p.MinScore && d.Frame >= 0 && d.Frame < len(in.FrameT) && RectFrom(d.BBox).Area() >= p.MinBoxArea {
 			dets = append(dets, d)
 		}
 	}
@@ -91,16 +138,9 @@ func Fuse(in FuseInput, p FuseParams) []TrackCandidate {
 		bestArea := -1.0
 		for _, d := range tr {
 			box := RectFrom(d.BBox)
-			v := Front
-			if d.Frame < len(in.Path) {
-				v = in.Path[d.Frame]
-			}
-			var g FrameGeom
-			if d.Frame < len(in.Geom) {
-				g = in.Geom[d.Frame]
-			}
-			part, side, pos, pc := Locate(box, in.Parts[d.Frame], g, v)
-			k := key{part, side}
+			l := in.locate(d)
+			pos, pc := l.pos, l.conf
+			k := key{l.part, l.side}
 			w := d.Score * (0.5 + pc)
 			votes[k] += w
 			pconf[k] = math.Max(pconf[k], pc)

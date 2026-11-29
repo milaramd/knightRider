@@ -308,20 +308,26 @@ func treadZoneFrom(image, hint string, f h26TreadFrame, z h26Zone) (TreadZone, b
 
 // ---- L5: damage ----
 
+// DamageConfidence is the confidence actually sent to /damage/image for a
+// requested minScore: the floor (h26DamageMinConf unless RODI_HACK26_DAMAGE_MIN
+// overrides it) or minScore, whichever is higher. Our fuser then keeps only
+// boxes seen on several frames.
+func (h *Hack26) DamageConfidence(minScore float64) float64 {
+	floor := h26DamageMinConf
+	if h.DamageMin > 0 {
+		floor = h.DamageMin
+	}
+	return max(minScore, floor)
+}
+
 // DamageDetect posts every frame to /api/v1/damage/image (raw body) and returns
 // the detections in worker form. It has no views or car-part masks: the router
 // asks our worker for those (see Client.DamageDetect).
 func (h *Hack26) DamageDetect(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
 	res := make([]*h26Damage, len(frames))
 	skip := make([]string, len(frames))
-	// Floor: h26DamageMinConf unless RODI_HACK26_DAMAGE_MIN overrides it; our fuser
-	// then keeps only boxes seen on several frames.
-	floor := h26DamageMinConf
-	if h.DamageMin > 0 {
-		floor = h.DamageMin
-	}
 	q := url.Values{"include_evidence": {"false"},
-		"confidence": {strconv.FormatFloat(max(meta.MinScore, floor), 'f', -1, 64)}}
+		"confidence": {strconv.FormatFloat(h.DamageConfidence(meta.MinScore), 'f', -1, 64)}}
 	err := h.each(ctx, len(frames), func(ctx context.Context, i int) error {
 		p, warn, err := prepImage(frames[i], limDamage)
 		if err != nil || p == nil {

@@ -12,6 +12,9 @@
 //	rodi-l5 finalize out/l5/a.json [b.json...]            renumber + labels + summary, rewritten in place
 //	rodi-l5 views   testdata/l5/cues/jordi.cues.json      print the sector track
 //	rodi-l5 simulate --pred out/l5 --gt testdata/l5       simulated tap-review from GT (see below)
+//	rodi-l5 sweep   --cache DIR --gt testdata/l5 [--objective recall|f1] [--min-precision 0.24] [--max-fpm 6]
+//	                                                     offline YOLO fusion grid + leave-one-video-out selection
+//	                                                     (DIR from RODI_YOLO_DUMP_DIR=DIR rodi-l5 run --proposer yolo)
 package main
 
 import (
@@ -30,7 +33,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|finalize|views|simulate> ... (see source header)")
+	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|finalize|views|simulate|sweep> ... (see source header)")
 	os.Exit(2)
 }
 
@@ -54,6 +57,8 @@ func main() {
 		err = cmdViews(os.Args[2:])
 	case "simulate":
 		err = cmdSimulate(os.Args[2:])
+	case "sweep":
+		err = cmdSweep(os.Args[2:])
 	default:
 		usage()
 	}
