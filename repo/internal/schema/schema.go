@@ -314,6 +314,9 @@ type Damage struct {
 	Evidence      *Evidence     `json:"evidence,omitempty"`
 	Diagram       *DiagramPoint `json:"diagram,omitempty"`
 	GroupID       *string       `json:"group_id"`
+	// ClientID is the idempotency key of a damage added by hand on the device
+	// (generated there, sent with the POST): a retried POST returns the stored row.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // Intake is rodi.intake.v1.

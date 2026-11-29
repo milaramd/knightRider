@@ -37,12 +37,12 @@ func TestReviewEditsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ai, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "DOOR_FRONT", Side: schema.Left, Type: schema.Scratch,
+	ai, _, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "DOOR_FRONT", Side: schema.Left, Type: schema.Scratch,
 		Source: "AI", Evidence: &schema.Evidence{FrameTS: 2, OverviewPath: "f.jpg"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	man, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "HOOD", Side: schema.Center, Type: schema.Dent,
+	man, _, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "HOOD", Side: schema.Center, Type: schema.Dent,
 		Source: "MANUAL", Status: schema.Confirmed, Confidence: 1,
 		Evidence: &schema.Evidence{MediaURL: "/api/v1/blobs/a.jpg"}})
 	if err != nil {
@@ -100,6 +100,63 @@ func TestReviewEditsRoundTrip(t *testing.T) {
 	}
 }
 
+// Integration test: a hand-added damage POSTed twice with the same client_id
+// is stored once, and every review write moves review_at past the frozen
+// INTAKE's time.
+func TestAddDamageClientIDAndReviewAt(t *testing.T) {
+	pg := testPG(t)
+	ctx := context.Background()
+	in, err := pg.CreateInspection(ctx, NewInspection{Plate: "client id test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := schema.Damage{Part: "DOOR_FRONT", Side: schema.Left, Type: schema.Dent, Source: "MANUAL",
+		Status: schema.Confirmed, ClientID: "k-1"}
+	id1, created1, err := pg.AddDamage(ctx, in.ID, d)
+	if err != nil || !created1 {
+		t.Fatalf("first: %v %v", created1, err)
+	}
+	id2, created2, err := pg.AddDamage(ctx, in.ID, d)
+	if err != nil || created2 || id2 != id1 {
+		t.Fatalf("retry: %s %v %v, want %s not created", id2, created2, err, id1)
+	}
+	// The same key on another inspection is another damage.
+	other, err := pg.CreateInspection(ctx, NewInspection{Plate: "client id test 2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id3, created3, err := pg.AddDamage(ctx, other.ID, d); err != nil || !created3 || id3 == id1 {
+		t.Errorf("other inspection: %s %v %v", id3, created3, err)
+	}
+	agg, err := pg.GetAggregate(ctx, in.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agg.Damages) != 1 || agg.ReviewAt == nil || agg.IntakeAt != nil {
+		t.Fatalf("aggregate: %d damages, review_at %v, intake_at %v", len(agg.Damages), agg.ReviewAt, agg.IntakeAt)
+	}
+	got, _ := pg.GetDamage(ctx, in.ID, id1)
+	if got.ClientID != "k-1" {
+		t.Errorf("client_id not read back: %+v", got)
+	}
+
+	if _, err := pg.SaveReport(ctx, in.ID, "INTAKE", map[string]any{"schema": "rodi.intake.v1"}); err != nil {
+		t.Fatal(err)
+	}
+	agg, _ = pg.GetAggregate(ctx, in.ID)
+	if agg.IntakeAt == nil || agg.IntakeAt.Before(*agg.ReviewAt) {
+		t.Fatalf("frozen after the review: intake_at %v review_at %v", agg.IntakeAt, agg.ReviewAt)
+	}
+	rej := schema.Rejected
+	if err := pg.PatchDamage(ctx, in.ID, id1, DamagePatch{Status: &rej}); err != nil {
+		t.Fatal(err)
+	}
+	agg, _ = pg.GetAggregate(ctx, in.ID)
+	if !agg.IntakeAt.Before(*agg.ReviewAt) {
+		t.Errorf("an edit after freezing must move review_at past it: intake_at %v review_at %v", agg.IntakeAt, agg.ReviewAt)
+	}
+}
+
 // Integration test: a check-out points at a check-in of the same car, the
 // vehicle lookup lists both with their counts, and storing COMPARE ends it.
 func TestCheckoutLookup(t *testing.T) {
@@ -110,7 +167,7 @@ func TestCheckoutLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pg.AddDamage(ctx, ci.ID, schema.Damage{Part: "ROOF", Source: "MANUAL", Status: schema.Confirmed}); err != nil {
+	if _, _, err := pg.AddDamage(ctx, ci.ID, schema.Damage{Part: "ROOF", Source: "MANUAL", Status: schema.Confirmed}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pg.SaveReport(ctx, ci.ID, "ANALYSIS", map[string]any{"x": 1}); err != nil {

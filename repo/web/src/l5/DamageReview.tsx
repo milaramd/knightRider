@@ -7,7 +7,7 @@ import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
 import { counts, missingEvidence, reconcile, reduce, type Action } from "./review";
-import { draftToSend, serverIntake, syncOps, unsynced } from "./sync";
+import { draftToSend, newClientId, serverIntake, syncOps, unsynced } from "./sync";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
@@ -44,6 +44,7 @@ export function DamageReview() {
   const [now, setNow] = useState(0);
   const cap = useCapture();
   const [videoBusy, setVideoBusy] = useState(false);
+  const [checkout, setCheckout] = useState(false); // a check-out's review (DB inspections)
   // Latest review state (acts compute the next state from it to know what to send) and the
   // damages whose POST is on its way (not sent twice).
   const latest = useRef<Intake | null>(null);
@@ -65,12 +66,18 @@ export function DamageReview() {
         else {
           posting.current.add(o.n);
           try {
+            // Idempotent by client_id: a retry of a POST already stored returns that row.
             const stored = await api.addDamage(id, o.damage);
-            dispatch({ kind: "stored", n: o.n, id: stored.id! });
+            const got: Action = { kind: "stored", n: o.n, id: stored.id!, client_id: o.damage.client_id };
+            dispatch(got);
+            // The review may be gone by now (flow arrow, tab bar): put the id in the saved draft
+            // too, so it never holds this damage id-less once the server has it.
+            const saved = got.client_id ? draft.load(id) : null;
+            if (saved) draft.save(reduce(saved, got));
             // Edited while the POST was on its way: send the difference too.
-            const now = latest.current?.damages.find((d) => d.n === o.n);
+            const now = latest.current?.damages.find((d) => (o.damage.client_id ? d.client_id === o.damage.client_id : d.n === o.n));
             if (latest.current && now) {
-              latest.current = reduce(latest.current, { kind: "stored", n: o.n, id: stored.id! });
+              latest.current = reduce(latest.current, got);
               const later = syncOps({ ...next, damages: [{ ...o.damage, id: stored.id }] },
                 { ...next, damages: [{ ...now, id: stored.id }] }).filter((x) => x.op === "patch");
               for (const x of later) if (x.op === "patch") await api.patchDamage(id, x.damageId, x.patch);
@@ -116,6 +123,7 @@ export function DamageReview() {
       const saved = draft.load(id);
       api.getInspection(id).then(
         (agg) => {
+          setCheckout(agg.kind === "CHECKOUT");
           const server = serverIntake(id, agg);
           const local = draftToSend(id, saved);
           if (!local) {
@@ -311,7 +319,8 @@ export function DamageReview() {
             Reiniciar
           </button>
         )}
-        <Link className="btn btn--lg btn--plain" to="/l5/comparar">Entrada vs salida</Link>
+        {/* A check-out compares with its own check-in; elsewhere the demo picks two videos. */}
+        <Link className="btn btn--lg btn--plain" to={id && checkout ? `/i/${id}/comparar` : "/l5/comparar"}>Entrada vs salida</Link>
       </div>
 
       {intro && !adding && (
@@ -331,7 +340,7 @@ export function DamageReview() {
             // A photo is required unless the damage video or the tapped keyframe covers it. Inspections upload it;
             // the /l5 demo has no inspection, so it stays a local blob URL.
             const media_url = !file ? undefined : id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
-            act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap, media_url });
+            act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap, media_url, client_id: newClientId() });
             setAdding(null);
             setIntro(false);
           }}

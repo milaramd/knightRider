@@ -50,11 +50,11 @@ func writeCode(w http.ResponseWriter, status int, code string, err error) {
 }
 
 // reviewedIntake is the inspection's damage record for the comparison: the
-// frozen reviewed sheet (INTAKE) when there is one, otherwise the walk-around
-// analysis with the stored review rows (REJECTED left out). nil: no
-// walk-around analysed and no damage recorded yet.
+// frozen reviewed sheet (INTAKE) while it is current, otherwise the
+// walk-around analysis with the stored review rows (REJECTED left out). nil:
+// no walk-around analysed and no damage recorded yet.
 func reviewedIntake(agg *store.Aggregate) (*schema.Intake, error) {
-	if b, ok := agg.Reports["INTAKE"]; ok {
+	if b, ok := agg.Reports["INTAKE"]; ok && intakeCurrent(agg) {
 		var in schema.Intake
 		if err := json.Unmarshal(b, &in); err != nil {
 			return nil, err
@@ -69,6 +69,20 @@ func reviewedIntake(agg *store.Aggregate) (*schema.Intake, error) {
 	}
 	fresh, _, err := intakeForFinalize(agg, nil)
 	return fresh, err
+}
+
+// intakeCurrent: the frozen INTAKE still is the review. It is not when the
+// stored review changed after it was frozen (the receptionist went back to the
+// review after Deliver, or a re-analysis replaced the proposals): the DB rows
+// are then newer than the sheet. Without a stored review (no rows, video or
+// analysis) the frozen sheet is all there is. A frozen sheet can hold more than
+// the rows (a device draft whose edits never reached the server was sent at
+// finalize), so it is kept while nothing changed since.
+func intakeCurrent(agg *store.Aggregate) bool {
+	if len(agg.Damages) == 0 && agg.DamageVideo == nil && agg.Reports["ANALYSIS"] == nil {
+		return true
+	}
+	return agg.IntakeAt != nil && (agg.ReviewAt == nil || !agg.IntakeAt.Before(*agg.ReviewAt))
 }
 
 // GET /api/v1/inspections/{id}/compare: check-out {id} against its check-in.

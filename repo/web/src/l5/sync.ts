@@ -7,6 +7,16 @@
 import type { Damage, DamagePatch } from "../api/types";
 import type { Intake } from "./types";
 
+/** Idempotency key of a hand-added damage (made once, when it is added; sent with the POST).
+ *  crypto.randomUUID needs a secure context, which a phone on the LAN over http is not. */
+export function newClientId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch { /* insecure context */ }
+  const r = () => Math.random().toString(36).slice(2, 10);
+  return `${Date.now().toString(36)}-${r()}-${r()}`;
+}
+
 /** The fields of `after` that differ from `before`, as a PATCH body (null: nothing changed). */
 export function damagePatch(before: Damage, after: Damage): DamagePatch | null {
   const p: DamagePatch = {};

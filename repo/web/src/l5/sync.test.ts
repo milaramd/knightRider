@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Damage } from "../api/types";
-import { reduce } from "./review";
-import { damagePatch, draftToSend, serverIntake, syncOps, unsynced } from "./sync";
+import { reconcile, reduce } from "./review";
+import { damagePatch, draftToSend, newClientId, serverIntake, syncOps, unsynced } from "./sync";
 import type { Intake } from "./types";
 
 const dmg = (n: number, extra: Partial<Damage> = {}): Damage => ({
@@ -100,5 +100,52 @@ describe("draftToSend", () => {
     expect(draftToSend("i1", synced)).toBe(synced);
     unsynced.clear("i1");
     expect(draftToSend("i1", synced)).toBeNull();
+  });
+});
+
+describe("hand-added damage idempotency (client_id)", () => {
+  const add = (s: Intake, client_id: string) =>
+    reduce(s, { kind: "add", zone: { part: "DOOR_FRONT", side: "LEFT", position: "" }, type: "DENT", t: 0, media_url: "/b/x.jpg", client_id });
+
+  it("keeps the caller's client_id on the damage and in its POST", () => {
+    const s = add(intake([]), "k1");
+    expect(s.damages[0].client_id).toBe("k1");
+    const [op] = syncOps(intake([]), s);
+    expect(op.op === "add" && op.damage.client_id).toBe("k1");
+  });
+
+  it("a stored answer finds the damage by client_id even after renumbering", () => {
+    const s = add(intake([dmg(1)]), "k1"); // n 2
+    const renumbered = { ...s, damages: [{ ...s.damages[1], n: 1 }] };
+    const out = reduce(renumbered, { kind: "stored", n: 2, id: "srv", client_id: "k1" });
+    expect(out.damages[0].id).toBe("srv");
+  });
+
+  it("left the review before the POST answered: reopening maps the draft damage to the stored row, no second POST", () => {
+    const draft = add(intake([dmg(1)]), "k1"); // id-less on the device
+    const rows = [dmg(1), dmg(2, { source: "MANUAL", status: "CONFIRMED", client_id: "k1", id: "srv" })];
+    const merged = reconcile(draft, rows);
+    expect(merged.damages.map((d) => d.id)).toEqual(["d1", "srv"]);
+    // Pushing the merged draft against the server: nothing to add.
+    expect(syncOps(intake(rows), merged).filter((o) => o.op === "add")).toEqual([]);
+  });
+
+  it("a draft damage whose POST never got through stays and is POSTed again with the same key", () => {
+    const draft = add(intake([dmg(1)]), "k1");
+    const merged = reconcile(draft, [dmg(1)]);
+    const ops = syncOps(intake([dmg(1)]), merged);
+    expect(ops.map((o) => o.op === "add" && o.damage.client_id)).toEqual(["k1"]);
+  });
+
+  it("newClientId gives distinct keys, also without crypto.randomUUID (http on the LAN)", () => {
+    expect(newClientId()).not.toBe(newClientId());
+    vi.stubGlobal("crypto", {});
+    try {
+      const c = newClientId();
+      expect(c).not.toBe(newClientId());
+      expect(c.length).toBeLessThanOrEqual(64);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

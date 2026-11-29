@@ -471,3 +471,5 @@ button.list-item:disabled { opacity: .6; cursor: default; }
 .dialog-actions { justify-content: flex-end; --gap: var(--sp-3); }
 .receptionist-line { margin: var(--sp-3) 0 0; display: flex; align-items: center; gap: var(--sp-2); }
 .receptionist-change { min-height: 44px; }
+/* A small action inside an alert (L5 review "Reintentar" after a failed save): touch target ≥ 44px. */
+.alert .btn--sm { min-height: 44px; }

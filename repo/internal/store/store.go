@@ -71,6 +71,10 @@ type Aggregate struct {
 	DamageVideo *schema.DamageVideo        `json:"damage_video"`
 	Reports     map[string]json.RawMessage `json:"reports"`
 	Jobs        []map[string]any           `json:"jobs"`
+	// ReviewAt is the last change of the stored review (damages, damage video);
+	// IntakeAt when the latest INTAKE was frozen. nil: never / unknown.
+	ReviewAt *time.Time `json:"review_at,omitempty"`
+	IntakeAt *time.Time `json:"intake_at,omitempty"`
 }
 
 // ReportSummary is one row of GET /api/v1/reports (TS: ReportSummary).
@@ -166,7 +170,9 @@ type Store interface {
 	// manual entry or a better AUTO result was kept).
 	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) (bool, error)
 	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) (bool, error)
-	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error)
+	// AddDamage stores one damage; with a client_id already stored for the
+	// inspection it returns that row's id and created=false instead (idempotent POST).
+	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (id string, created bool, err error)
 	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE|ANALYSIS;
 	// ANALYSIS is the raw walk-around result, INTAKE only the reviewed/finalized sheet)
 	// and returns its version number. Old versions are kept (audit).
@@ -394,7 +400,7 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		rows.Close()
 	}
 	// Latest version of each report kind (L4 CUSTOMER, L5 ANALYSIS/INTAKE/COMPARE).
-	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data FROM reports
+	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data, created_at FROM reports
 		WHERE inspection_id = $1 ORDER BY kind, version DESC`, id)
 	if err != nil {
 		return nil, err
@@ -402,15 +408,19 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 	for rows.Next() {
 		var kind string
 		var data json.RawMessage
-		if err := rows.Scan(&kind, &data); err != nil {
+		var at time.Time
+		if err := rows.Scan(&kind, &data, &at); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		agg.Reports[kind] = data
+		if kind == "INTAKE" {
+			agg.IntakeAt = &at
+		}
 	}
 	rows.Close()
 	var dv []byte
-	if err := s.Pool.QueryRow(ctx, `SELECT damage_video FROM inspections WHERE id = $1`, id).Scan(&dv); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT damage_video, review_at FROM inspections WHERE id = $1`, id).Scan(&dv, &agg.ReviewAt); err != nil {
 		return nil, err
 	}
 	if len(dv) > 0 {

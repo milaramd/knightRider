@@ -9,6 +9,7 @@ import "../report/report.css";
 import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts";
 import { draft as reviewDraft } from "../l5/api";
 import { draftToSend } from "../l5/sync";
+import { deliverFingerprint } from "../fingerprint";
 
 /**
  * Step 6: freeze the customer report and hand it over.
@@ -26,15 +27,11 @@ const load = (id: string): Frozen | null => {
   const r = getDraft(id)?.report;
   return r && typeof r.token === "string" ? r : null;
 };
-/** What the customer report is built from. If the receptionist went back with the flow arrows
- *  and changed any of it (plate, photos, manual values), the frozen report is regenerated. */
-const fingerprint = (a: InspectionAggregate) =>
-  JSON.stringify([
-    a.plate,
-    a.media.map((m) => m.id).sort(),
-    Object.entries(a.tyres).sort().map(([p, t]) => [p, t?.normalized, t?.dot_week, t?.dot_year, t?.source]),
-    Object.entries(a.tread).sort().map(([p, t]) => [p, t?.inner_mm, t?.center_mm, t?.outer_mm, t?.method]),
-  ]);
+/** What the customer report and the intake sheet are built from (plate, photos, manual values,
+ *  the damage review). If the receptionist went back with the flow arrows and changed any of it,
+ *  both are frozen again. */
+const fingerprint = (id: string) => (a: InspectionAggregate) =>
+  deliverFingerprint(a, draftToSend(id, reviewDraft.load(id)));
 const save = (id: string, f: Frozen) => {
   patchDraft(id, { report: f });
 };
@@ -52,7 +49,7 @@ export function Deliver() {
   const finalize = useCallback((fp?: string) => {
     setError(null);
     setBusy(true);
-    const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint, () => undefined);
+    const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint(id), () => undefined);
     Promise.all([api.finalize(id, draftToSend(id, reviewDraft.load(id)) ?? undefined), fpNow])
       .then(([f, fp]) => {
         setReport(f.report);
@@ -71,7 +68,7 @@ export function Deliver() {
     const demo = id.startsWith("demo-");
     const frozen = demo ? { token: id, url: `${window.location.origin}/r/${id}`, version: null } : load(id);
     if (!frozen) return finalize();
-    const current: Promise<string | undefined> = demo ? Promise.resolve(undefined) : api.getInspection(id).then(fingerprint, () => undefined);
+    const current: Promise<string | undefined> = demo ? Promise.resolve(undefined) : api.getInspection(id).then(fingerprint(id), () => undefined);
     current
       .then((fp) => {
         // Data changed since the report was frozen: new version. Old entries (no fp) are kept.

@@ -62,6 +62,8 @@ func checkDamage(z *schema.ZoneCatalog, part *string, side *schema.Side, typ *sc
 // hand. Source is always MANUAL, status defaults to CONFIRMED (she saw it);
 // zone label and description are filled from the catalog when missing, and
 // the diagram point from the part anchor unless the tap gave one.
+// Idempotent by client_id (the device's key for the damage): a repeated POST
+// with a client_id already stored answers 200 with that row and inserts nothing.
 func (s *Server) addDamage(w http.ResponseWriter, r *http.Request) {
 	var d schema.Damage
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&d); err != nil {
@@ -81,6 +83,10 @@ func (s *Server) addDamage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := checkDamage(z, &d.Part, &d.Side, &d.Type); err != nil {
 		writeErr(w, 422, err)
+		return
+	}
+	if len(d.ClientID) > 64 {
+		writeErr(w, 422, errors.New("client_id: at most 64 characters"))
 		return
 	}
 	if d.Status == "" {
@@ -114,7 +120,7 @@ func (s *Server) addDamage(w http.ResponseWriter, r *http.Request) {
 	if d.Evidence != nil && d.Evidence.FrameTS == 0 {
 		d.Evidence.FrameTS = d.TStartS
 	}
-	did, err := s.Store.AddDamage(r.Context(), id, d)
+	did, created, err := s.Store.AddDamage(r.Context(), id, d)
 	if err != nil {
 		s.storeErr(w, err)
 		return
@@ -122,6 +128,10 @@ func (s *Server) addDamage(w http.ResponseWriter, r *http.Request) {
 	stored, err := s.Store.GetDamage(r.Context(), id, did)
 	if err != nil {
 		s.storeErr(w, err)
+		return
+	}
+	if !created { // a retry of a POST already stored (same client_id): nothing new
+		writeJSON(w, 200, stored)
 		return
 	}
 	s.emit(r.Context(), id, events.DamageProposed, stored)

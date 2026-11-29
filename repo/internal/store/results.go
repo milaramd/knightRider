@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"time"
 
@@ -88,18 +89,38 @@ func mm1(v *float64) *float64 {
 }
 
 // AddDamage appends one damage with the next sheet number and returns its id.
-func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
+// A damage whose client_id is already stored for the inspection is not inserted
+// again: the stored row's id comes back with created false (idempotent retry).
+func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, bool, error) {
 	tx, err := s.lockDamages(ctx, inspectionID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer tx.Rollback(ctx)
+	if d.ClientID != "" {
+		var id string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM damages WHERE inspection_id=$1 AND client_id=$2`,
+			inspectionID, d.ClientID).Scan(&id)
+		if err == nil {
+			return id, false, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return "", false, err
+		}
+	}
 	id, err := insertDamage(ctx, tx, inspectionID, d)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	return id, tx.Commit(ctx)
+	if _, err := tx.Exec(ctx, touchReview, inspectionID); err != nil {
+		return "", false, err
+	}
+	return id, true, tx.Commit(ctx)
 }
+
+// touchReview records a change of the stored review (inspections.review_at):
+// a frozen INTAKE older than it no longer is the review.
+const touchReview = `UPDATE inspections SET review_at = clock_timestamp() WHERE id::text = $1`
 
 // lockDamages opens a transaction holding the inspection's damage-number lock.
 func (s *PG) lockDamages(ctx context.Context, inspectionID string) (pgx.Tx, error) {
@@ -154,13 +175,13 @@ func insertDamage(ctx context.Context, tx pgx.Tx, inspectionID string, d schema.
 	err := tx.QueryRow(ctx, `
 		INSERT INTO damages (inspection_id, seq, part, side, position, type, description_es, severity,
 		                     confidence, status, source, t_start_ms, t_end_ms, bbox, diag_x, diag_y,
-		                     group_id, evidence, zone_label_es, updated_by)
+		                     group_id, evidence, zone_label_es, updated_by, client_id)
 		VALUES ($1, coalesce((SELECT max(seq) FROM damages WHERE inspection_id=$1), 0) + 1,
 		        $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-		        CASE WHEN $10 = 'MANUAL' THEN 'receptionist' ELSE 'system' END)
+		        CASE WHEN $10 = 'MANUAL' THEN 'receptionist' ELSE 'system' END, nullif($19, ''))
 		RETURNING id::text`,
 		inspectionID, part, side, d.Position, typ, d.DescriptionES, d.Severity, d.Confidence, status, src,
-		ms(d.TStartS), ms(d.TEndS), nullJSON(bbox), dx, dy, d.GroupID, nullJSON(ev), d.ZoneLabelES).Scan(&id)
+		ms(d.TStartS), ms(d.TEndS), nullJSON(bbox), dx, dy, d.GroupID, nullJSON(ev), d.ZoneLabelES, d.ClientID).Scan(&id)
 	return id, err
 }
 
@@ -216,6 +237,9 @@ next:
 		if ids[i], err = insertDamage(ctx, tx, inspectionID, d); err != nil {
 			return nil, err
 		}
+	}
+	if _, err := tx.Exec(ctx, touchReview, inspectionID); err != nil {
+		return nil, err
 	}
 	return ids, tx.Commit(ctx)
 }
@@ -286,7 +310,8 @@ func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p D
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return nil
+	_, err = s.Pool.Exec(ctx, touchReview, inspectionID)
+	return err
 }
 
 // GetDamage reads one damage back as a rodi.intake.v1 damage (ErrNotFound if
@@ -322,7 +347,8 @@ func (s *PG) damagesOf(ctx context.Context, inspectionID string) ([]json.RawMess
 func (s *PG) queryDamages(ctx context.Context, where string, args ...any) ([]schema.Damage, error) {
 	rows, err := s.Pool.Query(ctx, `
 		SELECT seq, id::text, part, side, position, zone_label_es, type, description_es, severity,
-		       confidence, status, source, t_start_ms, t_end_ms, evidence, diag_x, diag_y, group_id
+		       confidence, status, source, t_start_ms, t_end_ms, evidence, diag_x, diag_y, group_id,
+		       coalesce(client_id, '')
 		FROM damages WHERE `+where+` ORDER BY seq`, args...)
 	if err != nil {
 		return nil, err
@@ -334,7 +360,7 @@ func (s *PG) queryDamages(ctx context.Context, where string, args ...any) ([]sch
 		var ev []byte
 		var dx, dy *float64
 		if err := r.Scan(&d.N, &d.ID, &d.Part, &side, &d.Position, &d.ZoneLabelES, &typ, &d.DescriptionES,
-			&d.Severity, &d.Confidence, &status, &d.Source, &t0, &t1, &ev, &dx, &dy, &d.GroupID); err != nil {
+			&d.Severity, &d.Confidence, &status, &d.Source, &t0, &t1, &ev, &dx, &dy, &d.GroupID, &d.ClientID); err != nil {
 			return d, err
 		}
 		d.Side, d.Type, d.Status = schema.Side(side), schema.DamageType(typ), schema.DamageStatus(status)
@@ -368,7 +394,7 @@ func (s *PG) SetDamageVideo(ctx context.Context, inspectionID string, v *schema.
 			return err
 		}
 	}
-	tag, err := s.Pool.Exec(ctx, `UPDATE inspections SET damage_video=$2 WHERE id::text=$1`, inspectionID, nullJSON(b))
+	tag, err := s.Pool.Exec(ctx, `UPDATE inspections SET damage_video=$2, review_at=clock_timestamp() WHERE id::text=$1`, inspectionID, nullJSON(b))
 	if err != nil {
 		return err
 	}

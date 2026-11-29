@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/marcel/rodi-vision/internal/events"
@@ -22,13 +23,20 @@ type reviewStore struct {
 	patches []store.DamagePatch
 }
 
-func (r *reviewStore) AddDamage(_ context.Context, _ string, d schema.Damage) (string, error) {
+func (r *reviewStore) AddDamage(_ context.Context, _ string, d schema.Damage) (string, bool, error) {
+	if d.ClientID != "" {
+		for _, x := range r.damages {
+			if x.ClientID == d.ClientID {
+				return x.ID, false, nil
+			}
+		}
+	}
 	d.ID, d.N = fmt.Sprintf("d%d", len(r.damages)+1), len(r.damages)+1
 	if d.Status == "" {
 		d.Status = schema.Pending
 	}
 	r.damages = append(r.damages, d)
-	return d.ID, nil
+	return d.ID, true, nil
 }
 func (r *reviewStore) GetDamage(_ context.Context, _, id string) (*schema.Damage, error) {
 	for i := range r.damages {
@@ -140,6 +148,35 @@ func TestAddDamage(t *testing.T) {
 	}
 	if resp, _ := send(t, "POST", ts.URL+"/api/v1/inspections/nope/damages", map[string]any{"part": "BONNET"}); resp.StatusCode != 404 {
 		t.Errorf("unknown inspection -> %d", resp.StatusCode)
+	}
+}
+
+// A POST retried with the same client_id (response lost, review left before it
+// answered) returns the stored row: one damage, one damage.proposed.
+func TestAddDamageIdempotent(t *testing.T) {
+	ts, rs, ch := reviewServer(t)
+	url := ts.URL + "/api/v1/inspections/" + rs.agg.ID + "/damages"
+	body := map[string]any{"part": "DOOR_FRONT", "side": "LEFT", "type": "DENT", "client_id": "c-123"}
+	resp, first := send(t, "POST", url, body)
+	if resp.StatusCode != 201 || first["client_id"] != "c-123" {
+		t.Fatalf("first POST: %d %v", resp.StatusCode, first)
+	}
+	resp, again := send(t, "POST", url, body)
+	if resp.StatusCode != 200 || again["id"] != first["id"] {
+		t.Errorf("retry: %d %v, want 200 with id %v", resp.StatusCode, again, first["id"])
+	}
+	if len(rs.damages) != 1 {
+		t.Errorf("stored %d damages, want 1", len(rs.damages))
+	}
+	if ev := drain(ch)[events.DamageProposed]; len(ev) != 1 {
+		t.Errorf("damage.proposed %d times, want 1", len(ev))
+	}
+	// Another key is another damage; an oversized key is refused.
+	if resp, _ := send(t, "POST", url, map[string]any{"part": "DOOR_FRONT", "client_id": "c-456"}); resp.StatusCode != 201 || len(rs.damages) != 2 {
+		t.Errorf("other key: %d, %d damages", resp.StatusCode, len(rs.damages))
+	}
+	if resp, _ := send(t, "POST", url, map[string]any{"part": "DOOR_FRONT", "client_id": strings.Repeat("x", 65)}); resp.StatusCode != 422 {
+		t.Errorf("long key -> %d, want 422", resp.StatusCode)
 	}
 }
 

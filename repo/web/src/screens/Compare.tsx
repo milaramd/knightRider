@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, subscribe } from "../api/client";
+import { walkaroundFailed, walkaroundIds } from "../checkout";
 import { l5api, draft } from "../l5/api";
 import type { Compare as CompareT, CompareItem, Intake, VideoEntry, View } from "../l5/types";
 import { VIEW_ES } from "../l5/types";
@@ -36,13 +37,17 @@ function StoredCompare({ id }: { id: string }) {
   const [err, setErr] = useState<{ code?: string; message: string } | null>(null);
   const [busy, setBusy] = useState(true);
   const [walking, setWalking] = useState(false); // a check-out video exists but is not analysed yet
+  const [failed, setFailed] = useState(false); // ...and its analysis failed: record it again
+  const walks = useRef<string[]>([]);
 
   const load = useCallback(async () => {
     setBusy(true);
     setErr(null);
     try {
       const co = await api.getInspection(id);
-      setWalking(co.media.some((m) => m.kind === "WALKAROUND"));
+      walks.current = walkaroundIds(co);
+      setWalking(walks.current.length > 0);
+      setFailed(walkaroundFailed(co));
       setRes(await api.compareInspection(id));
       const ci = co.checkin_id ? await api.getInspection(co.checkin_id) : null;
       const a = ci && recordOf(ci), b = recordOf(co);
@@ -58,11 +63,18 @@ function StoredCompare({ id }: { id: string }) {
   useEffect(() => {
     void load();
   }, [load]);
-  // The analysis finishing (or a review edit) makes a new comparison.
+  // The analysis finishing (or a review edit) makes a new comparison; its failure ends the wait.
   useEffect(() => {
     if (err?.code !== "NO_WALKAROUND") return;
-    return subscribe(id, { "intake.ready": () => void load() });
+    return subscribe(id, {
+      "intake.ready": () => void load(),
+      "job.failed": (d) => {
+        const mid = (d as { media_id?: string }).media_id;
+        if (mid && mid === walks.current[walks.current.length - 1]) setFailed(true);
+      },
+    });
   }, [err?.code, id, load]);
+  const waiting = err?.code === "NO_WALKAROUND" && walking && !failed;
 
   return (
     <section className="l5">
@@ -71,14 +83,20 @@ function StoredCompare({ id }: { id: string }) {
         <h2>Entrada vs salida</h2>
       </div>
       {busy && !res && !err && <div className="glass card card--sm row"><span className="spinner" /> Comparando con la entrada…</div>}
-      {err && (
-        <Alert type={err.code === "NO_WALKAROUND" ? "info" : "warning"} title={err.code === "NO_WALKAROUND" && walking ? "Buscando daños en el vídeo…" : undefined}>
+      {err && err.code === "NO_WALKAROUND" && walking && failed ? (
+        <Alert type="danger" title="No se pudo analizar el vídeo de salida">
+          Vuelve a grabar la vuelta del coche.
+        </Alert>
+      ) : err && (
+        <Alert type={err.code === "NO_WALKAROUND" ? "info" : "warning"} title={waiting ? "Buscando daños en el vídeo…" : undefined}>
           {err.message}
-          {err.code === "NO_WALKAROUND" && walking && " La comparación aparece aquí en cuanto termine."}
+          {waiting && " La comparación aparece aquí en cuanto termine."}
         </Alert>
       )}
-      {err?.code === "NO_WALKAROUND" && !walking && (
-        <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/vuelta`}><Icon name="video" /> Grabar la vuelta de salida</Link>
+      {err?.code === "NO_WALKAROUND" && !waiting && (
+        <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/vuelta`}>
+          <Icon name="video" /> {failed ? "Grabar otra vez la vuelta de salida" : "Grabar la vuelta de salida"}
+        </Link>
       )}
       {res && <CompareView res={res} pair={pair} />}
       <div className="footer-acts glass glass--float">

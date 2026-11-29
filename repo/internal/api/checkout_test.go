@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,6 +103,52 @@ func TestCompareInspection(t *testing.T) {
 	}
 	if len(cs.saved[coID]) != 1 || cs.aggs[coID].Reports["COMPARE"] == nil {
 		t.Error("COMPARE not stored")
+	}
+}
+
+// The check-in's frozen INTAKE is the record only while the stored review has
+// not changed since: a damage discarded (or added) in the review after Deliver
+// must not show up stale in the comparison.
+func TestReviewedIntakeFreshness(t *testing.T) {
+	ciID := "ci"
+	scratch := schema.Damage{ID: "x1", N: 1, Part: "DOOR_FRONT", Side: schema.Left, Type: schema.Scratch, Status: schema.Confirmed}
+	dent := schema.Damage{ID: "y2", N: 2, Part: "BUMPER_REAR", Side: schema.Center, Type: schema.Dent, Status: schema.Confirmed}
+	ci := aggWith(ciID, "CHECKIN", nil, scratch, dent) // rows: both
+	an, _ := json.Marshal(schema.NewIntake(ciID, "in.mp4"))
+	ci.Reports["ANALYSIS"] = an
+	sheet := schema.NewIntake(ciID, "in.mp4")
+	sheet.Damages = []schema.Damage{scratch} // frozen before the dent was added
+	b, _ := json.Marshal(sheet)
+	ci.Reports["INTAKE"] = b
+	frozen := time.Now()
+	ci.IntakeAt = &frozen
+
+	parts := func() string {
+		in, err := reviewedIntake(ci)
+		if err != nil || in == nil {
+			t.Fatalf("%v %v", in, err)
+		}
+		var p []string
+		for _, d := range in.Damages {
+			p = append(p, d.Part)
+		}
+		return strings.Join(p, " ")
+	}
+	before := frozen.Add(-time.Minute)
+	ci.ReviewAt = &before
+	if got := parts(); got != "DOOR_FRONT" {
+		t.Errorf("current sheet: %q, want the frozen one", got)
+	}
+	after := frozen.Add(time.Minute)
+	ci.ReviewAt = &after
+	if got := parts(); got != "DOOR_FRONT BUMPER_REAR" {
+		t.Errorf("review changed after freezing: %q, want the stored rows", got)
+	}
+	// Rejected in the review after Deliver: out of the record.
+	dent.Status = schema.Rejected
+	ci.Damages[1], _ = json.Marshal(dent)
+	if got := parts(); got != "DOOR_FRONT" {
+		t.Errorf("rejected after freezing: %q", got)
 	}
 }
 

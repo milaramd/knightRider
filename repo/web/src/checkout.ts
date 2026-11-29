@@ -1,7 +1,21 @@
 // Check-out: started from a finished check-in (Informes list), never from the check-in flow.
 // The receptionist only records the walk-around; the comparison is computed by the server.
 import { api } from "./api/client";
-import type { VehicleInspection } from "./api/types";
+import type { InspectionAggregate, VehicleInspection } from "./api/types";
+
+/** The check-out's walk-around videos (ids), oldest first. */
+export const walkaroundIds = (a: Pick<InspectionAggregate, "media">): string[] =>
+  a.media.filter((m) => m.kind === "WALKAROUND").map((m) => m.id);
+
+/** The analysis of the latest walk-around video failed for good: its newest job is "failed", so the
+ *  comparison will never come and the receptionist must record the walk-around again. */
+export function walkaroundFailed(a: Pick<InspectionAggregate, "media" | "jobs">): boolean {
+  const ids = walkaroundIds(a);
+  const last = ids[ids.length - 1];
+  if (!last) return false;
+  const jobs = (a.jobs ?? []).filter((j) => j.media_id === last).sort((x, y) => y.id - x.id);
+  return jobs[0]?.state === "failed";
+}
 
 /** Where an open check-out resumes: the comparison once the walk-around is analysed. */
 export function checkoutPath(c: { id: string; has_analysis?: boolean; has_walkaround?: boolean }): string {

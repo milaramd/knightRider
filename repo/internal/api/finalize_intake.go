@@ -28,8 +28,9 @@ import (
 //     edits it could not store), reconciled with the DB: a damage whose id is
 //     no longer stored (a re-analysis replaced the PENDING proposals) is
 //     dropped, stored damages the draft lacks are added (minus REJECTED),
-//     id-less damages (added by hand on the device, POST not yet stored) stay,
-//     and walk/video come from the latest raw analysis (report kind ANALYSIS)
+//     an id-less damage whose client_id is stored is that row (the POST was
+//     stored but its answer never reached the draft), other id-less damages
+//     (added by hand on the device, POST not yet stored) stay, and walk/video come from the latest raw analysis (report kind ANALYSIS)
 //     when there is one;
 //  2. the review stored in the DB: the damage rows (AI proposals as reviewed
 //     plus the receptionist's hand-added ones, minus REJECTED) and the
@@ -154,6 +155,7 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 func reconcileReviewed(agg *store.Aggregate, reviewed *schema.Intake) (*schema.Intake, error) {
 	out := *reviewed
 	rows := make(map[string]schema.Damage, len(agg.Damages))
+	byClient := map[string]string{} // client_id → stored id
 	order := make([]string, 0, len(agg.Damages))
 	for _, raw := range agg.Damages {
 		var d schema.Damage
@@ -163,11 +165,19 @@ func reconcileReviewed(agg *store.Aggregate, reviewed *schema.Intake) (*schema.I
 		if d.ID != "" {
 			rows[d.ID] = d
 			order = append(order, d.ID)
+			if d.ClientID != "" {
+				byClient[d.ClientID] = d.ID
+			}
 		}
 	}
 	seen := map[string]bool{}
 	out.Damages = make([]schema.Damage, 0, len(reviewed.Damages)+len(order))
 	for _, d := range reviewed.Damages {
+		if d.ID == "" && d.ClientID != "" {
+			// Added by hand on the device and stored, but the POST's answer never
+			// reached the draft: it is that row, not a new damage.
+			d.ID = byClient[d.ClientID]
+		}
 		if d.ID != "" {
 			if _, ok := rows[d.ID]; !ok || seen[d.ID] {
 				continue // deleted by a re-analysis (or listed twice): stale

@@ -66,6 +66,9 @@ export interface Damage {
   evidence?: { frame_t_s: number; overview_path?: string; crop_path?: string; bbox?: number[]; media_url?: string };
   diagram?: { x: number; y: number };
   group_id: string | null;
+  /** Idempotency key of a damage added by hand on this device (sent with the POST; a retry
+   *  returns the stored row instead of a second damage). */
+  client_id?: string;
 }
 
 export interface Inspection {
