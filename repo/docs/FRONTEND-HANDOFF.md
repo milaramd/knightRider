@@ -107,22 +107,23 @@ interface CaptureProvider {
     - Without a body and without stored damages, no intake is created. The server never invents an empty "sin daños" sheet.
   - `GET /inspections/{id}/report(.html|.pdf)`.
   - `GET /inspections/{id}/intake(.html|.pdf)`: staff only, 404 until finalize has frozen an intake. The PDF needs Gotenberg (503 otherwise; use the HTML + browser print).
-  - `GET /inspections/{id}/compare`: still 501.
+  - `GET /inspections/{id}/compare`: compares this inspection with the check-in of the same vehicle (check-out flow).
   - L5 no-DB helpers: `GET /l5/videos`, `GET /l5/files/{path}`, `POST /l5/finalize`, `POST /l5/sheet`, `POST /l5/compare` (see `src/l5/api.ts`).
   - `POST /report/render?format=json|html|pdf`: stateless L4 render of a `rodi.report-input.v1` body.
   - `GET /public/{token}/report.html|.pdf`: the RODI-style printable document behind the customer page.
   - `GET /public/{token}`: what the customer page reads.
   - `GET /vehicles/{plate}/inspections`: find the check-in when doing a check-out.
+  - `POST /plate/read`: stateless plate OCR (no DB).
+  - `GET /calib/*`, `POST /calib/*`: staff calibration bench session (`/calibracion`), not part of the check-in flow.
   - `POST /decode/tyre {text}`: L1 live decode while the receptionist types a code by hand.
   - `GET /zones`, `GET /schemas/{name}`
 - Output contracts: `repo/schemas/*.v1.json`. TS mirrors live in `src/api/types.ts`. **Don't rename keys.** To add an optional key, change the schema + Go struct + `types.ts` together, and tell the backend side.
 
 ## 7. ⚠️ Backend gaps you will hit (honest status)
 The reviewers listed these as remaining backend work. Until it lands, build the UI against the contracts and use the demo paths below.
-- Upload → job → SSE is wired as plumbing. The L2 `l2.sidewall` job (OCR result → `tyre.decoded`) is **not wired yet**, and neither is the L3 job (`tread.measured`).
-- L5 damages are not yet persisted to the DB/jobs/events from a WALKAROUND upload. The no-DB `/l5/*` demo routes work today on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
-- The L5 intake sheet is frozen by finalize **only when the reviewed intake is posted** (`api.finalize(id, intake)`). `Deliver.tsx` still calls `api.finalize(id)` without it and has a `TODO(L5)` for the intake-sheet link. Until the DB damage routes exist, the review lives at `/l5/:element` (no DB).
-- `PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare` and `GET /vehicles/{plate}/inspections` still return **501**.
+- Upload → job → SSE runs end to end (`internal/api/pipeline.go`): `l2.sidewall` emits `tyre.decoded`, `l3.tread` emits `tread.measured`, and a WALKAROUND upload stores AI damage proposals (status PENDING, `damage.proposed` events, then `intake.ready`). A level only runs when its implementation is configured; otherwise the manual entry path is the fallback.
+- The no-DB `/l5/*` demo routes still work on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
+- The L5 intake sheet is frozen by finalize **only when the reviewed intake is posted** (`api.finalize(id, intake)`); `Deliver.tsx` sends the stored review draft. The manual and damage routes (`PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare`, `GET /vehicles/{plate}/inspections`) are implemented and no longer return 501.
 - L4 has two gaps:
   - The Deliver screen calls finalize on every load, which creates a new report version each time. Guard it in the UI, e.g. finalize only via a button.
   - Vehicle fields are blank on the PDF.

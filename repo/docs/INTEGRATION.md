@@ -99,15 +99,8 @@ All Go checks ran with the DB URL set, so the store, jobs and api integration te
 ## 5. Left broken / caveats (nothing fails)
 
 - **The intake PDF needs Gotenberg.** The L4 report falls back to local Chrome, but the L5 sheet's `PDF()` does not, so `intake.pdf` returns 503 here. HTML plus browser print works.
-- **The Deliver screen still calls `api.finalize(id)` without the reviewed intake**, so via the UI no INTAKE is frozen until the frontend passes it (owner's call; documented in `docs/FRONTEND-HANDOFF.md` §6–7).
-- `intake.ready` is defined but never emitted; `report.ready{kind:"INTAKE"}` is used instead.
-- These are still 501:
-  - `PUT /tyres/{pos}`, `PUT /tread/{pos}`;
-  - `POST/PATCH /damages`;
-  - `GET /compare`;
-  - `GET /vehicles/{plate}/inspections`.
-
-  None of the upload jobs (`l2.sidewall`, `l3.tread`, `l5.*`) is wired. All of these are in the TODO below.
+- **Update 2026-11-29 (the points below were true at integration time):** the Deliver screen now passes the reviewed damage draft to `api.finalize(id, intake)` (`web/src/screens/Deliver.tsx`). `intake.ready` is emitted by the walk-around job (`runWalkaround`, `internal/api/pipeline.go`), next to `report.ready{kind:"INTAKE"}` at finalize.
+- **No route is 501 any more.** `PUT /tyres/{pos}`, `PUT /tread/{pos}`, `POST/PATCH /damages`, `GET /compare` and `GET /vehicles/{plate}/inspections` are implemented (`internal/api/server.go`). The upload jobs run through `JobHandlers` in `internal/api/pipeline.go`: `l2.sidewall` (sidewall photos), `l3.tread` (tread photos) and the walk-around job (`media.probe` on a WALKAROUND video, which stores the AI damage proposals). Also new: `POST /api/v1/plate/read` (plate OCR, no DB) and the staff calibration routes `/api/v1/calib/*`.
 - `rodi-grade l5` writes `*.cues.json` and `*.timings.json` sidecars into `--out`. They are not `rodi.intake.v1` documents. Graders that validate every `*.json` in the folder would flag them, so consider moving them to `--out/debug/` (TODO P1).
 - **All L2/L3 accuracy numbers are synthetic.** L5 damage recall has not been measured with a real proposer.
 - `testdata/l5/*` is derived from RODI data, and the README warning is kept. Make sure the repo stays private.
@@ -163,4 +156,4 @@ Hours are the reviewers' estimates; the ones marked (int) are mine.
 
 - The reviewer's L2 scratch (`work/L2-REVIEW-data`, replay proxy, VLM simulator) and the L1 cross-test (`work/L1-XTEST`) are **not** in the repo, on purpose.
 - A worker started by me on `:8491` (logs in `/tmp/worker_integ.log`) may still be running; kill it with `pkill -f 'port 8491'`.
-- The frontend hand-off is `repo/docs/FRONTEND-HANDOFF.md`, updated for the new finalize body/response, the intake routes, the remaining 501s, `report.ready` kinds and `RODI_L3_ORDER` vs `VITE_L3_ORDER`.
+- The frontend hand-off is `repo/docs/FRONTEND-HANDOFF.md`, updated for the new finalize body/response, the intake routes, `report.ready` kinds and `RODI_L3_ORDER` vs `VITE_L3_ORDER`.

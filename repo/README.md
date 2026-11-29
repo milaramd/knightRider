@@ -13,7 +13,9 @@ Architecture and decisions: `../docs/02-unified/ARCHITECTURE.md`. Per-level revi
 > - `testdata/l5/*.gt.json` and `testdata/l5/*.views.json` are derived from RODI's sheets and videos. So is `testdata/l5/cues/*.cues.json` (per-second colour/plate cues, no pixels).
 > - **These files are for local evaluation only.** Keep the repo private, or delete `testdata/l5/` before publishing anything.
 
-## Level status (measured by the reviewers, 2026-11-28)
+## Level status (measured by the reviewers, 2026-11-28; L5 row updated 2026-11-29)
+
+The app now processes uploads end to end: the API job handlers run L2 sidewall, L3 tread and the L5 walk-around (`internal/api/pipeline.go`), and the manual-entry, damage and compare routes are implemented.
 
 **Synthetic vs real.** Most numbers below are on synthetic or reviewer-made data. Only the L5 side engine and the L3 router "no false number" check ran on RODI's real videos. Re-measure everything on RODI's data on Saturday.
 
@@ -23,7 +25,7 @@ Architecture and decisions: `../docs/02-unified/ARCHITECTURE.md`. Per-level revi
 | **L2** sidewall OCR | A's 21-view close-up ensemble on RapidOCR (CPU) + B's wheel-ellipse polar unwrap (auto when a wheel is found) + C's gated VLM fallback (only for missing/amber fields, only if a provider is configured). Every line is judged by the L1 grammar | 66 tyres / 78 images: size **93 %**, load/speed 90 %, DOT 93 %, all fields **86.4 %** (best single option 69.7 %). 2 confident-wrong (correlated misreads), 1 amber invention. ~20 s per photo on a contended 2-CPU box | **synthetic** renders only; real rubber is untested |
 | **L3** tread depth | Router → ArUco depth stick (A2) → €1 coin (B) → profile card (A1). No-reference (C) is **off**. Go zones, calibration and rounding | LOTO MAE: stick **0.157 mm**, coin 0.194 (with IMU), card 0.285. Bad-phone stack: stick 0.208. **0 numbers** on 226 real coin-less RODI frames (null + manual entry) | **synthetic** renders (the coin is optimistic: inverse crime); the router check is real |
 | **L4** customer report | A's rule engine + RODI-style HTML/PDF, B's React page `/r/{token}` + QR + finalize, C's labelled months-to-change estimate, optional guarded LLM rephrase (off) | 25/25 test inputs exact vs `expected.json`; 35/35 schema-valid; garbage values discarded | invented inputs |
-| **L5** 360° intake | C's classical view/side engine + review UI + sheet + compare; A's VLM proposer (PENDING only); B's YOLO path optional | Side accuracy **0.831**, **0 opposite-flank flips** (5 RODI videos, 154 labelled s). Damage recall: **not measured** (no API key, no damage model). Oracle ceiling 0.93 with the front-direction tie-breaker | **real** videos, hand labels |
+| **L5** 360° intake | C's classical view/side engine + review UI + sheet + compare; A's VLM proposer (PENDING only); B's YOLO path optional; YOLO11n-seg parts model + hack-26 ColCar damage boxes (see "L5 parts model"). Check-in and check-out inspections are stored in the DB (`GET /vehicles/{plate}/inspections`, `GET /inspections/{id}/compare`) | Side accuracy **0.831**, **0 opposite-flank flips** (5 RODI videos, 154 labelled s). With the parts model and hack-26 damage boxes: damage recall **0.24**, precision **0.24**, side correct **0.80** (7 of 29 damages matched; 16 of 29 are types ColCar has no class for). Without a damage model or VLM, recall is not measured. Oracle ceiling 0.93 with the front-direction tie-breaker | **real** videos, hand labels |
 
 ## Layout
 
@@ -179,6 +181,7 @@ Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split
 | `RODI_L2_REQUIRE_SUPPORT`, `RODI_L2_ON_DISAGREE`, `RODI_L2_MAX_IMAGES`, `RODI_L2_SUPPORT_FULL` | – | L2 VLM guard policies (e.g. `REQUIRE_SUPPORT=load_speed` blocks VLM-only load/speed) |
 | `RODI_L2_REPAIR` | off | L2: also vote L1 `Candidates` repairs (measured worse on OCR) |
 | `RODI_L2_MODE`, `RODI_L2_MIN_WHEEL_SCORE`, `RODI_L2_UNWRAP_VARIANTS`, `RODI_L2_WHEEL_DIRECT` (worker) | `auto`, `0.6`, `flat,inv`, `all` | L2 direct vs. wheel-unwrap path |
+| `RODI_OCR_MAX_SIDE`, `RODI_OCR_TILE_KINDS`, `RODI_WHEEL_SEG_MODEL`, `RODI_L2_ORACLE_GEOMETRY` (worker) | `1600`, `flat,inv`, –, – | OCR input max side (px); tile kinds; optional wheel-segmentation YOLO model path; eval-only oracle wheel geometry |
 | `RODI_OCR_VARIANTS`, `RODI_OCR_ROTATIONS`, `RODI_OCR_TILES`, `RODI_OCR_MIN_SCORE`, `RODI_OCR_CUDA`, `RODI_L2_DEBUG_DIR` (worker) | ensemble on | OCR ensemble size (`RODI_OCR_ROTATIONS=0` halves time at no measured cost) |
 | `RODI_L3_CALIB` | `calib/l3.json` | L3 calibration file (`rodi-grade --calib`) |
 | `RODI_L3_ORDER` (worker) / `VITE_L3_ORDER` (web build) | `aruco_stick,eur1_coin,profile_card` / `stick,coin,card` | L3 method order; set from the `rodi-l3-calib` bake-off |
@@ -204,7 +207,7 @@ Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split
 | `RODI_L5_OUT` | `out/l5` | directory served by the no-DB `/api/v1/l5/*` routes and used for sheet images |
 | `RODI_REPLAY`, `RODI_REPLAY_DIR` | –, `testdata/l5/cues` | L5: use cached cues, no worker |
 | `RODI_YOLO_REPLAY_DIR` | `data/replay` | L5 YOLO replay cache |
-| `RODI_PARTS_WEIGHTS`, `RODI_DAMAGE_WEIGHTS` | `worker/models/{parts,damage}.pt` | worker YOLO weights (not committed; parts: see "L5 parts model" below) |
+| `RODI_PARTS_WEIGHTS`, `RODI_DAMAGE_WEIGHTS` | `worker/models/{parts,damage}.pt` | worker YOLO weights (not committed; parts: see "L5 parts model" above) |
 | `RODI_L5_IMGSZ`, `RODI_L5_DEVICE`, `RODI_DINOV2`, `RODI_DINOV2_REPO` | – | worker YOLO / embedding tuning |
 | `RODI_TEST_DATABASE_URL` | – | enables the Postgres integration tests (jobs, store) |
 | `RODI_L1_EVAL` | – | `1`: run the slow L1 candidate-ranking evaluation test |

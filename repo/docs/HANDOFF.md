@@ -70,7 +70,7 @@ knightRider/
 | L2 sidewall (200) | A's 21-view OCR ensemble + B's wheel unwrap + C's VLM fallback (gated), all checked by L1's grammar; `rodi-l2bench` | 86% all-fields exact vs 70% best single option; 2 confident-wrong DOTs on hard images (66 **synthetic** tyres) | No real photos yet. Run `make l2-bench` on venue tyres. |
 | L3 tread (300 + tie-break) | Router → depth stick / €1 coin / ArUco card; Go zones + calibration; `rodi-l3-calib` picks the method order; no-reference path OFF (returns null) | Stick 0.16 mm MAE (0.21 degraded), coin 0.19 (0.35), card 0.29 (0.52) (**synthetic**); 0 false numbers on 226 real coin-less frames | **Needs the real bench**: tyres + depth gauge → calibrate. Printables in `repo/assets/l3/`. |
 | L4 report (200) | A's rule engine (20 codes) + RODI-style PDF + B's React page `/r/{token}` + QR + C's months estimate and guarded rephrase (off by default) | 25/25 exact on test inputs | Works on manual or measured data. |
-| L5 360° (400) | C's side engine + A's VLM proposer (PENDING) + optional B YOLO; review UI with pins; RODI-style intake sheet; compare | Side accuracy 0.83, 0 L/R flips on the 5 RODI videos | **Damage recall unmeasured**: needs an API key run. CarDD licence is gated; ask before training. |
+| L5 360° (400) | C's side engine + A's VLM proposer (PENDING) + optional B YOLO; review UI with pins; RODI-style intake sheet; compare | Side accuracy 0.83, 0 L/R flips on the 5 RODI videos | Damage recall measured 2026-11-29 with the parts model + hack-26 ColCar boxes: recall 0.24, precision 0.24, side correct 0.80 (`repo/README.md`). CarDD licence is gated; ask before training. |
 
 ## 6. Questions for RODI (ask first)
 ARCHITECTURE.md §10 has the full list; the top four:
@@ -85,10 +85,9 @@ ARCHITECTURE §5 and INTEGRATION §6 were written assuming Friday-night prep and
 - **Never cut:** L3 calibration, the grading CLI, the manual fallbacks.
 
 ## 8. Biggest open backend gaps (INTEGRATION §5–6)
-- Upload jobs not wired: the `l2.sidewall` and `l3.tread` jobs, plus `PUT /tyres/{pos}` and `PUT /tread/{pos}` (501).
-- L5 damages not persisted: `POST/PATCH /damages` (501) and the `l5.*` jobs. Today the `/l5/*` demo routes work on pre-processed videos without a DB.
+- Resolved since this was written: the upload jobs (`l2.sidewall`, `l3.tread`, the walk-around job) run via `internal/api/pipeline.go`, and `PUT /tyres/{pos}`, `PUT /tread/{pos}`, `POST/PATCH /damages`, `GET /compare` and `GET /vehicles/{plate}/inspections` are implemented. The `/l5/*` demo routes still work without a DB.
 - The intake PDF needs Gotenberg: there is no Chrome fallback yet (0.5 h).
-- The Deliver screen must pass the reviewed intake to `api.finalize(id, intake)` (frontend, yours).
+- The Deliver screen now passes the reviewed intake to `api.finalize(id, intake)`.
 - `rodi-grade l5` writes sidecar JSONs into `--out`; move them to `--out/debug` before grading (0.3 h).
 
 ## 9. Run it (Arch)
