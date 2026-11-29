@@ -122,6 +122,19 @@ Behaviour:
 | hack-26 backend (colleague's FastAPI, `gitlab.com/iagoprietolamas/hack-26`): PP-OCRv5 mobile ONNX (Apache-2.0), ColCar YOLO11m-seg ONNX (`beaunix/colcar-vision`, **AGPL-3.0**), ArUco cross-section tread | L2 OCR / L3 tread / L5 damage boxes instead of our worker | as listed | optional, only with `RODI_HACK26_URL` (see `../docs/04-integration/HACK26-BACKEND.md`) |
 | Tailscale serve / cloudflared | HTTPS for the phone camera | – | demo only |
 
+## L5 parts model (car parts → damage location on the diagram)
+
+The part/viewpoint model is a YOLO11n-seg fine-tuned on Carparts-seg (CC BY 4.0), collapsed to 12 side-agnostic part types (side comes from vehicle-frame geometry in Go). Weights are not committed; reproduce them on the RTX 5070 in about 22 min:
+
+```bash
+cd worker && uv sync --extra gpu --extra ocr
+curl -LO https://github.com/ultralytics/assets/releases/download/v0.0.0/carparts-seg.zip && unzip -q carparts-seg.zip -d /data/carparts-seg
+uv run python -m train.prepare_carparts --src /data/carparts-seg --dst /data/carparts-types
+uv run python -m train.train parts --data /data/carparts-types/carparts-types.yaml --device 0   # -> worker/models/parts.pt
+```
+
+Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split (401 images). On the 5 RODI walk-arounds, with hack-26's ColCar damage boxes (`RODI_L5_PROPOSER=yolo RODI_HACK26_CAPS=damage`): 7 of 29 damages matched on part + time (recall 0.24, precision 0.24, side correct 0.80). 16 of the 29 RODI damages are types ColCar has no class for (chip, scuff, faded, missing).
+
 ## Environment variables
 
 | Variable | Default | Effect |
@@ -134,6 +147,7 @@ Behaviour:
 | `RODI_WORKER_URL` | `http://127.0.0.1:8090` | Python worker (Makefile; `--worker` flag in the CLIs) |
 | `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |
 | `RODI_HACK26_CAPS` | `ocr,damage` | which calls go to hack-26 (`ocr`, `tread`, `damage`). Tread is opt-in. Damage views/parts still come from our worker. Logged once at startup |
+| `RODI_HACK26_DAMAGE_MIN` | `0.25` | confidence floor for hack-26 damage boxes (their default is 0.40; 0.25 measured 3× the recall on the RODI videos, every proposal stays PENDING for review) |
 | `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires`. **Required for `tread`**: without it hack-26 returns no mm, so tread stays on our worker (logged once) |
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |
@@ -165,7 +179,7 @@ Behaviour:
 | `RODI_L5_OUT` | `out/l5` | directory served by the no-DB `/api/v1/l5/*` routes and used for sheet images |
 | `RODI_REPLAY`, `RODI_REPLAY_DIR` | –, `testdata/l5/cues` | L5: use cached cues, no worker |
 | `RODI_YOLO_REPLAY_DIR` | `data/replay` | L5 YOLO replay cache |
-| `RODI_PARTS_WEIGHTS`, `RODI_DAMAGE_WEIGHTS` | `worker/models/{parts,damage}.pt` | worker YOLO weights (not committed) |
+| `RODI_PARTS_WEIGHTS`, `RODI_DAMAGE_WEIGHTS` | `worker/models/{parts,damage}.pt` | worker YOLO weights (not committed; parts: see "L5 parts model" below) |
 | `RODI_L5_IMGSZ`, `RODI_L5_DEVICE`, `RODI_DINOV2`, `RODI_DINOV2_REPO` | – | worker YOLO / embedding tuning |
 | `RODI_TEST_DATABASE_URL` | – | enables the Postgres integration tests (jobs, store) |
 | `RODI_L1_EVAL` | – | `1`: run the slow L1 candidate-ranking evaluation test |
