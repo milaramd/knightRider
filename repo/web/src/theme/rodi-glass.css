@@ -135,11 +135,13 @@
     width: calc(100% - 2 * var(--sp-4)); max-width: calc(44rem - 2 * var(--sp-4));
     margin-left: auto; margin-right: auto;
   }
-  /* The narrower bar can't fit five labelled steps + timer + legend: same compaction as phones. */
+  /* The narrower bar can't fit brand + five labelled steps + timer + legend. Compact the steps
+     and drop the wordmark (the R mark stays), but keep "IZQ = lado conductor" readable:
+     ARCHITECTURE §3 requires it on every screen. */
+  .app-flow .brand-name { display: none; }
   .app-flow .flow-steps li { padding: 3px; }
   .app-flow .flow-steps li:not(.is-current) .flow-label { display: none; }
   .app-flow .flow-steps li.is-current { padding-right: 10px; }
-  .app-flow .app-navbar .side-legend .side-legend-text { display: none; }
 }
 
 /* Bottom tab bar on top-level screens */
