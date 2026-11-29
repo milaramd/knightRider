@@ -23,7 +23,7 @@
   },
   "damages": [],
   "no_damage_parts": [],
-  "summary_es": "No se han detectado desperfectos en el exterior del vehículo.",
+  "summary_es": "No se ha podido analizar la vuelta 360°: Vídeo demasiado corto (6 s): no se ve la parte trasera. Hay que repetir la grabación.",
   "notes": [
     "Datos de muestra inventados (tools/sample_reportes.py).",
     "Zonas no cubiertas por el vídeo: frontal, lateral izquierdo, trasera y lateral derecho."

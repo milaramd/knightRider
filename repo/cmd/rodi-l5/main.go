@@ -260,6 +260,8 @@ func cmdSheet(args []string) error {
 
 // cmdFinalize applies intake.Finalize (the same pass /api/v1/l5/finalize runs)
 // to each file and rewrites it in place. Used to build testdata/reportes.
+// Every file is checked first: if any is not a rodi.intake.v1 document
+// (a report shares the *.json glob), nothing is written.
 func cmdFinalize(args []string) error {
 	if len(args) == 0 {
 		usage()
@@ -268,21 +270,58 @@ func cmdFinalize(args []string) error {
 	if err != nil {
 		return err
 	}
-	for _, p := range args {
+	return finalizeFiles(z, args)
+}
+
+func finalizeFiles(z *schema.ZoneCatalog, paths []string) error {
+	ins := make([]*schema.Intake, len(paths))
+	for i, p := range paths {
 		in, err := loadIntake(p)
 		if err != nil {
 			return fmt.Errorf("%s: %w", p, err)
 		}
-		intake.Finalize(z, in)
-		b, err := json.MarshalIndent(in, "", "  ")
+		if in.Schema != schema.IntakeV1 {
+			return fmt.Errorf("%s: schema %q is not %s, nothing written", p, in.Schema, schema.IntakeV1)
+		}
+		ins[i] = in
+	}
+	for i, p := range paths {
+		intake.Finalize(z, ins[i])
+		b, err := json.MarshalIndent(ins[i], "", "  ")
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(p, append(b, '\n'), 0o644); err != nil {
-			return err
+		if err := replaceFile(p, append(b, '\n')); err != nil {
+			return fmt.Errorf("%s: %w", p, err)
 		}
 	}
 	return nil
+}
+
+// replaceFile writes a sibling temp file and renames it over p, so an
+// interrupted or failed write never leaves p truncated.
+func replaceFile(p string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(p), "."+filepath.Base(p)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp) // no-op after a successful rename
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
 }
 
 func cmdCompare(args []string) error {
