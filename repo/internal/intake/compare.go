@@ -30,63 +30,54 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	}
 	out := &schema.Compare{Schema: schema.CompareV1, OK: true, Checkin: ci.Element, Checkout: co.Element,
 		New: []schema.CompareItem{}, Existing: []schema.CompareItem{}, NotSeen: []schema.CompareItem{}}
-	// Check-out proposals the receptionist rejected are not damage. Check-in
-	// ones are kept apart: a check-out damage that only matches a proposal
-	// rejected at check-in was visible when the car came in, so it is not
-	// "new" (it is listed as existing with checkin_status REJECTED).
-	var a, rej, b []schema.Damage
-	for _, d := range ci.Damages {
-		if d.Status == schema.Rejected {
-			rej = append(rej, d)
-		} else {
-			a = append(a, d)
-		}
-	}
+	// Proposals the receptionist rejected are not damage. Check-out ones are
+	// left out; check-in ones still take part in the matching: a check-out
+	// damage that matches a proposal rejected at check-in was visible when the
+	// car came in, so it is listed as existing (checkin_status REJECTED), not
+	// as new. An unmatched rejected proposal is not listed at all.
+	a := ci.Damages
+	var b []schema.Damage
 	for _, d := range co.Damages {
 		if d.Status != schema.Rejected {
 			b = append(b, d)
 		}
 	}
-	usedB := map[int]bool{}
-	// pairUp greedily matches check-in damages xs to the unused check-out ones,
-	// best score first, one-to-one. It returns the indices of xs it used.
-	pairUp := func(xs []schema.Damage) map[int]bool {
-		type pair struct {
-			i, j  int
-			score float64
-		}
-		var pairs []pair
-		for i, x := range xs {
-			for j, y := range b {
-				if usedB[j] {
-					continue
-				}
-				if s, ok := g.match(z, x, y); ok {
-					pairs = append(pairs, pair{i, j, s})
-				}
-			}
-		}
-		sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
-		usedX := map[int]bool{}
-		for _, p := range pairs {
-			if usedX[p.i] || usedB[p.j] {
-				continue
-			}
-			usedX[p.i], usedB[p.j] = true, true
-			x, y := xs[p.i], b[p.j]
-			it := schema.CompareItem{
-				CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
-				MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
-				CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
-			if x.Status == schema.Rejected {
-				it.CheckinStatus = schema.Rejected
-			}
-			out.Existing = append(out.Existing, it)
-		}
-		return usedX
+	type pair struct {
+		i, j  int
+		score float64
+		rej   bool
 	}
-	usedA := pairUp(a) // real check-in damages first
-	pairUp(rej)        // then the leftovers against rejected check-in proposals
+	var pairs []pair
+	for i, x := range a {
+		for j, y := range b {
+			if s, ok := g.match(z, x, y); ok {
+				pairs = append(pairs, pair{i, j, s, x.Status == schema.Rejected})
+			}
+		}
+	}
+	// Best score first; on a tie a real check-in damage wins over a rejected one.
+	sort.SliceStable(pairs, func(p, q int) bool {
+		if pairs[p].score != pairs[q].score {
+			return pairs[p].score > pairs[q].score
+		}
+		return !pairs[p].rej && pairs[q].rej
+	})
+	usedA, usedB := map[int]bool{}, map[int]bool{}
+	for _, p := range pairs { // greedy one-to-one
+		if usedA[p.i] || usedB[p.j] {
+			continue
+		}
+		usedA[p.i], usedB[p.j] = true, true
+		x, y := a[p.i], b[p.j]
+		it := schema.CompareItem{
+			CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
+			MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
+			CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
+		if p.rej {
+			it.CheckinStatus = schema.Rejected
+		}
+		out.Existing = append(out.Existing, it)
+	}
 	for j, y := range b {
 		if !usedB[j] {
 			out.New = append(out.New, schema.CompareItem{CheckoutN: schema.Ptr(y.N), Part: y.Part, Side: y.Side,
@@ -94,7 +85,7 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 		}
 	}
 	for i, x := range a {
-		if !usedA[i] {
+		if !usedA[i] && x.Status != schema.Rejected {
 			out.NotSeen = append(out.NotSeen, schema.CompareItem{CheckinN: schema.Ptr(x.N), Part: x.Part, Side: x.Side,
 				Type: x.Type, CheckinFrame: framePath(ci, x), CheckoutFrame: viewFrame(co, x), Status: x.Status})
 		}
