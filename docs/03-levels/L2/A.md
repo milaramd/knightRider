@@ -55,10 +55,11 @@ The response follows the existing contract: `{lines:[{text,score,variant,image,b
   - a bare 4-digit line → `"DOT "+text` at ×0.5 weight (the date oval read alone);
   - a line on an image where any variant saw `DOT`, ending in 4 digits → `"DOT "+last4` at ×0.5 (a tile of a curved DOT line).
 - `weight = ocr_score × (0.5 + 0.5 × grammar_plausibility) × factor`.
-- For each group, tally weight and *support*. Support is the number of distinct image+contrast-kind views, whatever the rotation (`flat@-4`, `flat@0`, `flat@4` are one view; each tile is its own view; `+row` joins belong to their parent; all unwrap variants of a photo are one view).
-- `confidence = winner_weight / group_weight × min(1, support/2)`, capped at 0.45 (amber) when one view alone supports the winner. A winner below 0.15 is dropped. (Until 2026-11-29 each rotation counted as a view and full support needed 3; with the 0°-only default that capped a lone kind at 1/3 and dropped correct reads.)
+- For each group, tally weight and *support*. Support is the number of distinct image+variant pairs (rows belong to their parent; tiles count separately; all unwrap variants of a photo are one view).
+- `confidence = winner_weight / group_weight × min(1, support/3)`. A winner below 0.15 is dropped.
+- **Rotation weight** (since 2026-11-29, when the worker default went to 0° only): if the response holds no rotated line, each full-frame 0° variant (`flat@0`, with its `+row`) counts as 3 variants (`legacyRotations`, the old −4/0/+4 default) in the weight sums, the support and the flag rule. The vote is then exactly the old vote on 3-angle output with the same read at each angle (`TestVoteEquivGolden`, golden outputs from the pre-change code). Tiles, unwrap strips and every variant of an opt-in `RODI_OCR_ROTATIONS=-4,0,4` response count 1, as before.
 - Overall `confidence = 0.6·size + 0.2·load_speed + 0.2·dot`. `ok = size voted`.
-- A flag (XL, M+S) needs at least 2 supporting variants.
+- A flag (XL, M+S) needs at least 2 supporting variants (rotation-weighted).
 - `raw_text` = the verbatim OCR lines that won each group, joined with ` | `.
 - `candidates[]` = the top 10 texts by weight.
 

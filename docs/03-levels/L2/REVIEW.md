@@ -1,7 +1,7 @@
 # L2 review: read the tyre sidewall from a photo
 
 **Decision: hybrid, as the brief expected.**
-- **Primary path: option A.** A's 21-view close-up ensemble (5 contrast kinds × 3 rotations, plus 6 half-width tiles) on RapidOCR CPU, with A's field-wise vote.
+- **Primary path: option A.** A's close-up ensemble on RapidOCR CPU, with A's field-wise vote. It was reviewed and measured with 21 views (5 contrast kinds × 3 rotations, plus 6 half-width tiles); since 2026-11-29 the default is 11 views (the kinds at 0° only, plus the tiles), and the vote weights each 0° kind ×3 so that it reproduces the 21-view vote (see A.md, Go).
 - **Auto-triggered path: option B.** When the worker finds a wheel/rim ellipse, it also runs B's polar unwrap of the sidewall. Lines from both paths go into the same vote.
 - **Gated fallback: option C.** The VLM is called only when a field is missing or amber, and only if a provider is configured (`RODI_USE_CLOUD=1` + key, a local Qwen-VL, or replay). C contributes its legibility gate, grammar re-check and OCR cross-check, its `internal/vlm` package (byte-identical to the copy L5 already merged), and its evaluator (`internal/l2eval`).
 - **One grammar.** All three stand-in grammars are deleted. Every OCR line and every VLM answer is judged by L1's `Parser.Score`, and the voted keys are decoded once by L1's `Decoder`.
@@ -65,8 +65,8 @@ Reading it:
   - This is the **one regression versus C offline** (0 confident-wrong).
   - Mitigations: a second photo (flash plus no flash gives truly independent views), or `RODI_L2_VLM_MODE=always` as a cross-check. See risk R2.
 - **The 1 merged invention** is `112S` on a DOT-only photo. It has confidence 0.33, so it shows amber.
-- **Speed.** The merged path costs A's 21 passes per photo, plus B's geometry (≈0.1 s) and the unwrap OCR on wheels.
-  - `RODI_OCR_ROTATIONS=0` halves the time, and on this set it costs nothing (§2.3).
+- **Speed.** As measured, the merged path cost A's 21 passes per photo, plus B's geometry (≈0.1 s) and the unwrap OCR on wheels.
+  - 0° only (11 passes) halves the time, and on this set it cost nothing (§2.3). It is the default since 2026-11-29; `RODI_OCR_ROTATIONS=-4,0,4` restores the 21 passes.
   - Processing time is not scored (FAQ).
 
 ### 2.2 VLM fallback (gate and guards), with a simulated VLM
@@ -267,7 +267,7 @@ These rows were measured before the trailing-service rule was added, which gives
 | R3 | **VLM inventions:** a confident, well-formed `91V`. Only the OCR-support rule catches it. | Amber by default (0.45); `REQUIRE_SUPPORT` after the probe measurement. |
 | R4 | **Whole-wheel geometry on real cars:** tread-shoulder lock (real IoU median 0.71); dark rims/hubcaps give no ellipse. | Direct ensemble always runs too; amber by construction; B's two-ellipse TODO. |
 | R5 | **The false wheel trigger** on a DOT oval costs time (+~2 OCR passes), no longer accuracy. | Threshold `RODI_L2_MIN_WHEEL_SCORE`; real wheels on the synthetic set score ≥ 0.9, false ones 0.65–0.70. |
-| R6 | **Time:** ~20 s per close-up photo on this contended box (21 passes). | Done 2026-11-29: 0° only is the default (half the time); vote support now counts contrast kinds, not angles. `RODI_OCR_CUDA=1` untested. Not scored. |
+| R6 | **Time:** ~20 s per close-up photo on this contended box (21 passes). | Done 2026-11-29: 0° only is the default (half the time); the vote weights each 0° kind as its 3 old angles, so it gives the 21-view result on the same reads. `RODI_OCR_CUDA=1` untested. Not scored. |
 | R7 | **Integrator merge:** `client.go` and the Makefile were also edited by L3/L5 (already in HEAD). The patch was rebuilt against HEAD `f37d18b` and applies cleanly; a later HEAD may need a re-diff. | `diff -ru work/L2-REVIEW repo` is L2-only. |
 
 Review scratch (not in the patch): `work/L2-REVIEW-data/`. It holds the union set, the cached raw worker responses per option, the replay proxy (`tools/ocrcache`), the VLM simulator (`tools/vlmsim`), all scored outputs (`xv/*`) and the pre-rebase tree `work/L2-REVIEW-prebase`.
