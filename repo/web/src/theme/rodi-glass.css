@@ -424,14 +424,22 @@ button.list-item:disabled { opacity: .6; cursor: default; }
 .unfinished .unfinished-user { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-secondary); }
 .unfinished-row { display: flex; align-items: stretch; padding: 0; overflow: hidden; }
 .unfinished-row > .list-item { flex: 1; min-width: 0; min-height: 56px; border-radius: 0; transition: background var(--dur-fast); }
-.unfinished-row > .list-item:hover { background: var(--glass-inset-hover); }
 .unfinished-row .unfinished-x {
   flex: none; width: 56px; height: auto; border-radius: 0;
   --_fg: var(--danger); color: var(--danger);
   box-shadow: inset 1px 0 0 var(--glass-edge);
 }
-.unfinished-row .unfinished-x:hover { --_bg: color-mix(in srgb, var(--danger) 14%, transparent); box-shadow: inset 1px 0 0 var(--glass-edge); }
+/* hover: hover only, so a tap on a phone doesn't leave the tint stuck */
+@media (hover: hover) {
+  .unfinished-row > .list-item:hover { background: var(--glass-inset-hover); }
+  .unfinished-row .unfinished-x:hover { --_bg: color-mix(in srgb, var(--danger) 14%, transparent); box-shadow: inset 1px 0 0 var(--glass-edge); }
+}
+/* The library's .btn press scale would pull the full-height segment off the card edges. */
+.unfinished-row .unfinished-x:active { transform: none; }
+/* Inset outline only: drop the library's outer focus ring, which spills across segments. */
 .unfinished-row > :focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: -2px; }
+.unfinished-row > .list-item:focus-visible { box-shadow: none; }
+.unfinished-row .unfinished-x:focus-visible { box-shadow: inset 1px 0 0 var(--glass-edge); }
 .dialog-actions { justify-content: flex-end; --gap: var(--sp-3); }
 .receptionist-line { margin: var(--sp-3) 0 0; display: flex; align-items: center; gap: var(--sp-2); }
 .receptionist-change { min-height: 44px; }
