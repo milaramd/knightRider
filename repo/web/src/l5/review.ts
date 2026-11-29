@@ -12,6 +12,7 @@ export type Action =
   | { kind: "unmerge"; n: number }
   | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number }; media_url?: string }
   | { kind: "edit"; n: number; zone: TapZone }
+  | { kind: "video"; video: Intake["damage_video"] | null }
   | { kind: "reset"; intake: Intake };
 
 function nextGroup(ds: Damage[]): string {
@@ -27,6 +28,11 @@ export function reduce(s: Intake, a: Action): Intake {
   switch (a.kind) {
     case "reset":
       return a.intake;
+    case "video": {
+      const rest = { ...s };
+      delete rest.damage_video;
+      return a.video ? { ...rest, damage_video: a.video } : rest;
+    }
     case "status": {
       const d = find(a.n);
       if (d) d.status = a.status;
@@ -93,4 +99,15 @@ export function counts(s: Intake) {
     confirmed: live.filter((d) => d.status === "CONFIRMED").length,
     rejected: s.damages.length - live.length,
   };
+}
+
+/** Numbers of the live (not rejected) damages that still need a photo or video.
+ *  A damage has evidence when it carries its own photo/video or a walk-around frame;
+ *  a single-take damage video covers every damage. */
+export function missingEvidence(s: Intake): number[] {
+  if (s.damage_video?.media_url) return [];
+  return s.damages
+    .filter((d) => d.status !== "REJECTED")
+    .filter((d) => !(d.evidence?.media_url || d.evidence?.overview_path || d.evidence?.crop_path))
+    .map((d) => d.n);
 }

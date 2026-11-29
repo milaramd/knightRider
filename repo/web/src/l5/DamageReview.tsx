@@ -6,15 +6,18 @@ import { api } from "../api/client";
 import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
-import { counts, reduce, type Action } from "./review";
+import { counts, missingEvidence, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon } from "../ui/glass";
 import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
+import { useNextBlock } from "../flow";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
- *  - Tap a keyframe (sector strip) or the diagram → part + side auto-filled → 1 tap on a type chip.
+ *  - Tap a keyframe (sector strip) or the diagram → part + side auto-filled → pick the type.
+ *  - Evidence: a photo per damage, or one video showing all the damage in a single take.
+ *    The flow's "next" arrow stays blocked while a live damage has neither.
  *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
  *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
  *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB; damage routes pending). */
@@ -33,6 +36,8 @@ export function DamageReview() {
   const [intro, setIntro] = useState(true);
   const started = useRef(performance.now());
   const [now, setNow] = useState(0);
+  const cap = useCapture();
+  const [videoBusy, setVideoBusy] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(performance.now()), 1000);
@@ -73,6 +78,13 @@ export function DamageReview() {
   }, [state, element, id]);
 
   const c = useMemo(() => (state ? counts(state) : null), [state]);
+  const missing = useMemo(() => (state ? missingEvidence(state) : []), [state]);
+  useNextBlock(
+    missing.length
+      ? `Falta foto o vídeo ${missing.length === 1 ? "del daño" : "de los daños"} ${missing.join(", ")}. ` +
+          "Añade una foto a cada daño o graba un vídeo con todos los daños."
+      : null,
+  );
   if (error) return <section className="l5 glass card"><Alert type="danger" title="No se pudo cargar">{error}</Alert><Link className="btn btn--lg btn--block" to="/l5">Vídeos procesados</Link></section>;
   if (!state || !c) return <section className="l5 glass card row"><span className="spinner" /> Cargando…</section>;
 
@@ -110,6 +122,20 @@ export function DamageReview() {
     a.click();
   };
 
+  const attachVideo = async (get: () => Promise<CapturedFile | null>) => {
+    setVideoBusy(true);
+    try {
+      const f = await get();
+      if (!f) return;
+      const media_url = id ? (await api.uploadMedia(id, f, { kind: "DAMAGE" })).url : URL.createObjectURL(f.blob);
+      act({ kind: "video", video: { media_url, name: f.name } });
+    } catch (e) {
+      setApiNote((e as Error).message);
+    } finally {
+      setVideoBusy(false);
+    }
+  };
+
   return (
     <section className="l5">
       {apiNote && <Alert type="warning">{apiNote}</Alert>}
@@ -126,6 +152,27 @@ export function DamageReview() {
           onTap={(x, y) => setAdding({ zone: zoneFromDiagram(x, y), t: 0 })} />
       </div>
 
+      <div className="glass card card--sm damage-video">
+        {state.damage_video ? (
+          <div className="media-attached glass-inset">
+            <Icon name="video" />
+            <a className="grow small" href={state.damage_video.media_url} target="_blank" rel="noreferrer">Vídeo de todos los daños</a>
+            <span className="ok"><Icon name="check" /></span>
+            <button className="btn btn--sm btn--plain" onClick={() => act({ kind: "video", video: null })}>Quitar</button>
+          </div>
+        ) : (
+          <div className="video-pick">
+            <button className={`btn btn--lg ${videoBusy ? "is-loading" : ""}`} disabled={videoBusy} onClick={() => attachVideo(() => cap.systemCamera("video"))}>
+              <Icon name="video" /> Vídeo de todos los daños
+            </button>
+            <button className="btn btn--lg btn--icon" aria-label="Subir vídeo" title="Subir vídeo" disabled={videoBusy}
+              onClick={() => attachVideo(async () => (await cap.pickFiles("video/*", false))[0] ?? null)}>
+              <Icon name="upload" />
+            </button>
+          </div>
+        )}
+      </div>
+
       <ol className="dmg-list">
         {state.damages.map((d) => (
           <li key={d.n} className={`dmg glass-inset ${d.status.toLowerCase()} ${selected === d.n ? "sel" : ""}`} onClick={() => setSelected(d.n)}>
@@ -135,6 +182,7 @@ export function DamageReview() {
                 {d.zone_label_es || zoneLabel(d.part, d.side, d.position ?? "")}
                 <span className={`badge ${STATUS_BADGE[d.status][1]}`}>{STATUS_BADGE[d.status][0]}</span>
                 {d.group_id && <span className="group-tag">mismo golpe {d.group_id}</span>}
+                {missing.includes(d.n) && <span className="badge badge--warning">sin foto</span>}
               </div>
               <div className="meta">
                 {TYPE_CHIPS.find((t) => t.type === d.type)?.es ?? d.type} · {d.source === "AI" ? `propuesta (${Math.round(d.confidence * 100)} %)` : "añadido"} · {d.t_start_s.toFixed(0)} s
@@ -181,10 +229,12 @@ export function DamageReview() {
         <AddSheet
           initial={adding.zone}
           where={adding.kf ? `${VIEW_ES[adding.kf.view]} · ${adding.t.toFixed(1)} s` : "diagrama"}
+          hasVideo={!!state.damage_video}
           onCancel={() => { setAdding(null); setIntro(false); }}
           onAdd={async (zone, type, file) => {
-            // The photo/video is required. Inspections upload it; the /l5 demo has no inspection, so it stays a local blob URL.
-            const media_url = id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
+            // A photo is required unless the damage video covers it. Inspections upload it;
+            // the /l5 demo has no inspection, so it stays a local blob URL.
+            const media_url = !file ? undefined : id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
             act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap, media_url });
             setAdding(null);
             setIntro(false);
@@ -202,11 +252,13 @@ const STATUS_BADGE: Record<DamageStatus, [string, string]> = {
   REJECTED: ["Descartado", ""],
 };
 
-/** Bottom sheet: zone pre-filled from the tap; pick a type and attach a photo/video (required), then add. */
-function AddSheet({ initial, where, onAdd, onCancel }: {
+/** Bottom sheet: zone pre-filled from the tap; pick a type and attach a photo, then add.
+ *  The photo is optional once the review has a video of all the damage. */
+function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
   initial: TapZone;
   where: string;
-  onAdd: (z: TapZone, t: DamageType, media: CapturedFile) => Promise<void>;
+  hasVideo: boolean;
+  onAdd: (z: TapZone, t: DamageType, media: CapturedFile | null) => Promise<void>;
   onCancel: () => void;
 }) {
   const cap = useCapture();
@@ -229,7 +281,7 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
     }
   };
   const add = async () => {
-    if (!type || !media) return;
+    if (!type || (!media && !hasVideo)) return;
     setBusy(true);
     setErr(null);
     try {
@@ -253,19 +305,14 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
           <button key={s} className="chip" aria-pressed={zone.side === s} onClick={() => setZone({ ...zone, side: s })}>{SIDE_ES[s]}</button>
         ))}
       </div>
-      <div className="chips">
-        {TYPE_CHIPS.map((c) => (
-          <button key={c.type} className={`btn ${type === c.type ? "btn--filled" : ""}`} aria-pressed={type === c.type} onClick={() => setType(c.type)}>{c.es}</button>
-        ))}
-      </div>
+      <GlassSelect<DamageType | "">
+        label="Tipo de daño" value={type ?? ""} placeholder="Tipo de daño" onChange={(t) => setType(t || null)}
+        options={TYPE_CHIPS.map((c) => ({ value: c.type, label: c.es }))} />
       <div className="media-pick">
-        <button className={`btn ${media ? "" : "btn--accent"}`} onClick={() => take(() => cap.systemCamera("photo"))} disabled={busy}>
+        <button className={`btn ${media || hasVideo ? "" : "btn--accent"}`} onClick={() => take(() => cap.systemCamera("photo"))} disabled={busy}>
           <Icon name="camera" /> Foto
         </button>
-        <button className="btn" onClick={() => take(() => cap.systemCamera("video"))} disabled={busy}>
-          <Icon name="video" /> Vídeo
-        </button>
-        <button className="btn" onClick={() => take(async () => (await cap.pickFiles("image/*,video/*", false))[0] ?? null)} disabled={busy}>
+        <button className="btn" onClick={() => take(async () => (await cap.pickFiles("image/*", false))[0] ?? null)} disabled={busy}>
           <Icon name="upload" /> Subir
         </button>
       </div>
@@ -277,8 +324,8 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
         </div>
       )}
       {err && <Alert type="danger">{err}</Alert>}
-      <button className={`btn btn--filled btn--lg btn--block ${busy ? "is-loading" : ""}`} onClick={add} disabled={!type || !media || busy}>
-        {!media ? "Añade una foto o vídeo" : !type ? "Elige el tipo de daño" : "Añadir daño"}
+      <button className={`btn btn--filled btn--lg btn--block ${busy ? "is-loading" : ""}`} onClick={add} disabled={!type || (!media && !hasVideo) || busy}>
+        {!media && !hasVideo ? "Añade una foto" : !type ? "Elige el tipo de daño" : "Añadir daño"}
       </button>
       <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>

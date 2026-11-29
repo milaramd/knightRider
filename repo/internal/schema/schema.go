@@ -327,6 +327,15 @@ type Intake struct {
 	NoDamageParts  []string  `json:"no_damage_parts"`
 	SummaryES      string    `json:"summary_es,omitempty"`
 	Notes          []string  `json:"notes,omitempty"`
+	// DamageVideo is one take showing all the damage, recorded at review time.
+	// When present it stands in for a per-damage photo.
+	DamageVideo *DamageVideo `json:"damage_video,omitempty"`
+}
+
+// DamageVideo is the receptionist's single-take video of all the damage.
+type DamageVideo struct {
+	MediaURL string `json:"media_url"`
+	Name     string `json:"name,omitempty"`
 }
 
 func NewIntake(element, file string) *Intake {

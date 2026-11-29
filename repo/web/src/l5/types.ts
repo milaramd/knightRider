@@ -22,6 +22,8 @@ export interface Intake {
   no_damage_parts: string[];
   summary_es?: string;
   notes?: string[];
+  /** One take showing all the damage; stands in for a per-damage photo. */
+  damage_video?: { media_url: string; name?: string };
 }
 
 export interface CompareItem {
@@ -55,7 +57,7 @@ export const VIEW_ES: Record<View, string> = {
 
 export const SIDE_ES: Record<Side, string> = { LEFT: "izquierda", RIGHT: "derecha", CENTER: "centro", BOTH: "ambos lados" };
 
-/** The 6 type chips of the tap-to-add sheet (brief: "one of 6 type chips"). */
+/** The 6 damage types of the tap-to-add sheet (shown as a dropdown). */
 export const TYPE_CHIPS: Array<{ type: DamageType; es: string }> = [
   { type: "SCRATCH", es: "Rayada" },
   { type: "SCUFF", es: "Rozadura" },

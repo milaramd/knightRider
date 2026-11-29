@@ -42,3 +42,20 @@ export function useLeaveGuard(message: string | null) {
 export function confirmLeave(): boolean {
   return !guard || window.confirm(guard);
 }
+
+/* Next-step block: a screen with unfinished required input (e.g. a damage with
+ * no photo or video) registers a message; the "next" arrow shows it instead of moving on. */
+let nextBlock: string | null = null;
+
+export function useNextBlock(message: string | null) {
+  useEffect(() => {
+    nextBlock = message;
+    return () => {
+      if (nextBlock === message) nextBlock = null;
+    };
+  }, [message]);
+}
+
+export function nextBlocked(): string | null {
+  return nextBlock;
+}
