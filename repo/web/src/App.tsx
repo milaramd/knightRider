@@ -4,6 +4,7 @@ import { routes } from "./routes";
 import { confirmLeave, flowTargets, STAGE_OF, STAGES } from "./flow";
 import { SideLegend } from "./components/SideLegend";
 import { Icon, useLens } from "./ui/glass";
+import { useHideOnScroll } from "./ui/scrollHide";
 import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
 
 const TARGET_S = 180;
@@ -85,17 +86,32 @@ function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: nu
 
 const TABS = [
   { to: "/", icon: "home", label: "Inicio", match: (p: string) => p === "/" },
-  { to: "/recepcion/nueva", icon: "plus", label: "Nueva", match: (p: string) => p.startsWith("/recepcion") },
+  // The whole inspection flow (/recepcion/nueva, /i/:id/…) belongs to "Nueva".
+  { to: "/recepcion/nueva", icon: "plus", label: "Nueva", match: (p: string) => p.startsWith("/recepcion") || p.startsWith("/i/") },
   { to: "/l5", icon: "video", label: "Vueltas", match: (p: string) => p.startsWith("/l5") },
 ];
 
+/** Bottom tab bar on every staff screen. Slides away while scrolling down, back on scroll up. */
 function TabBar() {
   const { pathname } = useLocation();
   const ref = useLens<HTMLElement>();
+  const [hidden, show] = useHideOnScroll(pathname);
   return (
-    <nav ref={ref} className="tabbar glass glass--lens glass--float app-tabbar" aria-label="Secciones">
+    <nav
+      ref={ref}
+      className={`tabbar glass glass--lens glass--float app-tabbar${hidden ? " is-hidden" : ""}`}
+      aria-label="Secciones"
+      onFocus={show}
+    >
       {TABS.map((t) => (
-        <Link key={t.to} to={t.to} className={t.match(pathname) ? "is-active" : ""} aria-current={t.match(pathname) ? "page" : undefined}>
+        <Link
+          key={t.to}
+          to={t.to}
+          className={t.match(pathname) ? "is-active" : ""}
+          aria-current={t.match(pathname) ? "page" : undefined}
+          // Same leave guard as the top-bar arrows (e.g. a video being recorded).
+          onClick={(e) => !confirmLeave() && e.preventDefault()}
+        >
           <Icon name={t.icon} />
           {t.label}
         </Link>
@@ -157,7 +173,7 @@ export function App() {
           />
         </Routes>
       </main>
-      {!customer && !inFlow && <TabBar />}
+      {!customer && <TabBar />}
     </div>
   );
 }

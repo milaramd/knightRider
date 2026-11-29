@@ -67,7 +67,6 @@
   flex: 1; width: 100%; max-width: 44rem; margin: 0 auto;
   padding: var(--sp-5) var(--sp-4) calc(var(--sp-24) + env(safe-area-inset-bottom));
 }
-.app-flow > main { padding-bottom: calc(var(--sp-12) + env(safe-area-inset-bottom)); }
 .app > main > section + section { margin-top: var(--sp-4); }
 
 .app-navbar {
@@ -144,11 +143,17 @@
   .app-flow .flow-steps li.is-current { padding-right: 10px; }
 }
 
-/* Bottom tab bar on top-level screens */
+/* Bottom tab bar on every staff screen; slides below the screen edge while scrolling down */
 .app-tabbar {
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
   bottom: calc(12px + env(safe-area-inset-bottom));
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
 }
+.app-tabbar.is-hidden {
+  transform: translate(-50%, calc(100% + 12px + env(safe-area-inset-bottom) + 8px));
+  opacity: 0; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .app-tabbar { transition: opacity var(--dur-fast) linear; } }
 .app-tabbar a { min-width: 72px; padding: 8px 12px; font-size: 11px; }
 
 /* Side legend (left/right = the vehicle's own sides) */

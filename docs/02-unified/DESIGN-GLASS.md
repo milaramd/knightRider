@@ -29,7 +29,8 @@ These are **new files only**, so the L1–L5 `merged.patch` files still apply cl
   (sliding thumb, controlled), `Stepper`, `Alert`, `Icon`, `toast()`. **Don't call `LG.init()`**:
   it would attach its own handlers to React-controlled segmented controls.
 - App shell (`App.tsx`): glass navbar with a 5-stage flow bar + the < 3 min timer inside the
-  flow; glass bottom tab bar on top-level screens; no staff chrome on `/r/:token`.
+  flow; glass bottom tab bar on every staff screen (slides away while scrolling down, back on
+  scroll up); no staff chrome on `/r/:token`.
 - The PDF/HTML print template is server-side and doesn't load any of this. The customer page's
   `@media print` turns glass, backdrop and dark ink off (plain white A4).
 
