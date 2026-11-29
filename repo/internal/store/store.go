@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -37,7 +38,8 @@ type NewInspection struct {
 	Kind      string  `json:"kind"` // CHECKIN | CHECKOUT
 	CheckinID *string `json:"checkin_id"`
 	OrderNo   *string `json:"order_no"`
-	CreatedBy string  `json:"-"`
+	// CreatedBy is the receptionist name the device sends (no accounts); trimmed, "" = unknown.
+	CreatedBy string `json:"created_by"`
 }
 
 type Media struct {
@@ -83,6 +85,21 @@ type ReportSummary struct {
 	CreatedBy     *string   `json:"created_by"`
 }
 
+// UnfinishedInspection is one row of GET /api/v1/inspections?unfinished=1
+// (TS: UnfinishedInspection): not DONE, no finalized CUSTOMER report, not dismissed.
+type UnfinishedInspection struct {
+	ID            string    `json:"id"`
+	Plate         string    `json:"plate"`
+	Status        string    `json:"status"`
+	CreatedBy     *string   `json:"created_by"`
+	StartedAt     time.Time `json:"started_at"`
+	MediaCount    int       `json:"media_count"`
+	HasWalkaround bool      `json:"has_walkaround"`
+}
+
+// ErrNotFound: no such row (or nothing left to change).
+var ErrNotFound = errors.New("not found")
+
 type DamagePatch struct {
 	Status        *schema.DamageStatus `json:"status"`
 	Part          *string              `json:"part"`
@@ -111,6 +128,12 @@ type Store interface {
 	// ListReports returns finalized CUSTOMER reports (latest version per
 	// inspection), newest first, at most limit rows. Staff "Informes" log.
 	ListReports(ctx context.Context, limit int) ([]ReportSummary, error)
+	// ListUnfinished returns inspections still in progress (newest first, at most
+	// limit rows) for the Home "Recepciones sin terminar" section.
+	ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspection, error)
+	// DismissInspection soft-hides an inspection from ListUnfinished (sets
+	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
+	DismissInspection(ctx context.Context, id string) error
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
 	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
 	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
@@ -190,9 +213,9 @@ func (s *PG) CreateInspection(ctx context.Context, in NewInspection) (*Inspectio
 	out := Inspection{Plate: plate, Kind: kind, CheckinID: in.CheckinID}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO inspections (vehicle_id, kind, checkin_id, order_no, created_by, public_token)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		VALUES ($1, $2, $3, $4, nullif($5, ''), $6)
 		RETURNING id, status, public_token, started_at`,
-		vid, kind, in.CheckinID, in.OrderNo, in.CreatedBy, newToken()).
+		vid, kind, in.CheckinID, in.OrderNo, strings.TrimSpace(in.CreatedBy), newToken()).
 		Scan(&out.ID, &out.Status, &out.PublicToken, &out.StartedAt); err != nil {
 		return nil, err
 	}
@@ -368,7 +391,50 @@ func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any
 		RETURNING version`, inspectionID, kind, b).Scan(&v); err != nil {
 		return 0, err
 	}
+	// Freezing the customer report is what ends an inspection.
+	if kind == "CUSTOMER" {
+		if _, err := tx.Exec(ctx, `
+			UPDATE inspections SET status = 'DONE', finished_at = coalesce(finished_at, now())
+			WHERE id = $1`, inspectionID); err != nil {
+			return 0, err
+		}
+	}
 	return v, tx.Commit(ctx)
+}
+
+func (s *PG) ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspection, error) {
+	// The NOT EXISTS also covers inspections finalized before SaveReport set DONE.
+	rows, err := s.Pool.Query(ctx, `
+		SELECT i.id::text, v.plate, i.status, nullif(i.created_by, ''), i.started_at,
+		       (SELECT count(*) FROM media m WHERE m.inspection_id = i.id AND m.parent_media_id IS NULL),
+		       EXISTS (SELECT 1 FROM media m WHERE m.inspection_id = i.id AND m.kind = 'WALKAROUND')
+		FROM inspections i
+		JOIN vehicles v ON v.id = i.vehicle_id
+		WHERE i.status <> 'DONE' AND i.dismissed_at IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.inspection_id = i.id AND r.kind = 'CUSTOMER')
+		ORDER BY i.started_at DESC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (UnfinishedInspection, error) {
+		var x UnfinishedInspection
+		err := r.Scan(&x.ID, &x.Plate, &x.Status, &x.CreatedBy, &x.StartedAt, &x.MediaCount, &x.HasWalkaround)
+		return x, err
+	})
+}
+
+func (s *PG) DismissInspection(ctx context.Context, id string) error {
+	tag, err := s.Pool.Exec(ctx, `
+		UPDATE inspections SET dismissed_at = now()
+		WHERE id::text = $1 AND dismissed_at IS NULL`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error) {

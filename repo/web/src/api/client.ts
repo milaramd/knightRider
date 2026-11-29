@@ -8,8 +8,10 @@ import type {
   ReportListItem,
   SSEEventType,
   TyreResult,
+  UnfinishedInspection,
   WheelPos,
 } from "./types";
+import { getReceptionist } from "../receptionist";
 
 const BASE = "/api/v1";
 
@@ -26,8 +28,20 @@ export const api = {
     fetch(`${BASE}/inspections`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plate, kind, checkin_id }),
+      body: JSON.stringify({ plate, kind, checkin_id, created_by: getReceptionist() || undefined }),
     }).then(json<Inspection>),
+
+  /** Home: inspections still in progress (not finalized, not dismissed), newest first. */
+  listUnfinished: () =>
+    fetch(`${BASE}/inspections?unfinished=1`, { cache: "no-store" })
+      .then(json<{ inspections: UnfinishedInspection[] }>)
+      .then((d) => d.inspections),
+
+  /** Soft-dismiss: hides it from the unfinished list; nothing is deleted. */
+  dismissInspection: async (id: string) => {
+    const res = await fetch(`${BASE}/inspections/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
+    if (!res.ok) await json<unknown>(res);
+  },
 
   /** Fix the plate of an inspection already in progress (keeps all its photos). */
   setPlate: (id: string, plate: string) =>

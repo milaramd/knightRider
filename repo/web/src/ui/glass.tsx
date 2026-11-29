@@ -124,6 +124,7 @@ const PATHS: Record<string, string> = {
   edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
   stop: "M7 7h10v10H7z",
   flash: "M13 3L5 14h6l-1 7 8-11h-6z",
+  close: "M6 6l12 12M18 6L6 18",
 };
 export function Icon({ name, size }: { name: keyof typeof PATHS | string; size?: number }) {
   return (
