@@ -10,6 +10,7 @@ import { Deliver } from "./screens/Deliver";
 import { UploadExisting } from "./screens/UploadExisting";
 import { CustomerReport } from "./screens/CustomerReport";
 import { Compare } from "./screens/Compare";
+import { PastReports, StaffReport } from "./screens/PastReports";
 import { L5Index } from "./l5/L5Index";
 
 export interface RouteDef {
@@ -34,6 +35,9 @@ export const routes: RouteDef[] = [
   { path: "/i/:id/comparar", title: "Entrada vs salida", component: Compare },
   { path: "/subir", title: "Subir fotos o vídeo", component: UploadExisting },
   { path: "/r/:token", title: "Informe", component: CustomerReport },
+  // Staff log of finalized reports; a row opens the same customer view, with the app chrome kept.
+  { path: "/informes", title: "Informes", component: PastReports },
+  { path: "/informes/:token", title: "Informe", component: StaffReport },
   // L5 option C demo routes (no DB): videos processed by `rodi-grade l5` into out/l5.
   { path: "/l5", title: "Vueltas 360° procesadas", component: L5Index },
   { path: "/l5/comparar", title: "Entrada vs salida", component: Compare },
