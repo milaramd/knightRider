@@ -1,6 +1,6 @@
 ---
 name: new-branch
-description: Build a feature end to end on a new branch — implement, review with a Fable agent, fix, open a PR. Use for "/new-branch <what I want>".
+description: Build a feature end to end on a new branch — implement, Fable agent reviews, Opus agent fixes, open a PR. Use for "/new-branch <what I want>".
 argument-hint: <the feature, in plain words>
 disable-model-invocation: true
 ---
@@ -41,7 +41,9 @@ Commit the work with a short imperative subject.
 
 Launch one review agent with `model: "fable"` and a fresh context (not a fork), so its read isn't anchored on yours. Give it the worktree path, the original request quoted verbatim, and the command `git diff origin/main...HEAD`. Ask it to report, most severe first: bugs, parts of the request that are missing or misread, broken `CLAUDE.md` or `DESIGN-GLASS.md` rules, and regressions in neighbouring behaviour — each with file, line and a concrete failure scenario. Don't tell it what you think of the change.
 
-Check each finding against the code. Fix the real ones, rerun step 3, and commit. Skip findings that are wrong or out of scope, and keep a one-line reason for any you skip that a reader might wonder about.
+The Fable agent only reviews; it changes nothing. Check each finding against the code and drop the ones that are wrong or out of scope, keeping a one-line reason for any a reader might wonder about.
+
+Hand the real findings to one agent with `model: "opus"` to fix; don't fix them yourself. Give it the worktree path, the original request, and each finding with its file, line and failure scenario. Ask it to fix exactly those, rerun step 3, commit, and report what it changed and anything it could not fix. If there are no real findings, skip this agent.
 
 ## 5. Pull request
 
