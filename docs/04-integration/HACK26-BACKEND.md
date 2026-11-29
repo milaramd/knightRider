@@ -27,10 +27,14 @@ Our Go API already calls a stateless Python worker over HTTP for exactly three t
 | Capability | Our worker | hack-26 route | Adapter mapping |
 |---|---|---|---|
 | L2 sidewall OCR | `/ocr/sidewall` → lines | `POST /api/v1/tires/ocr` (field `image`, one per call) | regions → `OCRLine` (normalised polygon → pixel box). Our L1 grammar, voting and VLM fallback still run on the lines |
-| L3 tread | `/tread/measure` → zones | `POST /api/v1/depth/tires` (1–4 `files`, `view=auto`) | `measured`/`estimated` zones → `TreadZone` (`INNER/CENTER/OUTER`); `experimental`/`unknown` are dropped (no mm). ArUco calibration → `ARUCO_GAUGE`, otherwise `NONE` (our 0.3 confidence cap applies) |
-| L5 damage boxes | `/damage/detect` → detections | `POST /api/v1/damage/image` (raw body, one per frame) | detections → `Detection` with `Class` = their class. ColCar uses the same six CarDD classes our fuser already maps. **Views and car-part masks still come from our worker**, because hack-26 has no part locator, and those place the damage on the diagram |
+| L3 tread | `/tread/measure` → zones | `POST /api/v1/depth/tires` (1–4 `files`, `view=auto`) | `measured`/`estimated` zones → `TreadZone` (`INNER/CENTER/OUTER`); `experimental`/`unknown` are dropped (no mm). Own method `hack26_aruco` (or `hack26_manual_reference`): **no native calibration** from `calib/l3.json` applies, and `rodi-l3-calib` fits it separately. Marker-scaled → reference `ARUCO_GAUGE` (metric, no cap); unscaled → `NONE` (our 0.3 confidence cap applies). A photo with a zone hint keeps only that hack-26 zone. `zone_layout` stays `unknown`, and their `orientacion_interior_exterior_no_determinada` warning is copied onto each zone. Only used when `RODI_HACK26_MARKER_MM` is set |
+| L5 damage boxes | `/damage/detect` → detections | `POST /api/v1/damage/image` (raw body, one per frame) | `confidence` = max(our min score, their default 0.40). Detections → `Detection` with `Class` = their class. ColCar uses the same six CarDD classes our fuser already maps. **Views and car-part masks still come from our worker**, because hack-26 has no part locator, and those place the damage on the diagram |
 
-Code: `repo/internal/infer/hack26.go`, wired in `infer.New`. Every consumer (L2 reader, L3 measurer, L5 YOLO proposer, grading CLIs) picks it up without changes.
+Code: `repo/internal/infer/hack26.go`, wired in `infer.New` (logs once which URL and capabilities are active). Every consumer (L2 reader, L3 measurer, L5 YOLO proposer, grading CLIs) picks it up without changes. Per-image calls stop at the first failure.
+
+**Content types and sizes.** The adapter sniffs the bytes (not the extension). Tread takes JPEG/PNG; OCR and damage take JPEG/PNG/WebP. Limits: OCR and tread 10 MB, damage 12 MB; OCR and damage 24 MP. Anything else (GIF, an oversized photo) is re-encoded as JPEG and downscaled when Go's standard library can decode it; otherwise (HEIC/HEIF, BMP, TIFF, oversized WebP) that image is skipped with a warning and the rest of the call goes on.
+
+**Caches are keyed by backend.** `infer.Client.Backend(capability)` returns `worker` or `hack26`. The L5 replay file becomes `<stem>.l5b.<fps>fps.hack26.json` and the `rodi-l2bench` raw cache key gets a `.hack26` suffix, so worker and hack-26 answers never mix. Worker caches keep their old names.
 
 ## Which of their processing is worth taking
 
@@ -46,16 +50,18 @@ Code: `repo/internal/infer/hack26.go`, wired in `infer.New`. Every consumer (L2 
 2. Ours, as usual, plus:
    ```sh
    export RODI_HACK26_URL=http://127.0.0.1:8000
-   export RODI_HACK26_CAPS=ocr,damage   # default: ocr,tread,damage
+   export RODI_HACK26_CAPS=ocr,damage   # the default; add ",tread" to try their tread
+   export RODI_HACK26_MARKER_MM=20      # only for tread: the printed ArUco side, required
    export RODI_L5_PROPOSER=yolo         # the damage boxes are used on the YOLO path
    make -o db dev
    ```
+   Tread without `RODI_HACK26_MARKER_MM` stays on our worker (hack-26 has no metric scale without it), and the API logs why once.
    Our worker should still run (`RODI_WORKER_URL`) for views and parts. Without it, damages get no part or side.
 
 ## Open points
 
 - **Licence:** their damage model (`beaunix/colcar-vision`) is **AGPL-3.0**, like the Ultralytics path we already declare. Fine for a hackathon demo, but the README must list it (done).
-- **Formats:** their routes accept JPEG, PNG and WebP only. A HEIC photo from an iPhone would get a 415. The web app uploads camera JPEGs, so the normal flow is fine.
+- **Formats:** their routes accept JPEG, PNG and WebP (tread: JPEG and PNG). The adapter converts what Go can decode and skips the rest with a warning (see above). A HEIC photo is skipped, not converted; the web app uploads camera JPEGs, so the normal flow is fine.
 - **Speed:** damage is one HTTP call per sampled frame (4 in parallel). Speed is not scored.
 - **Not tested end to end** against a live hack-26 instance here: the weights were not downloaded. The adapter is covered by unit tests against a fake server built from their pydantic schemas (`internal/infer/hack26_test.go`).
 - If we want their **report rules** (zone imbalance > 2 mm, axle difference > 3 mm, DOT age 6/10 years), port them into `internal/report`. They are deterministic and small.

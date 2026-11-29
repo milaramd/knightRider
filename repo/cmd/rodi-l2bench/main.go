@@ -140,8 +140,17 @@ type cachedOCR struct {
 	wall map[string]float64 // key -> seconds (worker wall time incl. upload)
 }
 
-func (c *cachedOCR) OCRSidewall(ctx context.Context, images []media.Image) (*infer.OCRResponse, error) {
+// key is CacheKey plus the backend when it is not our worker (old caches stay valid).
+func (c *cachedOCR) key(images []media.Image) string {
 	k := CacheKey(images)
+	if b := c.live.Backend(infer.CapOCR); b != "worker" {
+		k += "." + b
+	}
+	return k
+}
+
+func (c *cachedOCR) OCRSidewall(ctx context.Context, images []media.Image) (*infer.OCRResponse, error) {
+	k := c.key(images)
 	p := filepath.Join(c.dir, k+".json")
 	if b, err := os.ReadFile(p); err == nil {
 		var r infer.OCRResponse
@@ -236,7 +245,7 @@ func run(ctx context.Context, in, out string, labels map[string]l2eval.Label, cl
 		t0 := time.Now()
 		res := tyrecode.ResultFromVote(ctx, e.ID, tyrecode.VoteOCR(r.Lines, ref, opt), dec, ref)
 		vote := time.Since(t0).Seconds()
-		k := CacheKey(e.Images)
+		k := oc.key(e.Images)
 		res.ElapsedMS = int64((oc.wall[k] + vote) * 1000)
 		res.Warnings = append(res.Warnings, r.Warnings...)
 		for _, im := range e.Images {

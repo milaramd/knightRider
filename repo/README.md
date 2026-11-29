@@ -133,8 +133,8 @@ Behaviour:
 | `RODI_STATIC` | `./web/dist` | built SPA served by the API |
 | `RODI_WORKER_URL` | `http://127.0.0.1:8090` | Python worker (Makefile; `--worker` flag in the CLIs) |
 | `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |
-| `RODI_HACK26_CAPS` | `ocr,tread,damage` | which calls go to hack-26. Damage views/parts still come from our worker |
-| `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires` |
+| `RODI_HACK26_CAPS` | `ocr,damage` | which calls go to hack-26 (`ocr`, `tread`, `damage`). Tread is opt-in. Damage views/parts still come from our worker. Logged once at startup |
+| `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires`. **Required for `tread`**: without it hack-26 returns no mm, so tread stays on our worker (logged once) |
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |
 | `RODI_L2_REQUIRE_SUPPORT`, `RODI_L2_ON_DISAGREE`, `RODI_L2_MAX_IMAGES`, `RODI_L2_SUPPORT_FULL` | – | L2 VLM guard policies (e.g. `REQUIRE_SUPPORT=load_speed` blocks VLM-only load/speed) |

@@ -227,6 +227,11 @@ type Assembly struct {
 
 // methodOf names the option that produced a worker entry.
 func methodOf(z infer.TreadZone) string {
+	if strings.HasPrefix(z.Method, "hack26_") {
+		// colleague backend (infer.Hack26): its own method, so none of our stick,
+		// coin or card calibrations applies; Reference still says if it was scaled.
+		return z.Method
+	}
 	switch z.Reference {
 	case "PROFILE_CARD":
 		return MethodCard

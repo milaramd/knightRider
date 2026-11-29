@@ -34,7 +34,7 @@ type YOLOProposer struct {
 	MaxSide   int     // long side of the frames sent, default 960
 	Fuse      FuseParams
 	Dedup     TrackDedupParams
-	ReplayDir string // cached worker answers <stem>.l5b.<fps>fps.json
+	ReplayDir string // cached worker answers <stem>.l5b.<fps>fps[.hack26].json
 	Replay    bool   // RODI_REPLAY=1: use the cache when present
 }
 
@@ -51,7 +51,11 @@ func (p *YOLOProposer) Name() string { return "yolo" }
 
 func (p *YOLOProposer) replayPath(video string) string {
 	stem := strings.TrimSuffix(filepath.Base(video), filepath.Ext(video))
-	return filepath.Join(p.ReplayDir, stem+fmt.Sprintf(".l5b.%gfps.json", p.FPS))
+	suffix := "" // worker answers keep the historical name
+	if b := p.Worker.Backend(infer.CapDamage); b != "worker" {
+		suffix = "." + b
+	}
+	return filepath.Join(p.ReplayDir, stem+fmt.Sprintf(".l5b.%gfps%s.json", p.FPS, suffix))
 }
 
 func (p *YOLOProposer) detect(ctx context.Context, v media.Video, frames []Frame) (*infer.DamageResponse, error) {

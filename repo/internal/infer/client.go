@@ -17,10 +17,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/marcel/rodi-vision/internal/media"
@@ -35,13 +39,46 @@ type Client struct {
 	AltCaps map[string]bool
 }
 
+// Logged once per process, so an inherited RODI_HACK26_URL never acts silently.
+var altLogOnce, altTreadLogOnce sync.Once
+
 func New(baseURL string) *Client {
 	c := &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 10 * time.Minute}}
 	c.Alt, c.AltCaps = Hack26FromEnv()
+	if c.Alt != nil {
+		caps := make([]string, 0, len(c.AltCaps))
+		for k := range c.AltCaps {
+			caps = append(caps, k)
+		}
+		sort.Strings(caps)
+		altLogOnce.Do(func() {
+			log.Printf("infer: hack-26 backend %s answers %s (RODI_HACK26_URL / RODI_HACK26_CAPS)", c.Alt.BaseURL, strings.Join(caps, ","))
+		})
+	}
 	return c
 }
 
-func (c *Client) useAlt(capability string) bool { return c.Alt != nil && c.AltCaps[capability] }
+// useAlt: tread also needs the marker size, without it hack-26 returns no mm.
+func (c *Client) useAlt(capability string) bool {
+	if c == nil || c.Alt == nil || !c.AltCaps[capability] {
+		return false
+	}
+	if capability == CapTread && c.Alt.MarkerMM <= 0 {
+		altTreadLogOnce.Do(func() {
+			log.Printf("infer: hack-26 tread disabled, RODI_HACK26_MARKER_MM unset (no metric scale without it): tread stays on the worker")
+		})
+		return false
+	}
+	return true
+}
+
+// Backend names who answers a capability ("worker" or "hack26"), for cache keys.
+func (c *Client) Backend(capability string) string {
+	if c.useAlt(capability) {
+		return "hack26"
+	}
+	return "worker"
+}
 
 type Health struct {
 	Status string            `json:"status"`
@@ -231,6 +268,9 @@ func (c *Client) altDamage(ctx context.Context, frames []media.Image, meta Damag
 	if err := c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &native); err != nil {
 		out.Warnings = append(out.Warnings, "views/parts unavailable (worker): "+err.Error())
 		return out, nil
+	}
+	for _, w := range native.Warnings {
+		out.Warnings = append(out.Warnings, "worker: "+w)
 	}
 	out.Views, out.Parts = native.Views, native.Parts
 	if p, ok := native.Models["parts"]; ok {
