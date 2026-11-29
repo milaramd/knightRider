@@ -159,11 +159,14 @@
 .side-legend b { color: var(--blue); font-weight: var(--fw-bold); }
 
 /* ===== Page heads & shared blocks ===== */
-.page-head { margin: var(--sp-2) 0 var(--sp-5); }
+.page-head { margin: var(--sp-2) 0 var(--sp-5); text-align: center; } /* screen titles are centred site-wide */
 .page-head h1, .page-head h2 { margin: 0; }
 .page-head .eyebrow { display: block; margin-bottom: var(--sp-1); }
 .page-head p { margin: var(--sp-2) 0 0; color: var(--text-secondary); }
 .empty { text-align: center; }
+.deliver > h2 { text-align: center; } /* Deliver error state: title without a .page-head */
+.unfinished .card-head { justify-content: center; } /* card titles are centred too (title + count badge) */
+dialog.sheet h3 { text-align: center; }
 .empty .btn { margin-top: var(--sp-4); }
 
 /* Big touch targets: the receptionist works one-handed, untrained, < 3 min. */
@@ -176,9 +179,9 @@
 .stepper--lg output { min-width: 64px; font-size: var(--fs-body); }
 
 /* ===== Home ===== */
-.hero { padding: var(--sp-8) var(--sp-6); overflow: hidden; }
+.hero { padding: var(--sp-8) var(--sp-6); overflow: hidden; text-align: center; } /* centres the eyebrow's line box too, so it stays inline-block and keeps its spacing */
 .hero h1 { font-size: clamp(2rem, 8vw, 2.75rem); margin: var(--sp-2) 0 var(--sp-3); }
-.hero p { color: var(--text-secondary); margin: 0 0 var(--sp-6); max-width: 34ch; }
+.hero p { color: var(--text-secondary); margin: 0 auto var(--sp-6); max-width: 34ch; }
 .hero .orb { pointer-events: none; }
 .hero > *:not(.orb) { position: relative; }
 .steps-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin: 0 0 var(--sp-6); padding: 0; list-style: none; }
