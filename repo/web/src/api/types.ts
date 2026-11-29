@@ -177,3 +177,17 @@ export interface FinalizeResult {
   /** Staff-only sheet: /api/v1/inspections/{id}/intake.html (also /intake, /intake.pdf). */
   intake_url?: string | null;
 }
+
+/** One row of GET /api/v1/reports: latest finalized CUSTOMER report per inspection. */
+export interface ReportListItem {
+  inspection_id: string;
+  plate: string;
+  version: number;
+  created_at: string;
+  public_token: string;
+  public_url: string;
+  /** From the stored report; "" when the stored JSON has none. */
+  overall_status: TreadStatus | "";
+  summary_es: string;
+  created_by: string | null;
+}

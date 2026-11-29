@@ -56,6 +56,7 @@ export function CarDiagram({
         return (
           <g key={d.n} className={`pin ${d.status.toLowerCase()} ${selected === d.n ? "sel" : ""}`}
             onClick={(e) => { e.stopPropagation(); onSelect?.(d.n); }}>
+            <title>{`Daño ${d.n} · ${d.status === "CONFIRMED" ? "Confirmado" : "Pendiente"}`}</title>
             <circle cx={p.x} cy={p.y} r="5.5" />
             <text x={p.x} y={p.y} dy="2.3" textAnchor="middle" fontSize="6.5" fontWeight="700">{d.n}</text>
           </g>

@@ -69,6 +69,20 @@ type Aggregate struct {
 	Jobs        []map[string]any           `json:"jobs"`
 }
 
+// ReportSummary is one row of GET /api/v1/reports (TS: ReportSummary).
+// OverallStatus and SummaryES are read straight from the stored rodi.report.v1
+// JSON (empty when absent); CreatedBy is the inspection's creator, if known.
+type ReportSummary struct {
+	InspectionID  string    `json:"inspection_id"`
+	Plate         string    `json:"plate"`
+	Version       int       `json:"version"`
+	CreatedAt     time.Time `json:"created_at"`
+	PublicToken   string    `json:"public_token"`
+	OverallStatus string    `json:"overall_status"`
+	SummaryES     string    `json:"summary_es"`
+	CreatedBy     *string   `json:"created_by"`
+}
+
 type DamagePatch struct {
 	Status        *schema.DamageStatus `json:"status"`
 	Part          *string              `json:"part"`
@@ -94,6 +108,9 @@ type Store interface {
 	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE)
 	// and returns its version number. Old versions are kept (audit).
 	SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error)
+	// ListReports returns finalized CUSTOMER reports (latest version per
+	// inspection), newest first, at most limit rows. Staff "Informes" log.
+	ListReports(ctx context.Context, limit int) ([]ReportSummary, error)
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
 	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
 	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
@@ -352,6 +369,29 @@ func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any
 		return 0, err
 	}
 	return v, tx.Commit(ctx)
+}
+
+func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT r.inspection_id::text, v.plate, r.version, r.created_at, i.public_token,
+		       coalesce(r.data->>'overall_status', ''), coalesce(r.data->>'summary_es', ''),
+		       nullif(i.created_by, '')
+		FROM (SELECT DISTINCT ON (inspection_id) inspection_id, version, created_at, data
+		      FROM reports WHERE kind = 'CUSTOMER'
+		      ORDER BY inspection_id, version DESC) r
+		JOIN inspections i ON i.id = r.inspection_id
+		JOIN vehicles v ON v.id = i.vehicle_id
+		ORDER BY r.created_at DESC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReportSummary, error) {
+		var x ReportSummary
+		err := r.Scan(&x.InspectionID, &x.Plate, &x.Version, &x.CreatedAt, &x.PublicToken,
+			&x.OverallStatus, &x.SummaryES, &x.CreatedBy)
+		return x, err
+	})
 }
 
 func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {

@@ -72,6 +72,8 @@ type fakeStore struct {
 	agg    *store.Aggregate
 	saved  []any
 	events int
+	list   []store.ReportSummary
+	limit  int // last limit passed to ListReports
 }
 
 func (f *fakeStore) InspectionByToken(_ context.Context, tok string) (*store.Inspection, error) {
@@ -91,6 +93,13 @@ func (f *fakeStore) SaveReport(_ context.Context, _, kind string, data any) (int
 	f.saved = append(f.saved, data)
 	f.agg.Reports[kind] = b
 	return len(f.saved), nil
+}
+func (f *fakeStore) ListReports(_ context.Context, limit int) ([]store.ReportSummary, error) {
+	f.limit = limit
+	if len(f.list) > limit {
+		return f.list[:limit], nil
+	}
+	return f.list, nil
 }
 func (f *fakeStore) AppendEvent(context.Context, events.Event, string) (int64, error) {
 	f.events++
@@ -246,5 +255,63 @@ func TestFinalizeGuardedRephrase(t *testing.T) {
 		if strings.Contains(rc.TextES, "Michelin") || strings.Contains(rc.TextCA, "Michelin") {
 			t.Errorf("leaked: %q", rc.TextES)
 		}
+	}
+}
+
+func TestListReports(t *testing.T) {
+	// No DB: 503 like the other DB-backed routes.
+	_, bare := newTestServer(t)
+	if resp, _ := get(t, bare.URL+"/api/v1/reports"); resp.StatusCode != 503 {
+		t.Errorf("no store -> %d, want 503", resp.StatusCode)
+	}
+
+	fs := newFake()
+	by := "recepcion1"
+	now := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	fs.list = []store.ReportSummary{
+		{InspectionID: "a", Plate: "1111 AAA", Version: 2, CreatedAt: now, PublicToken: tok, OverallStatus: "CHANGE", SummaryES: "Cambiar el eje trasero", CreatedBy: &by},
+		{InspectionID: "b", Plate: "2222 BBB", Version: 1, CreatedAt: now.Add(-time.Hour), PublicToken: "bbbbbbbbbbbbbbbbbbbbbbbbbb", OverallStatus: "OK"},
+	}
+	s := &Server{Store: fs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker(), PublicBaseURL: "https://rodi.example/"}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+
+	resp, body := get(t, ts.URL+"/api/v1/reports")
+	if resp.StatusCode != 200 || fs.limit != defaultReportLimit {
+		t.Fatalf("list: %d limit=%d %s", resp.StatusCode, fs.limit, body)
+	}
+	var out struct {
+		Reports []ReportListItem `json:"reports"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Reports) != 2 || out.Reports[0].Plate != "1111 AAA" || out.Reports[0].Version != 2 ||
+		out.Reports[0].OverallStatus != "CHANGE" || out.Reports[0].CreatedBy == nil || *out.Reports[0].CreatedBy != by ||
+		out.Reports[0].PublicURL != "https://rodi.example/r/"+tok || out.Reports[1].CreatedBy != nil {
+		t.Errorf("rows: %+v", out.Reports)
+	}
+	for _, k := range []string{`"inspection_id"`, `"public_token"`, `"created_at"`, `"summary_es"`, `"public_url"`} {
+		if !strings.Contains(body, k) {
+			t.Errorf("missing key %s in %s", k, body)
+		}
+	}
+
+	if resp, _ = get(t, ts.URL+"/api/v1/reports?limit=1"); resp.StatusCode != 200 || fs.limit != 1 {
+		t.Errorf("limit=1: %d limit=%d", resp.StatusCode, fs.limit)
+	}
+	if resp, _ = get(t, ts.URL+"/api/v1/reports?limit=100000"); resp.StatusCode != 200 || fs.limit != maxReportLimit {
+		t.Errorf("limit cap: %d limit=%d", resp.StatusCode, fs.limit)
+	}
+	for _, bad := range []string{"0", "-3", "abc"} {
+		if resp, _ = get(t, ts.URL+"/api/v1/reports?limit="+bad); resp.StatusCode != 400 {
+			t.Errorf("limit=%s -> %d, want 400", bad, resp.StatusCode)
+		}
+	}
+
+	// Empty log is an empty array, not null.
+	fs.list = nil
+	if _, body = get(t, ts.URL+"/api/v1/reports"); !strings.Contains(body, `"reports":[]`) {
+		t.Errorf("empty: %s", body)
 	}
 }

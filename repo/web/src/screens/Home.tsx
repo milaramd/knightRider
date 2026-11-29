@@ -31,6 +31,22 @@ export function Home() {
         </Link>
       </section>
 
+      {/* Reports entry: unfinished-inspections section goes above this */}
+      <section className="glass card">
+        <ul className="list">
+          <li>
+            <Link className="list-item glass-inset" to="/informes">
+              <span className="icon-tile"><Icon name="report" /></span>
+              <span className="grow">
+                <b>Informes</b>
+                <span className="meta">Informes ya entregados a clientes</span>
+              </span>
+              <Icon name="chevron" />
+            </Link>
+          </li>
+        </ul>
+      </section>
+
       <section className="glass card">
         <ul className="list">
           <li>

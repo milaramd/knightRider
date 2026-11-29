@@ -127,6 +127,23 @@
   .flow-steps li.is-current { padding-right: 3px; }
 }
 
+/* Computers only (wide + mouse): the top bar takes the same width as the content column
+   (.app > main: max 44rem minus its --sp-4 side padding) so both edges line up.
+   Phones and tablets keep the edge-to-edge bar. */
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .app-navbar {
+    width: calc(100% - 2 * var(--sp-4)); max-width: calc(44rem - 2 * var(--sp-4));
+    margin-left: auto; margin-right: auto;
+  }
+  /* The narrower bar can't fit brand + five labelled steps + timer + legend. Compact the steps
+     and drop the wordmark (the R mark stays), but keep "IZQ = lado conductor" readable:
+     ARCHITECTURE §3 requires it on every screen. */
+  .app-flow .brand-name { display: none; }
+  .app-flow .flow-steps li { padding: 3px; }
+  .app-flow .flow-steps li:not(.is-current) .flow-label { display: none; }
+  .app-flow .flow-steps li.is-current { padding-right: 10px; }
+}
+
 /* Bottom tab bar on top-level screens */
 .app-tabbar {
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
@@ -274,6 +291,54 @@
 .upload-list .thumb-sq { width: 44px; height: 44px; border-radius: var(--r-sm); object-fit: cover; background: var(--glass-inset-hover); flex: none; display: grid; place-items: center; color: var(--text-tertiary); }
 .upload-list .select { height: 36px; font-size: var(--fs-xs); max-width: 11rem; }
 
+/* ===== Glass dropdown (ui/glass.tsx GlassSelect). It replaces native <select>, whose OS-drawn
+         option list can't be glass. The trigger reuses the library's .select; the list is
+         .glass.glass--thick with the library's .menu geometry copied below (not the .menu class
+         itself: liquid-glass.js hides every open .menu on any document click). ===== */
+/* Trigger. Our own chevron icon replaces .select's background-image (which the library's
+   .select:hover/:focus `background:` shorthand wipes anyway). ≥44px touch target. */
+.glass-select { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; text-align: left; padding-right: 14px; background-image: none; }
+.glass-select__chev { display: grid; place-items: center; flex: none; color: var(--text-tertiary); transform: rotate(90deg); transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast); }
+.glass-select[aria-expanded="true"] .glass-select__chev { transform: rotate(-90deg); color: var(--accent); }
+.glass-select__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glass-select__value.is-empty { color: var(--text-tertiary); }
+.glass-select[aria-expanded="true"] { background-color: var(--glass-inset-hover); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .8), var(--focus-ring); }
+/* Library .select:focus draws the focus ring on any focus (also after a tap); keep it for
+   keyboard focus only, like the rest of the library's controls. */
+.glass-select:focus:not(:focus-visible):not([aria-expanded="true"]) { background: var(--glass-inset); box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 2px 6px rgba(0,0,0,.18); }
+:root[data-theme="light"] .glass-select:focus:not(:focus-visible):not([aria-expanded="true"]) { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 1px 3px rgba(0,0,0,.06); }
+.glass-select:disabled .glass-select__chev { opacity: .6; }
+/* List: same geometry and material as the library's .menu (components.css) */
+.glass-select__menu {
+  position: fixed; z-index: 90; min-width: 0; margin: 0; padding: 6px; border-radius: var(--r-lg);
+  list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; outline: none;
+  transform-origin: top center; animation: glass-select-in var(--dur-base) var(--ease-spring);
+}
+.glass-select__menu.is-up { transform-origin: bottom center; }
+/* Options sit over form text: denser than the thick fill (72 %) so the text behind never reads
+   through, even where backdrop-filter is slow or off (low-end phones, software compositing). */
+.glass-select__menu { --_fill-top: color-mix(in srgb, var(--glass-fill-thick), var(--bg-elevated) 65%); --_fill-bottom: var(--_fill-top); }
+.glass-select__menu li {
+  display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 8px 10px;
+  border-radius: 10px; font-size: var(--fs-sm); color: var(--text); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
+}
+.glass-select__menu li[aria-selected="true"] { font-weight: var(--fw-semibold); }
+.glass-select__menu li svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.glass-select__menu li.is-active { background: rgba(var(--accent-rgb), .9); color: var(--on-accent); }
+.glass-select__menu li.is-active svg { color: currentColor; }
+@keyframes glass-select-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.glass-select__menu.is-up { animation-name: glass-select-in-up; }
+@keyframes glass-select-in-up { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-select__menu { animation: none; }
+  .glass-select__chev { transition: none; }
+}
+/* tokens.css makes .glass opaque under reduced transparency but forgets --glass-fill-thick */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-select__menu { --_fill-top: var(--bg-elevated); --_fill-bottom: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 /* ===== Stub placeholder ===== */
 .stub { border-style: dashed; }
 
@@ -291,3 +356,58 @@ a.list-item:hover { text-decoration: none; }
 .list-item > svg:last-child { width: 18px; height: 18px; color: var(--text-tertiary); flex: none; }
 .btn svg { pointer-events: none; }
 .capture-stage .capture-top .level-on { margin-right: 22px; } /* clear of the level bar */
+
+/* ===== Audit A: capture flow ===== */
+/* Capture-stage controls: 44px touch targets (gloves); busy shutter; warning pill with icon + text. */
+.capture-stage .capture-top { align-items: flex-start; }
+.capture-stage .capture-top .btn--clear { height: 44px; padding: 0 var(--sp-4); }
+.capture-stage .pill-clear svg { width: 14px; height: 14px; flex: none; }
+.capture-stage .pill-clear.is-warn { color: var(--warning); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 60%, transparent); }
+.shutter.is-busy::after { animation: shutter-busy 0.9s ease-in-out infinite alternate; }
+@keyframes shutter-busy { to { opacity: .35; transform: scale(.86); } }
+@media (prefers-reduced-motion: reduce) { .shutter.is-busy::after { animation: none; opacity: .5; } }
+.coverage .ring-label { color: rgba(255, 255, 255, .95); }
+.fallback-hint { justify-content: center; --gap: var(--sp-1); }
+.fallback-hint .btn { min-height: 44px; }
+
+/* Sidewall (L2): same column rhythm as tread capture; decoded fields as list rows. */
+.sidewall-capture { display: flex; flex-direction: column; gap: var(--sp-4); }
+.sidewall-capture .page-head { margin-bottom: var(--sp-1); }
+.sidewall-capture .guide b { color: var(--text); }
+.sidewall-result { padding: var(--sp-2); }
+.sidewall-result .list-item { min-height: 56px; }
+.sidewall-result .list-item + .list-item { box-shadow: inset 0 1px 0 var(--separator); border-radius: 0; }
+.sidewall-result .list-item .grow { display: flex; flex-direction: column; gap: 2px; }
+.sidewall-result .list-item b { font-size: var(--fs-body); }
+.sidewall-manual { display: flex; gap: var(--sp-2); }
+.sidewall-manual .input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.sidewall-manual .btn { flex: none; padding: 0 var(--sp-4); }
+
+/* Wheel map: tiles of different heights (tone pill, size line) stay top-aligned per row. */
+.wheelmap { align-items: stretch; }
+.wheelmap .car-top { align-self: center; }
+.wheel-tile .tone-pill { margin-top: auto; justify-content: center; padding: 0 var(--sp-2); min-width: 0; }
+
+/* ===== Audit B: shell, home, delivery, report ===== */
+/* Upload existing: no inline styles; 44px slot picker that wraps under the file name on phones. */
+.upload-plate { margin-bottom: var(--sp-4); }
+.dropzone.upload-drop { width: 100%; }
+.dropzone b { color: var(--text); }
+.upload-list .progress { margin-top: 6px; }
+.upload-list .upload-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
+.upload-list .upload-err svg { flex: none; }
+.upload-list .glass-select.upload-slot { height: 44px; }
+.upload-alert { margin-top: var(--sp-4); }
+@media (max-width: 480px) {
+  .upload-list .list-item { flex-wrap: wrap; }
+  .upload-list .glass-select.upload-slot { flex: 1 1 calc(100% - 56px); max-width: none; margin-left: 56px; }
+}
+
+/* ===== Audit C: L5 + shared ===== */
+/* SideLegend: SVG presentation attributes can't take var(); colour the driver's wheel here */
+.side-legend .side-legend-wheel { stroke: var(--blue); }
+
+/* Past reports log (/informes): read-only rows, targets well over 44px. */
+.past-reports .list-item { min-height: 56px; gap: var(--sp-3); }
+.past-reports .tone-pill { flex: none; }
+.staff-report-back { margin-bottom: var(--sp-3); }

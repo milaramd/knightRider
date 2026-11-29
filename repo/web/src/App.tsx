@@ -140,7 +140,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div className={customer ? "app app-customer" : inFlow ? "app app-flow" : "app app-home"}>
+    <div className={customer ? "app app-customer" : inFlow ? "app app-flow" : "app"}>
       {!customer && <TopBar step={route?.step} id={flowId} />}
       <main>
         <Routes>

@@ -102,8 +102,8 @@ export function Deliver() {
     );
   if (!report || !url)
     return (
-      <section className="glass card deliver center">
-        <div className="spinner spinner--lg" style={{ margin: "var(--sp-6) auto var(--sp-3)" }} />
+      <section className="glass card deliver deliver-loading center" role="status">
+        <div className="spinner spinner--lg" />
         <p className="muted">Generando informe…</p>
       </section>
     );
@@ -114,7 +114,7 @@ export function Deliver() {
   const copy = () => navigator.clipboard?.writeText(url).then(() => toast("Enlace copiado", { type: "success" }));
 
   return (
-    <section className="deliver stack" style={{ ["--gap" as string]: "var(--sp-4)" }}>
+    <section className="deliver stack">
       <div className="page-head">
         <span className="eyebrow">Paso 5 · Entregar</span>
         <h2>Entregar al cliente</h2>
@@ -145,7 +145,7 @@ export function Deliver() {
         <a className="btn btn--filled btn--xl btn--block" href={wa} target="_blank" rel="noreferrer noopener">
           <Icon name="share" /> Enviar por WhatsApp
         </a>
-        <div className="grid grid-2" style={{ gap: "var(--sp-3)" }}>
+        <div className="grid grid-2">
           <button className="btn btn--lg" onClick={copy}>Copiar enlace</button>
           {/* RODI-style A4 document with signature page (its print button gives the same A4 layout as the PDF). */}
           <a className="btn btn--lg" href={`/api/v1/public/${token}/report.html`} target="_blank" rel="noreferrer noopener">

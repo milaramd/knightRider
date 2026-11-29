@@ -1,0 +1,41 @@
+{
+  "schema": "rodi.report-input.v1",
+  "vehicle": {
+    "plate": "5567 GTR",
+    "make_model": "Volkswagen Golf",
+    "color": "Azul",
+    "odometer_km": 98410,
+    "order_no": "OT-2611-031",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "inner_mm": 3.2,
+      "center_mm": 3.5,
+      "outer_mm": 3.4,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 3DF8 1516"
+    },
+    "FR": {
+      "inner_mm": 3.4,
+      "center_mm": 3.6,
+      "outer_mm": 3.7,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 3DF8 1516"
+    },
+    "RL": {
+      "inner_mm": 3.1,
+      "center_mm": 3.2,
+      "outer_mm": 3.3,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 3DF8 1516"
+    },
+    "RR": {
+      "inner_mm": 3.4,
+      "center_mm": 3.5,
+      "outer_mm": 3.6,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 3DF8 1516"
+    }
+  }
+}

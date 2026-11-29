@@ -5,6 +5,7 @@ import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
 import { getDraft, patchWheel } from "../drafts";
+import { Alert, Icon } from "../ui/glass";
 
 /**
  * Step 2 (x4), L2 capture protocol (review: option A's two close-ups; a whole-wheel photo also
@@ -26,6 +27,7 @@ function readShot(id: string, pos: string): number {
 }
 const BLUR_MIN = 60; // Laplacian variance on 320 px; TODO calibrate Saturday on real tyres
 const LOW = 0.5;
+const WHEEL_ES: Record<string, string> = { FL: "delantera izquierda", FR: "delantera derecha", RL: "trasera izquierda", RR: "trasera derecha" };
 
 /** One fresh instance per wheel, so state never leaks from one wheel to the next. */
 export function SidewallCapture() {
@@ -126,50 +128,120 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   }
 
   const fc = result?.fields_confidence ?? {};
-  const amber = (k: string) => (fc[k] ?? 0) < LOW ? { background: "#ffbf00", color: "#000" } : undefined;
+  const low = (k: string) => (fc[k] ?? 0) < LOW;
   const size = result?.width_mm ? `${result.width_mm}/${result.aspect_pct} ${result.construction ?? "R"}${result.rim_in}` : "—";
   const ls = result?.load_index ? `${result.load_index}${result.speed_symbol ?? ""}` : "—";
   const dot = result?.dot_week ? `${String(result.dot_week).padStart(2, "0")}/${result.dot_year}` : "—";
+  const rows = result
+    ? [
+        { k: "size", label: "Medida", value: size, meta: "" },
+        { k: "load_speed", label: "Carga/velocidad", value: ls, meta: result.load_kg ? `${result.load_kg} kg, ${result.speed_kmh} km/h` : "" },
+        { k: "dot", label: "DOT", value: dot, meta: result.age_years != null ? `${result.age_years} años` : "" },
+      ]
+    : [];
 
   return (
-    <section>
-      <h2>Flanco {pos}</h2>
+    <section className="sidewall-capture">
+      <div className="page-head">
+        <span className="eyebrow">Flanco · {pos}</span>
+        <h2>Rueda {WHEEL_ES[pos] ?? pos}</h2>
+      </div>
       {shot < SHOTS.length ? (
         <>
-          <p>{SHOTS[shot].label}: {SHOTS[shot].hint}. Linterna encendida, móvil inclinado 30–45°.</p>
-          <div style={{ position: "relative" }}>
-            <video ref={video} playsInline muted autoPlay style={{ width: "100%" }} />
-            <div style={{ position: "absolute", left: "8%", right: "8%", top: "38%", height: "24%", border: "3px dashed #fff", borderRadius: 8 }} />
+          <ol className="guide glass card card--sm">
+            <li><b>{SHOTS[shot].label}</b>: {SHOTS[shot].hint}.</li>
+            <li>Linterna encendida, móvil inclinado 30–45°.</li>
+          </ol>
+          <div className="capture-stage">
+            <video ref={video} playsInline muted autoPlay />
+            <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="8" y="38" width="84" height="24" rx="2" className="ov-guide" strokeWidth="2" strokeDasharray="8 5" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="capture-top">
+              <span className="pill-clear">Foto {shot + 1} de {SHOTS.length} · {SHOTS[shot].label}</span>
+              <button
+                className="btn btn--clear"
+                aria-pressed={torch}
+                onClick={async () => setTorch(preview ? await preview.setTorch(!torch) : false)}
+              >
+                <Icon name="flash" /> Linterna {torch ? "ON" : "OFF"}
+              </button>
+            </div>
+            <div className="capture-controls">
+              <button
+                className={`shutter ${busy ? "is-busy" : ""}`}
+                disabled={busy || !preview}
+                onClick={take}
+                aria-label={`Foto ${SHOTS[shot].label}`}
+              />
+            </div>
           </div>
-          <p>
-            <button className="primary" disabled={busy || !preview} onClick={take}>Foto {SHOTS[shot].label}</button>{" "}
-            <button onClick={async () => setTorch(preview ? await preview.setTorch(!torch) : false)}>Linterna {torch ? "ON" : "OFF"}</button>{" "}
-            <button onClick={() => setShot(SHOTS.length)}>Saltar</button>
-          </p>
-          {pending && <button onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>Usar igualmente</button>}
+          {warn && <Alert type={pending ? "warning" : "danger"}>{warn}</Alert>}
+          {pending && (
+            <button className="btn btn--lg btn--block" onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>
+              Usar igualmente
+            </button>
+          )}
+          <button className="btn btn--plain btn--block" onClick={() => setShot(SHOTS.length)}>Saltar</button>
         </>
       ) : (
         <>
-          {!result && <p>Leyendo el flanco…</p>}
-          {result && (
-            <table>
-              <tbody>
-                <tr><th>Medida</th><td style={amber("size")}>{size}</td></tr>
-                <tr><th>Carga/velocidad</th><td style={amber("load_speed")}>{ls} {result.load_kg ? `(${result.load_kg} kg, ${result.speed_kmh} km/h)` : ""}</td></tr>
-                <tr><th>DOT</th><td style={amber("dot")}>{dot} {result.age_years != null ? `(${result.age_years} años)` : ""}</td></tr>
-              </tbody>
-            </table>
+          {!result && (
+            <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
+              <b>Leyendo el flanco…</b>
+              <div className="progress progress--indeterminate"><span /></div>
+            </div>
           )}
-          {result?.source?.includes("vlm") && <p><small>Lectura asistida por IA (Claude): revisa los campos en ámbar.</small></p>}
-          <p>
-            <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="205/55 R16 91V DOT 3423" style={{ width: "100%" }} />
-            <button onClick={saveManual} disabled={!manual}>Editar</button>{" "}
-            <button className="primary" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>✓ Correcto</button>{" "}
-            <button onClick={() => { setResult(null); setShot(0); }}>Repetir fotos</button>
-          </p>
+          {result && (
+            <ul className="list glass card card--sm sidewall-result">
+              {rows.map((r) => (
+                <li key={r.k} className={`list-item ${low(r.k) ? "is-low" : ""}`}>
+                  <span className="grow">
+                    <span className="meta">{r.label}</span>
+                    <b className={`num ${low(r.k) ? "low-conf" : ""}`}>{r.value}</b>
+                    {r.meta && <span className="meta">{r.meta}</span>}
+                  </span>
+                  {low(r.k) && <span className="badge badge--warning badge--dot">Revisar</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {result?.source?.includes("vlm") && (
+            <Alert type="info">Lectura asistida por IA (Claude): revisa los campos en ámbar.</Alert>
+          )}
+          <form
+            className="glass card card--sm field"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (manual) void saveManual();
+            }}
+          >
+            <label className="label" htmlFor="sw-manual">Corregir a mano</label>
+            <div className="sidewall-manual">
+              <input
+                id="sw-manual"
+                className="input input--lg"
+                value={manual}
+                onChange={(e) => setManual(e.target.value.toUpperCase())}
+                placeholder="205/55 R16 91V DOT 3423"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+              <button className="btn btn--lg" type="submit" disabled={!manual}><Icon name="edit" /> Editar</button>
+            </div>
+          </form>
+          {warn && <Alert type="danger">{warn}</Alert>}
+          <button className="btn btn--filled btn--xl btn--block" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>
+            <Icon name="check" /> Correcto
+          </button>
+          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setShot(0); }}>
+            Repetir fotos
+          </button>
         </>
       )}
-      {warn && <p role="alert">{warn}</p>}
     </section>
   );
 }

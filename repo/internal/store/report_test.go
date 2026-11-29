@@ -53,6 +53,22 @@ func TestAggregateSourcesAndReportVersions(t *testing.T) {
 	if latest["n"] != 2 {
 		t.Errorf("latest report %s", agg.Reports["CUSTOMER"])
 	}
+	list, err := pg.ListReports(ctx, 500)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, x := range list {
+		if x.InspectionID == in.ID {
+			found++
+			if x.Version != 2 || x.Plate != "L4 TEST" || x.PublicToken != in.PublicToken {
+				t.Errorf("list row %+v", x)
+			}
+		}
+	}
+	if found != 1 {
+		t.Errorf("inspection listed %d times, want 1 (latest version only)", found)
+	}
 	byTok, err := pg.InspectionByToken(ctx, in.PublicToken)
 	if err != nil || byTok.ID != in.ID {
 		t.Errorf("by token: %v %v", byTok, err)
