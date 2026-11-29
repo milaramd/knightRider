@@ -202,6 +202,7 @@ The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddi
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |
 | `RODI_L2_REQUIRE_SUPPORT`, `RODI_L2_ON_DISAGREE`, `RODI_L2_MAX_IMAGES`, `RODI_L2_SUPPORT_FULL` | – | L2 VLM guard policies (e.g. `REQUIRE_SUPPORT=load_speed` blocks VLM-only load/speed) |
+| `RODI_L2_OCR_CACHE` | on | L2: the API reuses each sidewall photo's worker OCR across a wheel's jobs (worker backend only, never hack-26). The cache lives for the API process: restart the API after changing the worker's OCR settings, or set `0` to disable |
 | `RODI_L2_REPAIR` | off | L2: also vote L1 `Candidates` repairs (measured worse on OCR) |
 | `RODI_L2_MODE`, `RODI_L2_MIN_WHEEL_SCORE`, `RODI_L2_UNWRAP_VARIANTS`, `RODI_L2_WHEEL_DIRECT` (worker) | `auto`, `0.6`, `flat,inv`, `all` | L2 direct vs. wheel-unwrap path |
 | `RODI_OCR_MAX_SIDE`, `RODI_OCR_TILE_KINDS`, `RODI_WHEEL_SEG_MODEL`, `RODI_L2_ORACLE_GEOMETRY` (worker) | `1600`, `flat,inv`, –, – | OCR input max side (px); tile kinds; optional wheel-segmentation YOLO model path; eval-only oracle wheel geometry |
