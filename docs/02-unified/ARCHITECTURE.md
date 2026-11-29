@@ -175,9 +175,9 @@ GET   /blobs/{sha}.{ext}                 media
 | `tyre.decoded` | `rodi.tyre.v1` + `wheel_pos` |
 | `tread.measured` | `rodi.tread.v1` + `wheel_pos` |
 | `damage.proposed` / `damage.updated` | intake `damage` object |
-| `intake.ready` | `{n_damages, pending}` |
-| `report.ready` | `{kind, html_url, pdf_url}` |
-| `inspection.status` | `{status}` |
+| `intake.ready` | `{element, job_id, media_id, damages, direction, keyframes}` |
+| `report.ready` | `{kind: CUSTOMER/INTAKE/COMPARE, version, html_url}` (no `pdf_url`) |
+| `inspection.status` | declared, not emitted yet |
 
 **Job flow.** The upload inserts the media row and its first job **in one transaction**.
 

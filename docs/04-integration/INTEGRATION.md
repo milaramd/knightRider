@@ -58,7 +58,7 @@ dad3020  scaffold   (tag: scaffold)
 2. the damage review stored in the DB (`agg.Damages` plus the raw analysis; the normal case);
 3. otherwise nothing new is saved and the last stored INTAKE, if any, is returned unchanged.
 
-The server **never invents an empty "sin daños" sheet**.
+The server **never invents an empty "sin daños" sheet without an analysis**: if an analysis ran and found nothing, finalize freezes a "sin daños" sheet.
 
 What finalize does with the intake:
 - It runs `intake.Finalize` (renumber, `no_damage_parts`, `summary_es`).

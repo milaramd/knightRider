@@ -92,12 +92,13 @@ interface CaptureProvider {
   - Returns `{ media: { id }, job_id, url }`.
   - `kind` ∈ `SIDEWALL | TREAD | WALKAROUND | PLATE` (the DB also allows `FRAME | CROP | DEBUG`, which are server-side only).
 - `subscribe(id, handlers)` opens the SSE stream at `GET /inspections/{id}/events`. EventSource reconnects and replays from `Last-Event-ID`. Event types:
-  - `job.queued`, `job.progress`, `job.failed`
-  - `media.stored`
-  - `tyre.decoded` (rodi.tyre.v1 + wheel_pos), `tread.measured` (rodi.tread.v1 + wheel_pos)
-  - `damage.proposed`, `damage.updated`
-  - `intake.ready` (not emitted yet), `report.ready` (data `{kind: "CUSTOMER" | "INTAKE", version, html_url}`; finalize emits one per frozen document)
-  - `inspection.status`
+  - `job.queued` (`{job_id, kind, media_id}`), `job.progress` (`{job_id, kind, media_id, progress}`; also `wheel_pos` and `kept: true` when a newer result was kept), `job.failed` (`{job_id, kind, media_id, error}`)
+  - `media.stored` (the stored media row)
+  - `tyre.decoded` (rodi.tyre.v1 + `wheel_pos`, plus `media_id` and `job_id` when it comes from a job; also emitted by manual `PUT …/tyres/{pos}`), `tread.measured` (rodi.tread.v1 + `wheel_pos`, `media_id`, `job_id`; also emitted by manual `PUT …/tread/{pos}`)
+  - `damage.proposed` (the stored damage: AI proposals from the walk-around job, or `POST …/damages`), `damage.updated` (`{id, patch, damage}` on `PATCH …/damages/{did}`, or `{damage_video}` when the damage video is set or removed)
+  - `intake.ready`: emitted by the walk-around job when the analysis is stored; data `{element, job_id, media_id, damages, direction, keyframes}` (`damages` and `keyframes` are counts)
+  - `report.ready`: data `{kind: "CUSTOMER" | "INTAKE" | "COMPARE", version, html_url}`; finalize emits one per frozen document (CUSTOMER: the public page URL; INTAKE: `/intake.html`) and `GET …/compare` emits COMPARE. There is no `pdf_url`.
+  - `inspection.status` is declared in `internal/events/events.go` but nothing emits it yet; do not wait on it.
 - Other endpoints:
   - `PUT /inspections/{id}/tyres/{pos}` and `PUT /inspections/{id}/tread/{pos}`: manual correction or entry.
   - `POST /inspections/{id}/damages`, `PATCH /inspections/{id}/damages/{did}`: add damage, confirm or discard.
