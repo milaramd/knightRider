@@ -127,6 +127,23 @@
   .flow-steps li.is-current { padding-right: 3px; }
 }
 
+/* Computers only (wide + mouse): the top bar takes the same width as the content column
+   (.app > main: max 44rem minus its --sp-4 side padding) so both edges line up.
+   Phones and tablets keep the edge-to-edge bar. */
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .app-navbar {
+    width: calc(100% - 2 * var(--sp-4)); max-width: calc(44rem - 2 * var(--sp-4));
+    margin-left: auto; margin-right: auto;
+  }
+  /* The narrower bar can't fit brand + five labelled steps + timer + legend. Compact the steps
+     and drop the wordmark (the R mark stays), but keep "IZQ = lado conductor" readable:
+     ARCHITECTURE §3 requires it on every screen. */
+  .app-flow .brand-name { display: none; }
+  .app-flow .flow-steps li { padding: 3px; }
+  .app-flow .flow-steps li:not(.is-current) .flow-label { display: none; }
+  .app-flow .flow-steps li.is-current { padding-right: 10px; }
+}
+
 /* Bottom tab bar on top-level screens */
 .app-tabbar {
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
