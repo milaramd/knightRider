@@ -92,40 +92,42 @@ interface CaptureProvider {
   - Returns `{ media: { id }, job_id, url }`.
   - `kind` ∈ `SIDEWALL | TREAD | WALKAROUND | PLATE` (the DB also allows `FRAME | CROP | DEBUG`, which are server-side only).
 - `subscribe(id, handlers)` opens the SSE stream at `GET /inspections/{id}/events`. EventSource reconnects and replays from `Last-Event-ID`. Event types:
-  - `job.queued`, `job.progress`, `job.failed`
-  - `media.stored`
-  - `tyre.decoded` (rodi.tyre.v1 + wheel_pos), `tread.measured` (rodi.tread.v1 + wheel_pos)
-  - `damage.proposed`, `damage.updated`
-  - `intake.ready` (not emitted yet), `report.ready` (data `{kind: "CUSTOMER" | "INTAKE", version, html_url}`; finalize emits one per frozen document)
-  - `inspection.status`
+  - `job.queued` (`{job_id, kind, media_id}`), `job.progress` (`{job_id, kind, media_id, progress}`; also `wheel_pos`, and `kept: true` when the photo was processed but the already stored result stays (a MANUAL/CORRECTED entry or an earlier good read): stop waiting and show the stored value), `job.failed` (`{job_id, kind, media_id, error}`)
+  - `media.stored` (the stored media row)
+  - `tyre.decoded` (rodi.tyre.v1 + `wheel_pos`, plus `media_id` and `job_id` when it comes from a job; also emitted by manual `PUT …/tyres/{pos}`), `tread.measured` (rodi.tread.v1 + `wheel_pos`, `media_id`, `job_id`; also emitted by manual `PUT …/tread/{pos}`)
+  - `damage.proposed` (the stored damage: AI proposals from the walk-around job, or `POST …/damages`), `damage.updated` (`{id, patch, damage}` on `PATCH …/damages/{did}`, or `{damage_video}` when the damage video is set or removed)
+  - `intake.ready`: emitted by the walk-around job when the analysis is stored; data `{element, job_id, media_id, damages, direction, keyframes}` (`damages` and `keyframes` are counts)
+  - `report.ready`: data `{kind: "CUSTOMER" | "INTAKE" | "COMPARE", version, html_url}`; finalize emits one per frozen document (CUSTOMER: the public page URL; INTAKE: `/intake.html`) and `GET …/compare` emits COMPARE. There is no `pdf_url`.
+  - `inspection.status` is declared in `internal/events/events.go` but nothing emits it yet; do not wait on it.
 - Other endpoints:
   - `PUT /inspections/{id}/tyres/{pos}` and `PUT /inspections/{id}/tread/{pos}`: manual correction or entry.
   - `POST /inspections/{id}/damages`, `PATCH /inspections/{id}/damages/{did}`: add damage, confirm or discard.
   - `POST /inspections/{id}/finalize` (`api.finalize(id, intake?)`): freezes the customer report (kind CUSTOMER). The body is optional:
     - Pass `{"intake": <rodi.intake.v1>}` (the reviewed intake from the L5 review) to also freeze the intake sheet (kind INTAKE).
     - The response adds `intake` (or null), `intake_version` (0 = the stored one was returned unchanged) and `intake_url`.
-    - Without a body and without stored damages, no intake is created. The server never invents an empty "sin daños" sheet.
+    - With no body, the sheet is built from the stored damages. If an analysis ran and found nothing, a "sin daños" sheet is frozen; with no damages, no damage video and no analysis, no intake is created (the server never invents an empty sheet without an analysis).
   - `GET /inspections/{id}/report(.html|.pdf)`.
   - `GET /inspections/{id}/intake(.html|.pdf)`: staff only, 404 until finalize has frozen an intake. The PDF needs Gotenberg (503 otherwise; use the HTML + browser print).
-  - `GET /inspections/{id}/compare`: still 501.
+  - `GET /inspections/{id}/compare`: only for an inspection of kind CHECKOUT with a linked check-in; otherwise 422 (`NOT_CHECKOUT`, `NO_CHECKIN`, `NO_WALKAROUND` when the check-out has no analysed walk-around yet, `NO_CHECKIN_WALKAROUND` when the check-in has none). 404 `NOT_FOUND` for an unknown id, and 404 `NO_CHECKIN` when the linked check-in no longer exists (422 `NO_CHECKIN` is for a check-out with no link).
   - L5 no-DB helpers: `GET /l5/videos`, `GET /l5/files/{path}`, `POST /l5/finalize`, `POST /l5/sheet`, `POST /l5/compare` (see `src/l5/api.ts`).
   - `POST /report/render?format=json|html|pdf`: stateless L4 render of a `rodi.report-input.v1` body.
   - `GET /public/{token}/report.html|.pdf`: the RODI-style printable document behind the customer page.
   - `GET /public/{token}`: what the customer page reads.
   - `GET /vehicles/{plate}/inspections`: find the check-in when doing a check-out.
+  - `POST /plate/read`: stateless plate OCR (no DB).
+  - `GET /calib/*`, `POST /calib/*`: staff calibration bench session (`/calibracion`), not part of the check-in flow.
   - `POST /decode/tyre {text}`: L1 live decode while the receptionist types a code by hand.
   - `GET /zones`, `GET /schemas/{name}`
 - Output contracts: `repo/schemas/*.v1.json`. TS mirrors live in `src/api/types.ts`. **Don't rename keys.** To add an optional key, change the schema + Go struct + `types.ts` together, and tell the backend side.
 
-## 7. ⚠️ Backend gaps you will hit (honest status)
-The reviewers listed these as remaining backend work. Until it lands, build the UI against the contracts and use the demo paths below.
-- Upload → job → SSE is wired as plumbing. The L2 `l2.sidewall` job (OCR result → `tyre.decoded`) is **not wired yet**, and neither is the L3 job (`tread.measured`).
-- L5 damages are not yet persisted to the DB/jobs/events from a WALKAROUND upload. The no-DB `/l5/*` demo routes work today on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
-- The L5 intake sheet is frozen by finalize **only when the reviewed intake is posted** (`api.finalize(id, intake)`). `Deliver.tsx` still calls `api.finalize(id)` without it and has a `TODO(L5)` for the intake-sheet link. Until the DB damage routes exist, the review lives at `/l5/:element` (no DB).
-- `PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare` and `GET /vehicles/{plate}/inspections` still return **501**.
+## 7. Backend status (what works, and the remaining gaps)
+Most of the backend is implemented; the real remaining gaps are listed last. Build the UI against the contracts and use the demo paths below where a level is not configured.
+- Upload → job → SSE runs end to end (`internal/api/pipeline.go`): `l2.sidewall` emits `tyre.decoded`, `l3.tread` emits `tread.measured`, and a WALKAROUND upload stores AI damage proposals (status PENDING, `damage.proposed` events, then `intake.ready`). All three handlers are always wired by `rodi-api`; when the worker fails, the job ends in `job.failed` and the screen offers manual entry.
+- The no-DB `/l5/*` demo routes still work on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
+- The L5 intake sheet is frozen by finalize from the damage review stored in the DB (the normal case: no body needed). `Deliver.tsx` sends its local review draft only when the device holds unsynced edits or damages without an id (`draftToSend` in `web/src/l5/sync.ts`); the server then reconciles that draft with the DB. The manual and damage routes (`PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare`, `GET /vehicles/{plate}/inspections`) are implemented and no longer return 501.
 - L4 has two gaps:
-  - The Deliver screen calls finalize on every load, which creates a new report version each time. Guard it in the UI, e.g. finalize only via a button.
   - Vehicle fields are blank on the PDF.
+  - (Not a gap any more: `Deliver.tsx` finalizes once per inspection, re-reads the frozen report by token on reload, and re-finalizes only when the data fingerprint changes or on "Regenerar".)
 - `RODI_DEMO_DIR=testdata/l4` lets `/r/demo-01-brief-example` render without a DB.
 - **Manual entry is a first-class path, not an error path.** The brief allows manual input when a level fails ("Introduïu les dades a mà i seguiu"). Every capture screen must have a fast "Introducir a mano".
 

@@ -54,11 +54,11 @@ dad3020  scaffold   (tag: scaffold)
 ## 3. Integration code written by me (L4 × L5)
 
 **`POST /api/v1/inspections/{id}/finalize`** (`internal/api/finalize_intake.go`, plus small edits in `report.go`) now accepts an optional body `{"intake": <rodi.intake.v1>}`. It freezes an INTAKE version next to the CUSTOMER report. The intake source is chosen in this order:
-1. the reviewed intake in the body;
-2. damages stored in the DB (`agg.Damages`, empty until the L5 DB wiring lands);
+1. the reviewed intake in the body (only sent when the device holds unsynced review edits; reconciled with the DB);
+2. the damage review stored in the DB (`agg.Damages` plus the raw analysis; the normal case);
 3. otherwise nothing new is saved and the last stored INTAKE, if any, is returned unchanged.
 
-The server **never invents an empty "sin daños" sheet**.
+The server **never invents an empty "sin daños" sheet without an analysis**: if an analysis ran and found nothing, finalize freezes a "sin daños" sheet.
 
 What finalize does with the intake:
 - It runs `intake.Finalize` (renumber, `no_damage_parts`, `summary_es`).
@@ -99,17 +99,10 @@ All Go checks ran with the DB URL set, so the store, jobs and api integration te
 ## 5. Left broken / caveats (nothing fails)
 
 - **The intake PDF needs Gotenberg.** The L4 report falls back to local Chrome, but the L5 sheet's `PDF()` does not, so `intake.pdf` returns 503 here. HTML plus browser print works.
-- **The Deliver screen still calls `api.finalize(id)` without the reviewed intake**, so via the UI no INTAKE is frozen until the frontend passes it (owner's call; documented in `docs/FRONTEND-HANDOFF.md` §6–7).
-- `intake.ready` is defined but never emitted; `report.ready{kind:"INTAKE"}` is used instead.
-- These are still 501:
-  - `PUT /tyres/{pos}`, `PUT /tread/{pos}`;
-  - `POST/PATCH /damages`;
-  - `GET /compare`;
-  - `GET /vehicles/{plate}/inspections`.
-
-  None of the upload jobs (`l2.sidewall`, `l3.tread`, `l5.*`) is wired. All of these are in the TODO below.
+- **Update 2026-11-29:** the points marked as open in this list were true when the integration was written; the lines below say what is done since. Finalize now builds the intake sheet from the damages stored in the DB (the normal case, no body); the Deliver screen posts the reviewed draft to `api.finalize(id, intake)` only when the device holds unsynced edits or damages without an id (`draftToSend`, `web/src/l5/sync.ts`; `web/src/screens/Deliver.tsx`). `intake.ready` is emitted by the walk-around job (`runWalkaround`, `internal/api/pipeline.go`), next to `report.ready{kind:"INTAKE"}` at finalize.
+- **No route is 501 any more.** `PUT /tyres/{pos}`, `PUT /tread/{pos}`, `POST/PATCH /damages`, `GET /compare` (CHECKOUT with a linked check-in only, else 422) and `GET /vehicles/{plate}/inspections` are implemented (`internal/api/server.go`). The upload jobs run through `JobHandlers` in `internal/api/pipeline.go`: `l2.sidewall` (sidewall photos), `l3.tread` (tread photos) and the walk-around job (`media.probe` on a WALKAROUND video, which stores the AI damage proposals). Also new: `POST /api/v1/plate/read` (plate OCR, no DB) and the staff calibration routes `/api/v1/calib/*`.
 - `rodi-grade l5` writes `*.cues.json` and `*.timings.json` sidecars into `--out`. They are not `rodi.intake.v1` documents. Graders that validate every `*.json` in the folder would flag them, so consider moving them to `--out/debug/` (TODO P1).
-- **All L2/L3 accuracy numbers are synthetic.** L5 damage recall has not been measured with a real proposer.
+- **All L2/L3 accuracy numbers are synthetic.** L5 damage recall was measured on 2026-11-29 with the parts model plus the hack-26 ColCar boxes: recall 0.24, precision 0.24 (see `repo/README.md`).
 - `testdata/l5/*` is derived from RODI data, and the README warning is kept. Make sure the repo stays private.
 
 ## 6. Prioritised TODO for the owner (merged from all REVIEW.md "remaining work" + integration)
@@ -133,10 +126,10 @@ Hours are the reviewers' estimates; the ones marked (int) are mine.
 
 | # | Item | Level | h |
 |---|---|---|---|
-| 9 | Wire the `l2.sidewall` job (SIDEWALL media → `NewSidewallReader().Read` → `tyres` row → SSE `tyre.decoded`) + `PUT /tyres/{pos}` | L2 | 1.5 |
-| 10 | Wire the `l3.tread` job (TREAD media + quality/captures → `Measure` → `tread_readings` + SSE) + `PUT /tread/{pos}` | L3 | 1.5 |
-| 11 | L5 DB wiring: `store.AddDamage`/`PatchDamage`, `POST/PATCH /damages`, `l5.frames`/`l5.damage` jobs, SSE `damage.proposed`, `demo-seed` → DB. Then finalize picks the damages up automatically (§3) | L5 | 5 |
-| 12 | Frontend (owner): Deliver passes the reviewed intake to `api.finalize(id, intake)` and links `intake_url`; finalize only via a button | L4/L5 | 0.5 |
+| 9 | **DONE** (merged: `l2.sidewall` job in `pipeline.go`, `PUT /tyres/{pos}`): ~~Wire the `l2.sidewall` job (SIDEWALL media → `NewSidewallReader().Read` → `tyres` row → SSE `tyre.decoded`) + `PUT /tyres/{pos}`~~ | L2 | 1.5 |
+| 10 | **DONE** (merged: `l3.tread` job in `pipeline.go`, `PUT /tread/{pos}`): ~~Wire the `l3.tread` job (TREAD media + quality/captures → `Measure` → `tread_readings` + SSE) + `PUT /tread/{pos}`~~ | L3 | 1.5 |
+| 11 | **DONE** (merged: `POST/PATCH /damages`, `damage.proposed`; the walk-around runs as `media.probe`, not `l5.frames`/`l5.damage`): ~~L5 DB wiring: `store.AddDamage`/`PatchDamage`, `POST/PATCH /damages`, `l5.frames`/`l5.damage` jobs, SSE `damage.proposed`, `demo-seed` → DB. Then finalize picks the damages up automatically (§3)~~ | L5 | 5 |
+| 12 | **DONE** except the link (merged: finalize reads the stored review; Deliver sends its draft only when unsynced; finalize once per inspection). Still open: show `intake_url` on Deliver (`TODO(L5)` in `Deliver.tsx`). ~~Frontend (owner): Deliver passes the reviewed intake to `api.finalize(id, intake)`; finalize only via a button~~ | L4/L5 | 0.5 |
 | 13 | L4 finalize idempotency (skip the insert if unchanged); vehicle fields (make/model/colour/order/km/centre) into `report.Input` | L4 | 1 |
 | 14 | Local-Chrome fallback for the L5 intake PDF (reuse `report`'s Chrome path) (int) | L5 | 0.5 |
 | 15 | Real Gotenberg run; tune the page-1 recommendation budget; L5 sheet page breaks | L4/L5 | 1.5 |
@@ -163,4 +156,4 @@ Hours are the reviewers' estimates; the ones marked (int) are mine.
 
 - The reviewer's L2 scratch (`work/L2-REVIEW-data`, replay proxy, VLM simulator) and the L1 cross-test (`work/L1-XTEST`) are **not** in the repo, on purpose.
 - A worker started by me on `:8491` (logs in `/tmp/worker_integ.log`) may still be running; kill it with `pkill -f 'port 8491'`.
-- The frontend hand-off is `repo/docs/FRONTEND-HANDOFF.md`, updated for the new finalize body/response, the intake routes, the remaining 501s, `report.ready` kinds and `RODI_L3_ORDER` vs `VITE_L3_ORDER`.
+- The frontend hand-off is `repo/docs/FRONTEND-HANDOFF.md`, updated for the new finalize body/response, the intake routes, `report.ready` kinds and `RODI_L3_ORDER` vs `VITE_L3_ORDER`.

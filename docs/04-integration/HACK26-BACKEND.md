@@ -28,7 +28,7 @@ Our Go API already calls a stateless Python worker over HTTP for exactly three t
 |---|---|---|---|
 | L2 sidewall OCR | `/ocr/sidewall` → lines | `POST /api/v1/tires/ocr` (field `image`, one per call) | regions → `OCRLine` (normalised polygon → pixel box). Our L1 grammar, voting and VLM fallback still run on the lines |
 | L3 tread | `/tread/measure` → zones | `POST /api/v1/depth/tires` (1–4 `files`, `view=auto`) | `measured`/`estimated` zones → `TreadZone` (`INNER/CENTER/OUTER`); `experimental`/`unknown` are dropped (no mm). Own method `hack26_aruco` (or `hack26_manual_reference`): **no native calibration** from `calib/l3.json` applies, and `rodi-l3-calib` fits it separately. Marker-scaled → reference `ARUCO_GAUGE` (metric, no cap); unscaled → `NONE` (our 0.3 confidence cap applies). A photo with a zone hint keeps only that hack-26 zone. `zone_layout` stays `unknown`, and their `orientacion_interior_exterior_no_determinada` warning is copied onto each zone. Only used when `RODI_HACK26_MARKER_MM` is set |
-| L5 damage boxes | `/damage/detect` → detections | `POST /api/v1/damage/image` (raw body, one per frame) | `confidence` = max(our min score, their default 0.40). Detections → `Detection` with `Class` = their class. ColCar uses the same six CarDD classes our fuser already maps. **Views and car-part masks still come from our worker**, because hack-26 has no part locator, and those place the damage on the diagram |
+| L5 damage boxes | `/damage/detect` → detections | `POST /api/v1/damage/image` (raw body, one per frame) | `confidence` = max(our min score, floor). The floor is 0.25 by default (their own default is 0.40; 0.25 tripled recall on the 5 RODI videos at equal precision) and is set with `RODI_HACK26_DAMAGE_MIN` (a value between 0 and 1). Detections → `Detection` with `Class` = their class. ColCar uses the same six CarDD classes our fuser already maps. **Views and car-part masks still come from our worker**, because hack-26 has no part locator, and those place the damage on the diagram |
 
 Code: `repo/internal/infer/hack26.go`, wired in `infer.New` (logs once which URL and capabilities are active). Every consumer (L2 reader, L3 measurer, L5 YOLO proposer, grading CLIs) picks it up without changes. Per-image calls stop at the first failure.
 
@@ -52,6 +52,7 @@ Code: `repo/internal/infer/hack26.go`, wired in `infer.New` (logs once which URL
    export RODI_HACK26_URL=http://127.0.0.1:8000
    export RODI_HACK26_CAPS=ocr,damage   # the default; add ",tread" to try their tread
    export RODI_HACK26_MARKER_MM=20      # only for tread: the printed ArUco side, required
+   export RODI_HACK26_DAMAGE_MIN=0.25   # optional: damage confidence floor (default 0.25)
    export RODI_L5_PROPOSER=yolo         # the damage boxes are used on the YOLO path
    make -o db dev
    ```
