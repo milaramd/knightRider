@@ -202,6 +202,14 @@ dialog.sheet h3 { text-align: center; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 12'%3E%3Cpath d='M1 1l4 5-4 5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 12'%3E%3Cpath d='M1 1l4 5-4 5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   pointer-events: none; }
+/* Phones (360-440px): the four boxes sit at their min-content width ("Matrícula" is the widest), so 6px arrows
+   with 24px gaps don't fit and .hero's overflow:hidden cuts off "Informe". Shrink the arrow (keeping the 1.5x
+   clear space each side), the box side padding and the hero side padding so the row fits at 360px. */
+@media (max-width: 440px) {
+  .hero { padding-inline: var(--sp-4); }
+  .steps-preview { --step-arrow: 4px; justify-content: center; }
+  .steps-preview li { padding-inline: 2px; }
+}
 .steps-preview svg { width: 22px; height: 22px; margin: 0 auto var(--sp-1); color: rgb(var(--accent-rgb)); }
 .steps-preview b { display: block; color: var(--text); font-size: var(--fs-sm); }
 
