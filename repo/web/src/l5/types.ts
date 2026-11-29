@@ -36,8 +36,9 @@ export interface CompareItem {
   checkin_frame: string | null;
   checkout_frame: string | null;
   status?: DamageStatus;
-  /** REJECTED: matches a proposal discarded at check-in (it was already there, so not new). */
-  checkin_status?: DamageStatus;
+  /** Only on a "new" item: it resembles a proposal discarded at check-in
+   *  (same part, side and type). A hint, the item stays new. */
+  similar_rejected?: { checkin_n: number; part: string; type?: DamageType };
 }
 
 export interface Compare {

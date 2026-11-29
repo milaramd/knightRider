@@ -31,15 +31,21 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	out := &schema.Compare{Schema: schema.CompareV1, OK: true, Checkin: ci.Element, Checkout: co.Element,
 		New: []schema.CompareItem{}, Existing: []schema.CompareItem{}, NotSeen: []schema.CompareItem{}}
 	// Proposals the receptionist rejected are not damage. Check-out ones are
-	// left out; check-in ones still take part in the matching, but only after
-	// the real damages and only under a strict rule (matchRejected): a
-	// check-out damage of the same type close on the diagram to a proposal
-	// rejected at check-in was visible when the car came in, so it is listed
-	// as existing (checkin_status REJECTED), not as new. "Same panel" is not
-	// enough evidence: a rejected proposal means nothing was there, so a
-	// damage elsewhere on that panel stays new. An unmatched rejected proposal
-	// is not listed at all.
-	a := ci.Damages
+	// left out. Check-in ones never take part in the matching, so they can
+	// never move a check-out damage out of "new" (a rejected proposal means a
+	// human said nothing was there; the car may have got a real damage on
+	// that panel since). They are only a hint: a new item of the same part,
+	// side and type as a rejected check-in proposal carries similar_rejected,
+	// so the receptionist sees why it may be a false alarm. They are never
+	// listed in existing or not_seen.
+	var a, rej []schema.Damage
+	for _, d := range ci.Damages {
+		if d.Status == schema.Rejected {
+			rej = append(rej, d)
+		} else {
+			a = append(a, d)
+		}
+	}
 	var b []schema.Damage
 	for _, d := range co.Damages {
 		if d.Status != schema.Rejected {
@@ -50,54 +56,36 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 		i, j  int
 		score float64
 	}
+	var pairs []pair
+	for i, x := range a {
+		for j, y := range b {
+			if s, ok := g.match(z, x, y); ok {
+				pairs = append(pairs, pair{i, j, s})
+			}
+		}
+	}
+	sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
 	usedA, usedB := map[int]bool{}, map[int]bool{}
-	// Two passes so a rejected proposal can never take a check-out damage a
-	// real check-in damage would have matched: first the real damages with the
-	// usual rule, then the rejected proposals against what is left.
-	for _, rej := range []bool{false, true} {
-		var pairs []pair
-		for i, x := range a {
-			if (x.Status == schema.Rejected) != rej || usedA[i] {
-				continue
-			}
-			for j, y := range b {
-				if usedB[j] {
-					continue
-				}
-				m := g.match
-				if rej {
-					m = g.matchRejected
-				}
-				if s, ok := m(z, x, y); ok {
-					pairs = append(pairs, pair{i, j, s})
-				}
-			}
+	for _, p := range pairs { // greedy one-to-one, best score first
+		if usedA[p.i] || usedB[p.j] {
+			continue
 		}
-		sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
-		for _, p := range pairs { // greedy one-to-one, best score first
-			if usedA[p.i] || usedB[p.j] {
-				continue
-			}
-			usedA[p.i], usedB[p.j] = true, true
-			x, y := a[p.i], b[p.j]
-			it := schema.CompareItem{
-				CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
-				MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
-				CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
-			if rej {
-				it.CheckinStatus = schema.Rejected
-			}
-			out.Existing = append(out.Existing, it)
-		}
+		usedA[p.i], usedB[p.j] = true, true
+		x, y := a[p.i], b[p.j]
+		out.Existing = append(out.Existing, schema.CompareItem{
+			CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
+			MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
+			CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status})
 	}
 	for j, y := range b {
 		if !usedB[j] {
 			out.New = append(out.New, schema.CompareItem{CheckoutN: schema.Ptr(y.N), Part: y.Part, Side: y.Side,
-				Type: y.Type, CheckinFrame: viewFrame(ci, y), CheckoutFrame: framePath(co, y), Status: schema.Pending})
+				Type: y.Type, CheckinFrame: viewFrame(ci, y), CheckoutFrame: framePath(co, y), Status: schema.Pending,
+				SimilarRejected: similarRejected(z, rej, y)})
 		}
 	}
 	for i, x := range a {
-		if !usedA[i] && x.Status != schema.Rejected {
+		if !usedA[i] {
 			out.NotSeen = append(out.NotSeen, schema.CompareItem{CheckinN: schema.Ptr(x.N), Part: x.Part, Side: x.Side,
 				Type: x.Type, CheckinFrame: framePath(ci, x), CheckoutFrame: viewFrame(co, x), Status: x.Status})
 		}
@@ -129,18 +117,26 @@ func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, 
 	return 0, false
 }
 
-// matchRejected is the strict rule for a proposal rejected at check-in: same
-// side, same type and both points known and closer than MaxDist on the
-// diagram. Video time is not used: check-in and check-out are different
-// recordings, so their timestamps do not line up.
-func (g GeoComparer) matchRejected(z *schema.ZoneCatalog, x, y schema.Damage) (float64, bool) {
-	if !sameSide(x, y) || x.Type != y.Type {
-		return 0, false
+// similarRejected returns the rejected check-in proposal that a new
+// check-out damage resembles: same part, same side and same type. The diagram
+// distance only breaks ties between several such proposals (unknown counts as
+// farthest). Nil when there is none.
+func similarRejected(z *schema.ZoneCatalog, rej []schema.Damage, y schema.Damage) *schema.SimilarRejected {
+	var best *schema.SimilarRejected
+	bd := math.Inf(1)
+	for _, x := range rej {
+		if x.Part != y.Part || x.Type != y.Type || !sameSide(x, y) {
+			continue
+		}
+		d, known := dist(z, x, y)
+		if !known {
+			d = math.MaxFloat64
+		}
+		if best == nil || d < bd {
+			best, bd = &schema.SimilarRejected{CheckinN: x.N, Part: x.Part, Type: x.Type}, d
+		}
 	}
-	if d, known := dist(z, x, y); !known || d >= g.MaxDist {
-		return 0, false
-	}
-	return g.match(z, x, y)
+	return best
 }
 
 func sameSide(x, y schema.Damage) bool {

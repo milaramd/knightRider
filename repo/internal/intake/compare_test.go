@@ -31,10 +31,10 @@ func TestCompareMatchScoreClamped(t *testing.T) {
 	}
 }
 
-// A proposal rejected at check-in that the analysis finds again at check-out
-// (same car, same video) is not "Posible daño nuevo": it is existing, marked
-// checkin_status REJECTED. Unmatched rejected proposals stay out of not_seen,
-// and a real check-in damage wins over a rejected one at the same spot.
+// A proposal rejected at check-in never takes part in the matching: a
+// check-out damage like it stays "Posible daño nuevo", annotated with
+// similar_rejected. Rejected proposals never show in existing or not_seen,
+// and a real check-in damage matches as usual.
 func TestCompareRejectedCheckin(t *testing.T) {
 	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
 	ci.Damages = []schema.Damage{
@@ -55,18 +55,21 @@ func TestCompareRejectedCheckin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.New) != 1 || c.New[0].Part != "MIRROR" {
-		t.Errorf("new %+v, want only the mirror", c.New)
+	sim := map[string]int{}
+	for _, it := range c.New {
+		sim[it.Part] = 0
+		if it.SimilarRejected != nil {
+			sim[it.Part] = it.SimilarRejected.CheckinN
+		}
 	}
-	if len(c.NotSeen) != 1 || c.NotSeen[0].Part != "ROOF" {
-		t.Errorf("not_seen %+v, want only the roof (rejected proposals are not damage)", c.NotSeen)
+	if len(c.New) != 3 || sim["DOOR_FRONT"] != 1 || sim["BUMPER_REAR"] != 5 || sim["MIRROR"] != 0 {
+		t.Errorf("new %+v, want door (like #1), bumper (like #5) and mirror (no hint)", c.New)
 	}
-	got := map[string]schema.DamageStatus{}
-	for _, it := range c.Existing {
-		got[it.Part] = it.CheckinStatus
+	if len(c.NotSeen) != 1 || c.NotSeen[0].Part != "ROOF" || *c.NotSeen[0].CheckinN != 6 {
+		t.Errorf("not_seen %+v, want only the real roof #6 (rejected proposals are not damage)", c.NotSeen)
 	}
-	if len(c.Existing) != 3 || got["DOOR_FRONT"] != schema.Rejected || got["TAILGATE"] != "" || got["BUMPER_REAR"] != schema.Rejected {
-		t.Errorf("existing %+v, want door + bumper (rejected at check-in) and tailgate (real)", c.Existing)
+	if len(c.Existing) != 1 || c.Existing[0].Part != "TAILGATE" || *c.Existing[0].CheckinN != 3 {
+		t.Errorf("existing %+v, want only the real tailgate #3", c.Existing)
 	}
 }
 
@@ -75,9 +78,75 @@ func at(d schema.Damage, ty schema.DamageType, x, y float64) schema.Damage {
 	return d
 }
 
-// A rejected proposal means nothing was there: a real damage elsewhere on the
-// same panel, or of another type at the same spot, stays "Posible daño nuevo".
-func TestCompareRejectedCheckinFarStaysNew(t *testing.T) {
+func ai(d schema.Damage, ty schema.DamageType) schema.Damage {
+	d.Type, d.Source = ty, "AI"
+	return d
+}
+
+// Review scenarios: a rejected check-in proposal must never hide a real
+// check-out damage.
+func TestCompareRejectedNeverHidesNew(t *testing.T) {
+	rejected := ai(dmg(7, "DOOR_FRONT", schema.Left, 8, schema.Rejected), schema.Scratch) // part anchor, no diagram point
+	cases := []struct {
+		name    string
+		co      schema.Damage
+		similar bool
+	}{
+		// A: same panel, AI proposal at check-out (both on the part anchor, distance 0).
+		{"same panel AI", ai(dmg(1, "DOOR_FRONT", schema.Left, 9, schema.Pending), schema.Scratch), true},
+		// B: confirmed by a human at check-out, tapped 0.10 away on the door.
+		{"human confirmed", at(dmg(1, "DOOR_FRONT", schema.Left, 9, schema.Confirmed), schema.Scratch, 0.04, 0.32), true},
+		// C: neighbouring panels whose anchors sit under MaxDist from the door.
+		{"mirror", ai(dmg(1, "MIRROR", schema.Left, 9, schema.Pending), schema.Scratch), false},
+		{"side window", ai(dmg(1, "SIDE_WINDOW", schema.Left, 9, schema.Pending), schema.Scratch), false},
+		{"sill", ai(dmg(1, "SILL", schema.Left, 9, schema.Pending), schema.Scratch), false},
+		// Same panel, another type or the other side: no hint.
+		{"other type", ai(dmg(1, "DOOR_FRONT", schema.Left, 9, schema.Pending), schema.Dent), false},
+		{"other side", ai(dmg(1, "DOOR_FRONT", schema.Right, 9, schema.Pending), schema.Scratch), false},
+	}
+	for _, tc := range cases {
+		ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
+		ci.Damages = []schema.Damage{rejected}
+		co.Damages = []schema.Damage{tc.co}
+		c, err := NewComparer().Compare(context.Background(), ci, co)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(c.New) != 1 || len(c.Existing) != 0 || len(c.NotSeen) != 0 {
+			t.Errorf("%s: new %+v existing %+v not_seen %+v, want 1 new", tc.name, c.New, c.Existing, c.NotSeen)
+			continue
+		}
+		s := c.New[0].SimilarRejected
+		if tc.similar && (s == nil || s.CheckinN != 7 || s.Part != "DOOR_FRONT" || s.Type != schema.Scratch) {
+			t.Errorf("%s: similar_rejected %+v, want check-in #7 DOOR_FRONT SCRATCH", tc.name, s)
+		}
+		if !tc.similar && s != nil {
+			t.Errorf("%s: similar_rejected %+v, want none", tc.name, s)
+		}
+	}
+}
+
+// With several similar rejected proposals the closest one on the diagram is
+// named.
+func TestCompareSimilarRejectedClosest(t *testing.T) {
+	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
+	ci.Damages = []schema.Damage{
+		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Rejected), schema.Scratch, 0.04, 0.30),
+		at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Rejected), schema.Scratch, 0.04, 0.45),
+	}
+	co.Damages = []schema.Damage{at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Pending), schema.Scratch, 0.04, 0.44)}
+	c, err := NewComparer().Compare(context.Background(), ci, co)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.New) != 1 || c.New[0].SimilarRejected == nil || c.New[0].SimilarRejected.CheckinN != 2 {
+		t.Errorf("new %+v, want a hint at the closer check-in #2", c.New)
+	}
+}
+
+// A real damage of another type next to a rejected proposal stays new, with
+// no hint.
+func TestCompareRejectedCheckinOtherTypeNoHint(t *testing.T) {
 	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
 	ci.Damages = []schema.Damage{
 		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Rejected), schema.Scratch, 0.10, 0.40),
@@ -94,46 +163,33 @@ func TestCompareRejectedCheckinFarStaysNew(t *testing.T) {
 	if len(c.New) != 2 || len(c.Existing) != 0 || len(c.NotSeen) != 0 {
 		t.Errorf("new %d existing %+v not_seen %d, want 2 new", len(c.New), c.Existing, len(c.NotSeen))
 	}
+	for _, it := range c.New {
+		if it.SimilarRejected != nil {
+			t.Errorf("new %+v: want no similar_rejected (type differs)", it)
+		}
+	}
 }
 
-// A rejected proposal never takes a check-out damage from a real check-in
-// damage on the same panel: the real one keeps its match, and the other
-// check-out damage is new unless it sits right on the rejected proposal.
+// A real check-in damage keeps its match next to a rejected proposal; a
+// second check-out damage on the rejected spot stays new, with the hint.
 func TestCompareRejectedCheckinCannotSteal(t *testing.T) {
-	run := func(second schema.Damage) *schema.Compare {
-		ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
-		ci.Damages = []schema.Damage{
-			at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Confirmed), schema.Dent, 0.10, 0.40),
-			at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Rejected), schema.Dent, 0.12, 0.42),
-		}
-		co.Damages = []schema.Damage{
-			at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Pending), schema.Dent, 0.11, 0.41),
-			second,
-		}
-		c, err := NewComparer().Compare(context.Background(), ci, co)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
+	ci, co := schema.NewIntake("ci", "in.mp4"), schema.NewIntake("co", "out.mp4")
+	ci.Damages = []schema.Damage{
+		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Confirmed), schema.Dent, 0.10, 0.40),
+		at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Rejected), schema.Dent, 0.12, 0.42),
 	}
-	// Far from both: the real damage keeps the close one, the far one is new.
-	c := run(at(dmg(2, "DOOR_FRONT", schema.Left, 12, schema.Pending), schema.Dent, 0.35, 0.65))
-	if len(c.Existing) != 1 || *c.Existing[0].CheckinN != 1 || c.Existing[0].CheckinStatus != "" || *c.Existing[0].CheckoutN != 1 {
-		t.Errorf("existing %+v, want only real #1 <-> check-out #1", c.Existing)
+	co.Damages = []schema.Damage{
+		at(dmg(1, "DOOR_FRONT", schema.Left, 8, schema.Pending), schema.Dent, 0.11, 0.41),
+		at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Pending), schema.Dent, 0.12, 0.42),
 	}
-	if len(c.New) != 1 || *c.New[0].CheckoutN != 2 || len(c.NotSeen) != 0 {
-		t.Errorf("new %+v not_seen %+v, want check-out #2 new", c.New, c.NotSeen)
+	c, err := NewComparer().Compare(context.Background(), ci, co)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Right on the rejected proposal: it goes to existing, marked REJECTED,
-	// and the real damage still keeps its own match.
-	c = run(at(dmg(2, "DOOR_FRONT", schema.Left, 9, schema.Pending), schema.Dent, 0.12, 0.42))
-	if len(c.New) != 0 || len(c.Existing) != 2 || len(c.NotSeen) != 0 {
-		t.Fatalf("new %+v existing %+v not_seen %+v, want 2 existing", c.New, c.Existing, c.NotSeen)
+	if len(c.Existing) != 1 || *c.Existing[0].CheckinN != 1 || *c.Existing[0].CheckoutN != 1 || len(c.NotSeen) != 0 {
+		t.Errorf("existing %+v not_seen %+v, want only real #1 <-> check-out #1", c.Existing, c.NotSeen)
 	}
-	for _, it := range c.Existing {
-		wantRej := *it.CheckinN == 2
-		if (it.CheckinStatus == schema.Rejected) != wantRej || *it.CheckinN != *it.CheckoutN {
-			t.Errorf("existing item %+v: real #1 must pair with #1, rejected #2 with #2", it)
-		}
+	if len(c.New) != 1 || *c.New[0].CheckoutN != 2 || c.New[0].SimilarRejected == nil || c.New[0].SimilarRejected.CheckinN != 2 {
+		t.Errorf("new %+v, want check-out #2 new, like rejected #2", c.New)
 	}
 }

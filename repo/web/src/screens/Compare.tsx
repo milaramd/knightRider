@@ -170,8 +170,11 @@ function CompareView({ res, pair }: { res: CompareT; pair: { ci: Intake; co: Int
           {img(it.checkout_frame)}
           <div className="cap">
             {cls === "new" && <span className="badge badge--danger">Nuevo</span>}
-            {zoneLabel(it.part, it.side, "")} · {it.checkin_status === "REJECTED" ? "descartado en la entrada" : `entrada #${it.checkin_n ?? "—"}`} · salida #{it.checkout_n ?? "—"}
+            {zoneLabel(it.part, it.side, "")} · entrada #{it.checkin_n ?? "—"} · salida #{it.checkout_n ?? "—"}
             {it.match_score != null && ` · coincidencia ${matchPct(it.match_score)} %`}
+            {cls === "new" && it.similar_rejected && (
+              <div className="small muted">Parecido a una propuesta descartada en la entrada</div>
+            )}
           </div>
         </div>
       ))}

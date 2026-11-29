@@ -109,7 +109,8 @@ func TestCompareInspection(t *testing.T) {
 	}
 
 	// The dent was proposed at check-in too and rejected there (not on the
-	// frozen sheet, only in the review rows): it is not new at check-out.
+	// frozen sheet, only in the review rows): it stays new at check-out, with
+	// a hint pointing at the rejected proposal.
 	rejDent := dent
 	rejDent.ID, rejDent.Status = "c9", schema.Rejected
 	ciAgg := aggWith(ciID, "CHECKIN", nil, scratch, rejDent)
@@ -118,17 +119,17 @@ func TestCompareInspection(t *testing.T) {
 	ciAgg.IntakeAt = &frozen
 	cs.aggs[ciID] = ciAgg
 	code, m = cmp(coID)
-	if code != 200 || len(m["new"].([]any)) != 0 || len(m["existing"].([]any)) != 2 || len(m["not_seen"].([]any)) != 0 {
-		t.Fatalf("rejected at check-in: %d %v, want 0 new / 2 existing / 0 not seen", code, m)
+	if code != 200 || len(m["new"].([]any)) != 1 || len(m["existing"].([]any)) != 1 || len(m["not_seen"].([]any)) != 0 {
+		t.Fatalf("rejected at check-in: %d %v, want 1 new / 1 existing / 0 not seen", code, m)
 	}
-	var rejected int
+	sim, _ := m["new"].([]any)[0].(map[string]any)["similar_rejected"].(map[string]any)
+	if sim == nil || sim["part"] != rejDent.Part || sim["type"] != string(rejDent.Type) {
+		t.Errorf("want the new dent to carry similar_rejected: %v", m["new"])
+	}
 	for _, it := range m["existing"].([]any) {
-		if it.(map[string]any)["checkin_status"] == "REJECTED" {
-			rejected++
+		if _, ok := it.(map[string]any)["checkin_status"]; ok {
+			t.Errorf("existing must not carry checkin_status: %v", it)
 		}
-	}
-	if rejected != 1 {
-		t.Errorf("want the dent marked checkin_status REJECTED: %v", m["existing"])
 	}
 }
 

@@ -387,10 +387,18 @@ type CompareItem struct {
 	CheckinFrame  *string      `json:"checkin_frame"`
 	CheckoutFrame *string      `json:"checkout_frame"`
 	Status        DamageStatus `json:"status,omitempty"`
-	// CheckinStatus is set (REJECTED) when the check-out damage only matches a
-	// proposal the receptionist rejected at check-in: it was already visible
-	// when the car came in, so it is listed as existing, not as new.
-	CheckinStatus DamageStatus `json:"checkin_status,omitempty"`
+	// SimilarRejected is set only on a "new" item that looks like a proposal
+	// the receptionist rejected at check-in (same part, side and type). It is
+	// a hint that this may be a false alarm; the item stays new.
+	SimilarRejected *SimilarRejected `json:"similar_rejected,omitempty"`
+}
+
+// SimilarRejected points at the check-in proposal a new check-out damage
+// resembles.
+type SimilarRejected struct {
+	CheckinN int        `json:"checkin_n"`
+	Part     string     `json:"part"`
+	Type     DamageType `json:"type,omitempty"`
 }
 
 // Compare is rodi.compare.v1.

@@ -75,8 +75,9 @@ func reviewedIntake(agg *store.Aggregate) (*schema.Intake, error) {
 }
 
 // rejectedDamages: the review rows of agg the receptionist rejected and that
-// are not already in its record in. The comparer uses them so that a check-out
-// damage matching a proposal rejected at check-in is not reported as new.
+// are not already in its record in. The comparer never matches them; it only
+// notes on a new check-out damage that it resembles a proposal rejected at
+// check-in (similar_rejected), so the receptionist can judge a false alarm.
 func rejectedDamages(agg *store.Aggregate, in *schema.Intake) ([]schema.Damage, error) {
 	have := map[string]bool{}
 	for _, d := range in.Damages {
