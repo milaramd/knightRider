@@ -31,6 +31,7 @@
             "frame_t_s": {"type": "number"},
             "overview_path": {"type": "string"},
             "crop_path": {"type": "string"},
+            "media_url": {"type": "string", "description": "Photo or video of a hand-added damage (/api/v1/blobs/... or a local blob: URL in demo mode)."},
             "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "x,y,w,h normalised 0..1 in the overview frame"}
           }
         },

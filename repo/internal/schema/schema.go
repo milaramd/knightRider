@@ -288,6 +288,7 @@ type Evidence struct {
 	OverviewPath string    `json:"overview_path,omitempty"`
 	CropPath     string    `json:"crop_path,omitempty"`
 	BBox         []float64 `json:"bbox,omitempty"`
+	MediaURL     string    `json:"media_url,omitempty"` // receptionist photo/video of a hand-added damage
 }
 
 type DiagramPoint struct {

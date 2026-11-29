@@ -26,6 +26,7 @@ const (
 	KindCrop       Kind = "CROP"
 	KindDebug      Kind = "DEBUG"
 	KindPlate      Kind = "PLATE"
+	KindDamage     Kind = "DAMAGE" // photo/video of one damage added by hand in the L5 review
 )
 
 // Image is an image handed to a level implementation. Path is a local file.

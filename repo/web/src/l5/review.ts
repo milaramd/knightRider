@@ -10,7 +10,7 @@ export type Action =
   | { kind: "status"; n: number; status: DamageStatus }
   | { kind: "merge"; src: number; dst: number }
   | { kind: "unmerge"; n: number }
-  | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number } }
+  | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number }; media_url?: string }
   | { kind: "edit"; n: number; zone: TapZone }
   | { kind: "reset"; intake: Intake };
 
@@ -77,6 +77,7 @@ export function reduce(s: Intake, a: Action): Intake {
           ];
         }
       }
+      if (a.media_url) d.evidence = { frame_t_s: a.t, ...d.evidence, media_url: a.media_url };
       ds.push(d);
       break;
     }

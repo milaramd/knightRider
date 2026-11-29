@@ -7,6 +7,7 @@ import { Icon } from "../ui/glass";
  */
 export function SourcePrompt({
   what,
+  hint,
   cameraLabel = "Usar la cámara",
   cameraHint = "Con guía en pantalla",
   filesLabel,
@@ -17,6 +18,8 @@ export function SourcePrompt({
 }: {
   /** What is about to be captured, e.g. "las 2 fotos del flanco". */
   what: string;
+  /** Short instructions shown under the question, e.g. how to walk around the car. */
+  hint?: string;
   cameraLabel?: string;
   cameraHint?: string;
   filesLabel: string;
@@ -28,6 +31,7 @@ export function SourcePrompt({
   return (
     <div className="glass card card--sm source-prompt">
       <p className="mb-0"><b>¿Cómo quieres añadir {what}?</b></p>
+      {hint && <p className="small muted mb-0">{hint}</p>}
       <ul className="list">
         <li>
           <button type="button" className="list-item glass-inset" onClick={onCamera} disabled={busy} autoFocus>

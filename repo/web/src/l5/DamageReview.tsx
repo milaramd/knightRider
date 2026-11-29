@@ -9,7 +9,8 @@ import { draft, l5api } from "./api";
 import { counts, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
-import { Alert, GlassSelect } from "../ui/glass";
+import { Alert, GlassSelect, Icon } from "../ui/glass";
+import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
@@ -28,6 +29,8 @@ export function DamageReview() {
   const [mergeFrom, setMergeFrom] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [apiNote, setApiNote] = useState<string | null>(null);
+  // Instruction prompt shown once when the review opens; the screen itself carries no prose.
+  const [intro, setIntro] = useState(true);
   const started = useRef(performance.now());
   const [now, setNow] = useState(0);
 
@@ -109,21 +112,7 @@ export function DamageReview() {
 
   return (
     <section className="l5">
-      <div className="bar page-head">
-        <div>
-          <span className="eyebrow">Paso 4 · Revisión</span>
-          <h2>Daños · {state.vehicle.plate ?? state.element}</h2>
-        </div>
-        <span className="badge num" title="Tiempo desde que se abrió la revisión (objetivo < 90 s)">⏱ {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</span>
-      </div>
-      <p className="muted">
-        {c.live} daños · {c.confirmed} confirmados · {c.pending} pendientes{c.rejected ? ` · ${c.rejected} descartados` : ""} ·
-        vuelta {state.walk.direction === "CW" ? "horaria" : state.walk.direction === "CCW" ? "antihoraria" : "?"} · IZQ = lado conductor
-      </p>
       {apiNote && <Alert type="warning">{apiNote}</Alert>}
-      {state.damages.length === 0 && (
-        <Alert type="info">Sin propuestas automáticas. Toca el punto dañado en un fotograma (o en el diagrama) y elige el tipo.</Alert>
-      )}
 
       {keyframes.length > 0 && (
         <div className="glass card card--sm strip-card">
@@ -135,7 +124,6 @@ export function DamageReview() {
       <div className="glass card card--sm diagram-card">
         <CarDiagram damages={state.damages} selected={selected} onSelect={setSelected}
           onTap={(x, y) => setAdding({ zone: zoneFromDiagram(x, y), t: 0 })} />
-        <p className="xsmall subtle center mb-0">Toca el coche o un fotograma para añadir un daño</p>
       </div>
 
       <ol className="dmg-list">
@@ -151,6 +139,7 @@ export function DamageReview() {
               <div className="meta">
                 {TYPE_CHIPS.find((t) => t.type === d.type)?.es ?? d.type} · {d.source === "AI" ? `propuesta (${Math.round(d.confidence * 100)} %)` : "añadido"} · {d.t_start_s.toFixed(0)} s
                 {d.evidence?.overview_path && <> · <a href={url(d.evidence.overview_path)} target="_blank" rel="noreferrer">fotograma</a></>}
+                {d.evidence?.media_url && <> · <a href={d.evidence.media_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>foto/vídeo</a></>}
               </div>
             </div>
             <div className="acts">
@@ -181,14 +170,24 @@ export function DamageReview() {
         <Link className="btn btn--lg btn--plain" to="/l5/comparar">Entrada vs salida</Link>
       </div>
 
+      {intro && !adding && (
+        <div className="sheet-modal glass glass--thick glass--float" role="dialog" aria-label="Instrucciones">
+          <p className="mb-0"><b>Toca el punto en el diagrama y rellena los datos</b></p>
+          <button className="btn btn--filled btn--lg btn--block" onClick={() => setIntro(false)} autoFocus>Entendido</button>
+        </div>
+      )}
+
       {adding && (
         <AddSheet
           initial={adding.zone}
           where={adding.kf ? `${VIEW_ES[adding.kf.view]} · ${adding.t.toFixed(1)} s` : "diagrama"}
-          onCancel={() => setAdding(null)}
-          onAdd={(zone, type) => {
-            act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap });
+          onCancel={() => { setAdding(null); setIntro(false); }}
+          onAdd={async (zone, type, file) => {
+            // The photo/video is required. Inspections upload it; the /l5 demo has no inspection, so it stays a local blob URL.
+            const media_url = id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
+            act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap, media_url });
             setAdding(null);
+            setIntro(false);
           }}
         />
       )}
@@ -203,15 +202,44 @@ const STATUS_BADGE: Record<DamageStatus, [string, string]> = {
   REJECTED: ["Descartado", ""],
 };
 
-/** Bottom sheet: zone pre-filled from the tap; one tap on a type chip adds it. */
+/** Bottom sheet: zone pre-filled from the tap; pick a type and attach a photo/video (required), then add. */
 function AddSheet({ initial, where, onAdd, onCancel }: {
   initial: TapZone;
   where: string;
-  onAdd: (z: TapZone, t: DamageType) => void;
+  onAdd: (z: TapZone, t: DamageType, media: CapturedFile) => Promise<void>;
   onCancel: () => void;
 }) {
+  const cap = useCapture();
   const [zone, setZone] = useState(initial);
+  const [type, setType] = useState<DamageType | null>(null);
+  const [media, setMedia] = useState<CapturedFile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const sided = zones.parts.find((p) => p.part === zone.part)?.sided ?? true;
+  const preview = useMemo(() => (media && media.blob.type.startsWith("image/") ? URL.createObjectURL(media.blob) : null), [media]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const take = async (get: () => Promise<CapturedFile | null>) => {
+    setErr(null);
+    try {
+      const f = await get();
+      if (f) setMedia(f);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const add = async () => {
+    if (!type || !media) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await onAdd(zone, type, media);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="sheet-modal glass glass--thick glass--float" role="dialog" aria-label="Añadir daño">
       <div className="bar">
@@ -226,9 +254,33 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
         ))}
       </div>
       <div className="chips">
-        {TYPE_CHIPS.map((c) => <button key={c.type} className="btn" onClick={() => onAdd(zone, c.type)}>{c.es}</button>)}
+        {TYPE_CHIPS.map((c) => (
+          <button key={c.type} className={`btn ${type === c.type ? "btn--filled" : ""}`} aria-pressed={type === c.type} onClick={() => setType(c.type)}>{c.es}</button>
+        ))}
       </div>
-      <button className="btn btn--plain btn--block" onClick={onCancel}>Cancelar</button>
+      <div className="media-pick">
+        <button className={`btn ${media ? "" : "btn--accent"}`} onClick={() => take(() => cap.systemCamera("photo"))} disabled={busy}>
+          <Icon name="camera" /> Foto
+        </button>
+        <button className="btn" onClick={() => take(() => cap.systemCamera("video"))} disabled={busy}>
+          <Icon name="video" /> Vídeo
+        </button>
+        <button className="btn" onClick={() => take(async () => (await cap.pickFiles("image/*,video/*", false))[0] ?? null)} disabled={busy}>
+          <Icon name="upload" /> Subir
+        </button>
+      </div>
+      {media && (
+        <div className="media-attached glass-inset">
+          {preview ? <img src={preview} alt="" /> : <Icon name="video" />}
+          <span className="grow small">{media.name}</span>
+          <span className="ok"><Icon name="check" /></span>
+        </div>
+      )}
+      {err && <Alert type="danger">{err}</Alert>}
+      <button className={`btn btn--filled btn--lg btn--block ${busy ? "is-loading" : ""}`} onClick={add} disabled={!type || !media || busy}>
+        {!media ? "Añade una foto o vídeo" : !type ? "Elige el tipo de daño" : "Añadir daño"}
+      </button>
+      <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>
   );
 }
