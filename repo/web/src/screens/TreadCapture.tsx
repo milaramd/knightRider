@@ -5,6 +5,7 @@ import type { WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { Alert, Icon, Segmented, Stepper, toast } from "../ui/glass";
 import { markDone } from "./WheelMap";
+import { getDraft, patchWheel } from "../drafts";
 
 /**
  * Step 3 (x4): L3 tread capture, merged (docs/03-levels/L3/REVIEW.md).
@@ -114,15 +115,10 @@ async function withCapture(f: CapturedFile, g: number[] | null): Promise<Capture
 
 type Shot = { zone: Zone; pass: number; ok: boolean; err?: string };
 interface Saved { method: Method; shots: Shot[]; manual: Record<Zone, number> }
-/** Per-wheel progress on this device, so the flow arrows never restart a wheel. */
-const savedKey = (id: string, pos: string) => `rodi:tread:${id}:${pos}`;
+/** Per-wheel progress in the draft cache, so the flow arrows never restart a wheel. */
 function readSaved(id: string, pos: string): Saved | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(savedKey(id, pos)) ?? "null") as Saved | null;
-    return v && Array.isArray(v.shots) && v.method in NAME ? v : null;
-  } catch {
-    return null;
-  }
+  const v = getDraft(id)?.wheels[pos as WheelPos]?.tread as Saved | undefined;
+  return v && Array.isArray(v.shots) && v.method in NAME && v.manual && typeof v.manual === "object" ? v : null;
 }
 
 /** One fresh instance per wheel, so state never leaks from one wheel to the next. */
@@ -145,7 +141,7 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
   const [manual, setManual] = useState<Record<Zone, number>>(saved?.manual ?? { INNER: 5, CENTER: 5, OUTER: 5 });
   const [gravity, enableGravity] = useGravity();
   useEffect(() => {
-    try { localStorage.setItem(savedKey(id, pos), JSON.stringify({ method, shots, manual } satisfies Saved)); } catch { /* private mode */ }
+    patchWheel(id, pos as WheelPos, { tread: { method, shots, manual } satisfies Saved });
   }, [id, pos, method, shots, manual]);
 
   const guide = GUIDE[method];
