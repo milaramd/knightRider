@@ -165,3 +165,23 @@ func TestVehicleInspections(t *testing.T) {
 		t.Errorf("inspections must be a list: %v", m["inspections"])
 	}
 }
+
+// A check-out ends with the comparison: finalize must not freeze a CUSTOMER
+// report for it (it would show as an empty row in Informes).
+func TestFinalizeRefusesCheckout(t *testing.T) {
+	ciID := "ci"
+	cs := &checkoutStore{saved: map[string][]any{}, aggs: map[string]*store.Aggregate{
+		ciID: aggWith(ciID, "CHECKIN", nil),
+		"co": aggWith("co", "CHECKOUT", &ciID),
+	}}
+	s := &Server{Store: cs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker()}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	resp, m := send(t, "POST", ts.URL+"/api/v1/inspections/co/finalize", nil)
+	if resp.StatusCode != 422 || m["code"] != "CHECKOUT_NO_REPORT" {
+		t.Fatalf("finalize check-out: %d %v, want 422 CHECKOUT_NO_REPORT", resp.StatusCode, m)
+	}
+	if len(cs.saved["co"]) != 0 || cs.aggs["co"].Reports["CUSTOMER"] != nil {
+		t.Errorf("a report was saved for the check-out: %v", cs.saved["co"])
+	}
+}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, subscribe } from "../api/client";
 import { useCapture, type CapturedFile, type PreviewHandle, type VideoRecording } from "../capture/CaptureProvider";
 import { Alert, Icon } from "../ui/glass";
-import { useLeaveGuard } from "../flow";
+import { rememberKind, useLeaveGuard } from "../flow";
 import { SourcePrompt } from "../capture/SourcePrompt";
 import { useHideTabBar } from "../ui/scrollHide";
 
@@ -75,6 +75,7 @@ export function Walkaround() {
       if (!live) return;
       setHasVideo(a.media.some((m) => m.kind === "WALKAROUND"));
       setCheckout(a.kind === "CHECKOUT");
+      rememberKind(id, a.kind);
     }, () => {});
     return () => { live = false; };
   }, [id]);

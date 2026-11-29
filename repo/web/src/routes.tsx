@@ -33,7 +33,8 @@ export const routes: RouteDef[] = [
   { path: "/i/:id/vuelta", title: "Vuelta 360°", component: Walkaround, step: 4 },
   { path: "/i/:id/revision", title: "Revisión", component: Review, step: 5 },
   { path: "/i/:id/entregar", title: "Entregar", component: Deliver, step: 6 },
-  { path: "/i/:id/comparar", title: "Entrada vs salida", component: Compare },
+  // Check-out flow: 4 walk-around -> 5 review (optional) -> 7 comparison (flow.ts CHECKOUT_STAGES).
+  { path: "/i/:id/comparar", title: "Entrada vs salida", component: Compare, step: 7 },
   { path: "/subir", title: "Subir fotos o vídeo", component: UploadExisting },
   { path: "/r/:token", title: "Informe", component: CustomerReport },
   // Staff log of finalized reports; a row opens the same customer view, with the app chrome kept.

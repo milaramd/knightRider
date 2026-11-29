@@ -1,6 +1,7 @@
 // Check-out: started from a finished check-in (Informes list), never from the check-in flow.
 // The receptionist only records the walk-around; the comparison is computed by the server.
 import { api } from "./api/client";
+import { rememberKind } from "./flow";
 import type { InspectionAggregate, VehicleInspection } from "./api/types";
 
 /** The check-out's walk-around videos (ids), oldest first. */
@@ -31,7 +32,11 @@ export function openCheckout(rows: VehicleInspection[], checkinId: string): Vehi
 /** Starts (or resumes) the check-out of a check-in and returns the page to open. */
 export async function startCheckout(checkinId: string, plate: string): Promise<string> {
   const open = openCheckout(await api.listVehicleInspections(plate).catch(() => []), checkinId);
-  if (open) return checkoutPath(open);
+  if (open) {
+    rememberKind(open.id, "CHECKOUT");
+    return checkoutPath(open);
+  }
   const co = await api.createInspection(plate, "CHECKOUT", checkinId);
+  rememberKind(co.id, "CHECKOUT");
   return `/i/${co.id}/vuelta`;
 }

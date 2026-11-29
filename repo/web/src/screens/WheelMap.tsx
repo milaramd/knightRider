@@ -4,6 +4,7 @@ import { api, subscribe } from "../api/client";
 import type { InspectionAggregate, TreadStatus, WheelPos } from "../api/types";
 import { Icon } from "../ui/glass";
 import { getDraft, markWheelDone, patchDraft } from "../drafts";
+import { rememberKind } from "../flow";
 
 /** Step 1: top view, FL -> FR -> RR -> RL (natural walk). The next wheel glows.
  *  Tiles sit where the wheel is (left wheels left = vehicle's own sides), see .wt-* in rodi-glass.css. */
@@ -34,6 +35,7 @@ export function WheelMap() {
       api.getInspection(id).then((a) => {
         if (!live) return;
         setAgg(a);
+        rememberKind(id, a.kind);
         if (a.plate && getDraft(id)?.plate !== a.plate) patchDraft(id, { plate: a.plate });
       }, () => {});
     load();

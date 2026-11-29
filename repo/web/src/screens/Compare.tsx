@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError, api, subscribe } from "../api/client";
+import { rememberKind } from "../flow";
 import { walkaroundFailed, walkaroundIds } from "../checkout";
 import { l5api, draft } from "../l5/api";
 import type { Compare as CompareT, CompareItem, Intake, VideoEntry, View } from "../l5/types";
@@ -45,6 +46,7 @@ function StoredCompare({ id }: { id: string }) {
     setErr(null);
     try {
       const co = await api.getInspection(id);
+      rememberKind(id, co.kind);
       walks.current = walkaroundIds(co);
       setWalking(walks.current.length > 0);
       setFailed(walkaroundFailed(co));

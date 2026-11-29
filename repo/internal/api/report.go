@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -224,6 +225,12 @@ func (s *Server) finalize(w http.ResponseWriter, r *http.Request) {
 	agg, err := s.Store.GetAggregate(r.Context(), id)
 	if err != nil {
 		writeErr(w, 404, err)
+		return
+	}
+	// A check-out has no tyres and no customer report: it ends with the
+	// comparison (COMPARE). Refused so no empty report shows up in Informes.
+	if agg.Kind == "CHECKOUT" {
+		writeCode(w, 422, finalizeCheckout, fmt.Errorf("inspection %s is a check-out: it ends with the comparison, not a customer report", id))
 		return
 	}
 	rep, err := s.buildFromAggregate(r.Context(), agg, "")

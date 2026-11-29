@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { Link, useParams } from "react-router-dom";
+import { ApiError, api } from "../api/client";
+import { rememberKind } from "../flow";
 import type { InspectionAggregate, Report } from "../api/types";
 import { QrCode } from "../report/QrCode";
 import { PRIORITY, STATUS } from "../report/copy";
@@ -23,6 +24,8 @@ import { deliverFingerprint } from "../fingerprint";
  * TODO(L5): intake sheet PDF link next to the customer report.
  */
 type Frozen = FrozenReport;
+/** POST finalize answered 422: the inspection is a check-out (no customer report). */
+const CHECKOUT_NO_REPORT = "CHECKOUT_NO_REPORT";
 const load = (id: string): Frozen | null => {
   const r = getDraft(id)?.report;
   return r && typeof r.token === "string" ? r : null;
@@ -44,6 +47,8 @@ export function Deliver() {
   const [version, setVersion] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A check-out has no customer report (the server refuses it): it ends at the comparison.
+  const [checkout, setCheckout] = useState(false);
   const hero = useLens<HTMLDivElement>();
 
   const finalize = useCallback((fp?: string) => {
@@ -59,12 +64,18 @@ export function Deliver() {
         // Finalized: the draft stops being "unfinished" but keeps the frozen report.
         finishDraft(id, { report: { token: f.public_token, url: f.public_url, version: f.version, fp } });
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => {
+        if (e instanceof ApiError && e.code === CHECKOUT_NO_REPORT) {
+          rememberKind(id, "CHECKOUT");
+          setCheckout(true);
+        } else setError(e.message);
+      })
       .finally(() => setBusy(false));
   }, [id]);
 
   const run = useCallback(() => {
     setError(null);
+    if (getDraft(id)?.kind === "CHECKOUT") return setCheckout(true);
     const demo = id.startsWith("demo-");
     const frozen = demo ? { token: id, url: `${window.location.origin}/r/${id}`, version: null } : load(id);
     if (!frozen) return finalize();
@@ -92,6 +103,20 @@ export function Deliver() {
 
   useEffect(run, [run]);
 
+  if (checkout)
+    return (
+      <section className="glass card deliver">
+        <h2>Salida</h2>
+        <Alert type="info" title="Una salida no tiene informe para el cliente">
+          Termina con la comparación con la entrada.
+        </Alert>
+        <div className="actions-stack">
+          <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/comparar`}>
+            Ver comparación con la entrada <Icon name="chevron" />
+          </Link>
+        </div>
+      </section>
+    );
   if (error)
     return (
       <section className="glass card deliver">

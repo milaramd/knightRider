@@ -43,6 +43,9 @@ const (
 	cmpNoWalkaround     = "NO_WALKAROUND"         // the check-out has no analysed walk-around yet
 	cmpNoCheckinWalk    = "NO_CHECKIN_WALKAROUND" // the check-in has none
 	cmpInspectionAbsent = "NOT_FOUND"
+
+	// finalizeCheckout: POST finalize on a check-out (no customer report for it).
+	finalizeCheckout = "CHECKOUT_NO_REPORT"
 )
 
 func writeCode(w http.ResponseWriter, status int, code string, err error) {
