@@ -211,12 +211,23 @@ dialog.sheet h3 { text-align: center; }
 .hero p { color: var(--text-secondary); margin: 0 auto var(--sp-6); max-width: 34ch; }
 .hero .orb { pointer-events: none; }
 .hero > *:not(.orb) { position: relative; }
-.steps-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin: 0 0 var(--sp-6); padding: 0; list-style: none; }
+/* The gap holds the arrow plus 1.5x its width of clear space on each side: 1.5 + 1 + 1.5 = 4 widths */
+.steps-preview { --step-arrow: 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--step-arrow) * 4); margin: 0 0 var(--sp-6); padding: 0; list-style: none; }
 .steps-preview li { position: relative; padding: var(--sp-3) var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--text-secondary); border-radius: var(--r-md); }
-/* Small yellow chevron in the gap between steps, pointing to the next one */
-.steps-preview li:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: calc(var(--sp-2) / -2 - 2.5px);
-  width: 5px; height: 5px; border-top: 2px solid rgb(var(--accent-rgb)); border-right: 2px solid rgb(var(--accent-rgb));
-  transform: translate(-1.75px, -50%) rotate(45deg); pointer-events: none; }
+/* Small yellow chevron centred in the gap between steps, pointing to the next one */
+.steps-preview li:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: calc(var(--step-arrow) * -2.5);
+  width: var(--step-arrow); height: calc(var(--step-arrow) * 2); transform: translateY(-50%); background: rgb(var(--accent-rgb));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 12'%3E%3Cpath d='M1 1l4 5-4 5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 12'%3E%3Cpath d='M1 1l4 5-4 5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none; }
+/* Phones (360-440px): the four boxes sit at their min-content width ("Matrícula" is the widest), so 6px arrows
+   with 24px gaps don't fit and .hero's overflow:hidden cuts off "Informe". Shrink the arrow (keeping the 1.5x
+   clear space each side), the box side padding and the hero side padding so the row fits at 360px. */
+@media (max-width: 440px) {
+  .hero { padding-inline: var(--sp-4); }
+  .steps-preview { --step-arrow: 4px; justify-content: center; }
+  .steps-preview li { padding-inline: 2px; }
+}
 .steps-preview svg { width: 22px; height: 22px; margin: 0 auto var(--sp-1); color: rgb(var(--accent-rgb)); }
 .steps-preview b { display: block; color: var(--text); font-size: var(--fs-sm); }
 
