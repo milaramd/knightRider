@@ -75,10 +75,20 @@
 .rec.is-link:hover { background: var(--glass-inset-hover); }
 .est-badge { margin-left: .4em; height: 18px; padding: 0 7px; font-size: 10px; vertical-align: middle; }
 
+/* ===== Wear since the previous visit ===== */
+.wear-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
+.wear-item { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--fs-sm); min-height: 44px; cursor: pointer; }
+.wear-item:hover { background: var(--glass-inset-hover); }
+.wear-item p { margin: var(--sp-1) 0 0; color: var(--text-secondary); }
+.wear-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
+.wear-delta { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.wear-delta.is-new { font-weight: var(--fw-semibold); color: var(--text-secondary); }
+
 .meaning p { margin: 0; color: var(--text-secondary); }
 .tone-legend { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-2); }
-.tone-legend li { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; font-size: var(--fs-sm); color: var(--text-secondary); }
+.tone-legend li { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); color: var(--text-secondary); }
 .tone-legend .tone-pill { justify-self: start; }
+.tone-legend strong { color: var(--text); font-weight: var(--fw-semibold); }
 
 .actions { display: grid; gap: var(--sp-3); }
 .cr-foot { color: var(--text-tertiary); font-size: var(--fs-xs); padding: 0 var(--sp-2); }

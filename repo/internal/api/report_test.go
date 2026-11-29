@@ -74,6 +74,15 @@ type fakeStore struct {
 	events int
 	list   []store.ReportSummary
 	limit  int // last limit passed to ListReports
+	prev   *store.PreviousReport
+	prevQ  []string // plate, excludeID of PreviousCustomerReport calls
+	before time.Time
+}
+
+func (f *fakeStore) PreviousCustomerReport(_ context.Context, plate, excludeID string, before time.Time) (*store.PreviousReport, error) {
+	f.prevQ = append(f.prevQ, plate, excludeID)
+	f.before = before
+	return f.prev, nil
 }
 
 func (f *fakeStore) InspectionByToken(_ context.Context, tok string) (*store.Inspection, error) {
@@ -313,5 +322,61 @@ func TestListReports(t *testing.T) {
 	fs.list = nil
 	if _, body = get(t, ts.URL+"/api/v1/reports"); !strings.Contains(body, `"reports":[]`) {
 		t.Errorf("empty: %s", body)
+	}
+}
+
+// Finalize adds the wear since the car's previous finalized visit (same
+// plate, not this inspection, at least report.MinHistoryDays earlier), and
+// the frozen report keeps it. Without an earlier visit: no history key.
+func TestFinalizeWearHistory(t *testing.T) {
+	fs := newFake()
+	s := &Server{Store: fs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker()}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	finalize := func() map[string]json.RawMessage {
+		t.Helper()
+		resp, err := http.Post(ts.URL+"/api/v1/inspections/"+fs.agg.ID+"/finalize", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Report map[string]json.RawMessage `json:"report"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != 200 {
+			t.Fatalf("finalize: %d %v", resp.StatusCode, err)
+		}
+		return out.Report
+	}
+	if rep := finalize(); rep["history"] != nil {
+		t.Fatalf("history without a previous visit: %s", rep["history"])
+	}
+	if len(fs.prevQ) != 2 || fs.prevQ[0] != "6494 MGP" || fs.prevQ[1] != fs.agg.ID {
+		t.Errorf("lookup args %v", fs.prevQ)
+	}
+	if d := fs.agg.StartedAt.Sub(fs.before); d != 14*24*time.Hour {
+		t.Errorf("lookup gap %v", d)
+	}
+
+	prevMM := func(v float64) *float64 { return &v }
+	prev := schema.Report{Wheels: map[schema.WheelPos]schema.WheelReport{
+		schema.FL: {MinMM: prevMM(5.6)}, schema.RL: {MinMM: prevMM(3.9)}, schema.RR: {}}}
+	b, _ := json.Marshal(prev)
+	fs.prev = &store.PreviousReport{InspectionID: "old", StartedAt: time.Now().AddDate(0, -8, 0), Data: b}
+	var h schema.WearHistory
+	if err := json.Unmarshal(finalize()["history"], &h); err != nil {
+		t.Fatal(err)
+	}
+	fl, rl := h.Wheels[schema.FL], h.Wheels[schema.RL]
+	if len(h.Wheels) != 2 || fl.DeltaMM != -0.8 || rl.DeltaMM != -1.2 || rl.MMPerMonth == nil || rl.MonthsTo3 != nil || rl.MonthsTo16 == nil {
+		t.Fatalf("history: %+v", h)
+	}
+	// The public page and the document serve the frozen history.
+	_, body := get(t, ts.URL+"/api/v1/public/"+tok)
+	if !strings.Contains(body, `"history"`) || !strings.Contains(body, "desde la visita del") {
+		t.Errorf("public: %s", body)
+	}
+	if _, body = get(t, ts.URL+"/api/v1/public/"+tok+"/report.html"); !strings.Contains(body, "−1,2 mm desde la visita del") {
+		t.Error("html lacks the wear history")
 	}
 }

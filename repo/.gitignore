@@ -1,4 +1,10 @@
 /bin/
+# go build ./cmd/<tool> from repo/ drops the binary here
+/rodi-api
+/rodi-grade
+/rodi-l5
+/rodi-l2bench
+/rodi-l3-calib
 /out/
 /data/
 # Calibration bench downloads (real tyre photos, gauge readings): never commit

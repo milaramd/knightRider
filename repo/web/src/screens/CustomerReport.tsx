@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import type { PublicReport, Recommendation, Report, TreadStatus, WheelPos } from "../api/types";
 import { CarDiagram } from "../report/CarDiagram";
 import { ZoneBars } from "../report/ZoneBars";
-import { MEANING, mm, PRIORITY, sourceLabel, STATUS, WEAR, WHEEL_NAME } from "../report/copy";
+import { ACTION, deltaMM, historyRows, MEANING, mm, PRIORITY, sourceLabel, STATUS, WEAR, WHEEL_NAME } from "../report/copy";
 import { Alert, Icon, useLens } from "../ui/glass";
 import "../report/report.css";
 
@@ -71,6 +71,7 @@ export function CustomerReport() {
   const r = data.report;
   const tone = headlineTone(r);
   const w = sel ? r.wheels[sel] : null;
+  const hist = historyRows(r.history);
   const date = new Date(data.inspected_at ?? r.ref_date).toLocaleDateString("es-ES", {
     day: "numeric",
     month: "long",
@@ -102,6 +103,28 @@ export function CustomerReport() {
         <div className="headline-text">{r.summary_es}</div>
       </section>
 
+      <section className="glass card" aria-labelledby="cr-recs">
+        <h2 id="cr-recs">Qué recomendamos</h2>
+        <ol className="recs">
+          {r.recommendations.map((rec) => (
+            <li
+              key={rec.code + rec.scope}
+              className={`rec glass-inset prio-${rec.priority.toLowerCase()}${scopeWheel(rec) ? " is-link" : ""}`}
+              onClick={() => {
+                const p = scopeWheel(rec);
+                if (p) setSel(p);
+              }}
+            >
+              <span className="rec-prio">{PRIORITY[rec.priority]}</span>
+              <span>
+                {rec.text_es}
+                {rec.estimate && <span className="badge est-badge">Estimación</span>}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section className="glass card">
         <h2>Sus ruedas</h2>
         <p className="hint no-print">Toque una rueda para ver el detalle.</p>
@@ -129,27 +152,29 @@ export function CustomerReport() {
         )}
       </section>
 
-      <section className="glass card">
-        <h2>Qué recomendamos</h2>
-        <ol className="recs">
-          {r.recommendations.map((rec) => (
-            <li
-              key={rec.code + rec.scope}
-              className={`rec glass-inset prio-${rec.priority.toLowerCase()}${scopeWheel(rec) ? " is-link" : ""}`}
-              onClick={() => {
-                const p = scopeWheel(rec);
-                if (p) setSel(p);
-              }}
-            >
-              <span className="rec-prio">{PRIORITY[rec.priority]}</span>
-              <span>
-                {rec.text_es}
-                {rec.estimate && <span className="badge est-badge">Estimación</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+
+      {hist.length > 0 && r.history && (
+        <section className="glass card wear-history">
+          <h2>Desde su última visita</h2>
+          <p className="hint">{r.history.text_es}</p>
+          <ul className="wear-list">
+            {hist.map(({ pos, wear }) => (
+              <li key={pos} className="wear-item glass-inset is-link" onClick={() => setSel(pos)}>
+                <div className="wear-head">
+                  <strong>{WHEEL_NAME[pos]}</strong>
+                  <span className={`wear-delta${wear.tyre_changed ? " is-new" : ""}`}>
+                    {wear.tyre_changed ? "Neumático distinto" : deltaMM(wear.delta_mm)}
+                  </span>
+                </div>
+                <p>
+                  {wear.text_es}
+                  {wear.mm_per_month != null && <span className="badge est-badge">Estimación</span>}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="glass card meaning">
         <h2>¿Qué significa para mí?</h2>
@@ -162,7 +187,9 @@ export function CustomerReport() {
           {(["OK", "PLAN", "CHANGE", "ILLEGAL"] as TreadStatus[]).map((s) => (
             <li key={s}>
               <span className={`tone-pill tone-${STATUS[s].tone}`}>{STATUS[s].label}</span>
-              <span>{STATUS[s].range}</span>
+              <span>
+                <strong>{STATUS[s].range}</strong> · {ACTION[s]}
+              </span>
             </li>
           ))}
         </ul>
@@ -180,6 +207,7 @@ export function CustomerReport() {
               <th>Centro</th>
               <th>Exterior</th>
               <th>Mínimo</th>
+              {hist.length > 0 && <th>Cambio</th>}
               <th>Estado</th>
             </tr>
           </thead>
@@ -198,6 +226,7 @@ export function CustomerReport() {
                   <td>
                     <strong>{mm(x.min_mm)}</strong>
                   </td>
+                  {hist.length > 0 && <td>{r.history?.wheels[p] ? deltaMM(r.history.wheels[p]!.delta_mm) : "—"}</td>}
                   <td>
                     <span className={`tone-pill tone-${STATUS[x.status].tone}`}>{STATUS[x.status].label}</span>
                   </td>

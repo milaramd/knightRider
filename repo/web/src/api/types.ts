@@ -176,6 +176,31 @@ export interface Report extends Envelope {
   overall_status: TreadStatus;
   recommendations: Recommendation[];
   summary_es?: string;
+  /** Tread change since the same car's previous finalized visit; absent when there is none. */
+  history?: WearHistory | null;
+}
+
+/** Go: schema.WearHistory (report.v1 "history"). */
+export interface WearHistory {
+  previous_date: string; // YYYY-MM-DD
+  days: number;
+  text_es: string;
+  text_ca?: string;
+  /** Only wheels measured on both visits. */
+  wheels: Partial<Record<WheelPos, WheelWear>>;
+}
+
+/** Go: schema.WheelWear. Month ranges are estimates [lo, hi] from the measured wear rate. */
+export interface WheelWear {
+  previous_mm: number;
+  min_mm: number;
+  delta_mm: number; // negative = worn
+  mm_per_month: number | null;
+  months_to_3mm: [number, number] | null;
+  months_to_1_6mm: [number, number] | null;
+  tyre_changed?: boolean;
+  text_es: string;
+  text_ca?: string;
 }
 
 /** GET /api/v1/public/{token} (Go: api.PublicReport). */
