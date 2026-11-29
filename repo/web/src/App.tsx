@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, matchPath, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "./routes";
-import { confirmLeave, flowTargets, nextBlocked, STAGE_OF, STAGES } from "./flow";
+import { confirmLeave, flowKind, flowTargets, nextBlocked, stageOf, stagesFor, useFlowKind } from "./flow";
 import { SideLegend } from "./components/SideLegend";
 import { Icon, toast, useLens } from "./ui/glass";
 import { useHideOnScroll, useTabBarForcedHidden } from "./ui/scrollHide";
@@ -66,16 +66,24 @@ function FlowArrow({ to, dir }: { to: string | null; dir: "prev" | "next" }) {
 }
 
 function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: number | null }) {
-  const stage = STAGE_OF[step] ?? 0;
+  // A check-out has its own short flow (walk-around, review, comparison): see flow.ts.
+  const kind = flowKind(step, useFlowKind(id));
+  const stages = stagesFor(kind);
+  const stage = stageOf(step, kind);
+  const at = stage ?? -1;
   const over = seconds != null && seconds > TARGET_S;
-  const { prev, next } = flowTargets(step, id);
+  const { prev, next } = flowTargets(step, id, kind);
+  const label = kind === "CHECKOUT" ? "Salida, paso" : "Paso";
   return (
-    <div className="flowbar" aria-label={`Paso ${stage + 1} de ${STAGES.length}: ${STAGES[stage]}`}>
+    <div
+      className="flowbar"
+      aria-label={stage == null ? "Fuera del recorrido" : `${label} ${stage + 1} de ${stages.length}: ${stages[stage]}`}
+    >
       <FlowArrow to={prev} dir="prev" />
       <ol className="flow-steps">
-        {STAGES.map((s, i) => (
-          <li key={s} className={i < stage ? "is-done" : i === stage ? "is-current" : ""} title={s}>
-            <span className="flow-dot">{i < stage ? <Icon name="check" /> : i + 1}</span>
+        {stages.map((s, i) => (
+          <li key={s} className={i < at ? "is-done" : i === at ? "is-current" : ""} title={s}>
+            <span className="flow-dot">{i < at ? <Icon name="check" /> : i + 1}</span>
             <span className="flow-label">{s}</span>
           </li>
         ))}

@@ -12,7 +12,7 @@ import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./type
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
 import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
-import { useLeaveGuard, useNextBlock } from "../flow";
+import { rememberKind, useLeaveGuard, useNextBlock } from "../flow";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
@@ -124,6 +124,7 @@ export function DamageReview() {
       api.getInspection(id).then(
         (agg) => {
           setCheckout(agg.kind === "CHECKOUT");
+          rememberKind(id, agg.kind);
           const server = serverIntake(id, agg);
           const local = draftToSend(id, saved);
           if (!local) {

@@ -152,12 +152,13 @@ export const api = {
       .then((d) => d.reports),
 
   /** L4: freeze the customer report and get the public link for the QR.
-   *  L5: pass the reviewed intake to also freeze the intake sheet (kind INTAKE). */
+   *  L5: pass the reviewed intake to also freeze the intake sheet (kind INTAKE).
+   *  Throws ApiError with code CHECKOUT_NO_REPORT for a check-out (it has no customer report). */
   finalize: (id: string, intake?: unknown) =>
     fetch(`${BASE}/inspections/${id}/finalize`, {
       method: "POST",
       ...(intake ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intake }) } : {}),
-    }).then(json<FinalizeResult>),
+    }).then(jsonCoded<FinalizeResult>),
 
   /** Plain multipart (P0). XHR instead of fetch so the UI gets upload progress. */
   uploadMedia(

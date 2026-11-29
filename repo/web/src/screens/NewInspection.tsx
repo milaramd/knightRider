@@ -51,7 +51,7 @@ export function NewInspection() {
       const insp = await api.createInspection(plate.trim());
       removeDraft(NEW_INSPECTION);
       const who = getReceptionist();
-      patchDraft(insp.id, { plate: plate.trim(), ...(who ? { createdBy: who } : {}) });
+      patchDraft(insp.id, { plate: plate.trim(), kind: "CHECKIN", ...(who ? { createdBy: who } : {}) });
       nav(`/i/${insp.id}/ruedas`);
     } catch (err) {
       setError((err as Error).message);

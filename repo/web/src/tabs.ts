@@ -22,7 +22,7 @@ export const TABS: Tab[] = [
     // The whole inspection flow (/recepcion/nueva, /i/:id/…) belongs to "Nueva".
     to: "/recepcion/nueva", icon: "plus", label: "Nueva",
     match: (p) => p.startsWith("/recepcion") || p.startsWith("/i/"),
-    // Steps 0-5 (plate to review). Not /i/:id/comparar (no step) nor /i/:id/entregar (finished).
+    // Steps 0-5 (plate to review). Not /i/:id/entregar (6) nor /i/:id/comparar (7): both end an inspection.
     stays: (p, step) => p === "/recepcion/nueva" || (step != null && step < DELIVER_STEP),
   },
   {

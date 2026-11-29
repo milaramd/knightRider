@@ -66,6 +66,8 @@ export interface Draft {
   path?: string;
   /** Route step of `path` (routes.tsx `step`). */
   step?: number;
+  /** Inspection kind, once known (flow.ts rememberKind): a check-out has its own short flow. */
+  kind?: "CHECKIN" | "CHECKOUT";
   wheels: Partial<Record<WheelPos, WheelDraft>>;
   /** Free-form unsubmitted form state, e.g. { plateInput: "1234 ABC" }. */
   fields: Record<string, unknown>;

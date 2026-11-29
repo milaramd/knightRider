@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { UnfinishedInspection } from "../api/types";
 import { getDraft, removeDraft } from "../drafts";
-import { stagePath } from "../flow";
+import { isCheckoutPath, rememberKind, stagePath } from "../flow";
 import { getReceptionist, samePerson } from "../receptionist";
 import { Icon, toast } from "../ui/glass";
 import { checkoutPath } from "../checkout";
@@ -17,10 +17,12 @@ const STATUS_ES: Record<UnfinishedInspection["status"], string> = {
 /** Where tapping an unfinished inspection takes the receptionist. Kept in one place so it can
  *  later prefer a client-side draft's last path (feat/draft-cache) when one exists. */
 export function resumePath(x: UnfinishedInspection): string {
-  // Same device: go back to the exact page the receptionist left (drafts cache).
+  // Same device: go back to the exact page the receptionist left (drafts cache). A check-out
+  // only resumes inside its own flow (walk-around, review, comparison), never at a check-in page.
   const last = getDraft(x.id)?.path;
-  if (last && last.includes(x.id)) return last;
-  if (x.kind === "CHECKOUT") return checkoutPath(x);
+  const checkout = x.kind === "CHECKOUT";
+  if (last && last.includes(x.id) && (!checkout || isCheckoutPath(last, x.id))) return last;
+  if (checkout) return checkoutPath(x);
   if (x.status === "REVIEW" || x.status === "PROCESSING" || x.has_walkaround) return stagePath(3, x.id);
   return stagePath(1, x.id); // plate is set at creation, so capture resumes at the wheel map
 }
@@ -99,7 +101,7 @@ export function UnfinishedInspections() {
           <ul className="list">
             {g.rows.map((x) => (
               <li key={x.id} className="unfinished-row glass-inset">
-                <Link className="list-item" to={resumePath(x)}>
+                <Link className="list-item" to={resumePath(x)} onClick={() => rememberKind(x.id, x.kind)}>
                   <span className="grow">
                     <b>{x.plate}</b>
                     <span className="meta">
