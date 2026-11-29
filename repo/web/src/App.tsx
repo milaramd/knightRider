@@ -6,6 +6,7 @@ import { SideLegend } from "./components/SideLegend";
 import { Icon, useLens } from "./ui/glass";
 import { useHideOnScroll, useTabBarForcedHidden } from "./ui/scrollHide";
 import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
+import { TABS } from "./tabs";
 
 const TARGET_S = 180;
 
@@ -84,16 +85,9 @@ function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: nu
   );
 }
 
-const TABS = [
-  { to: "/", icon: "home", label: "Inicio", match: (p: string) => p === "/" },
-  // The whole inspection flow (/recepcion/nueva, /i/:id/…) belongs to "Nueva".
-  { to: "/recepcion/nueva", icon: "plus", label: "Nueva", match: (p: string) => p.startsWith("/recepcion") || p.startsWith("/i/") },
-  { to: "/l5", icon: "video", label: "Vueltas", match: (p: string) => p.startsWith("/l5") },
-];
-
 /** Bottom tab bar on every staff screen. Slides away while scrolling down, back on scroll up,
  *  and stays away while a capture screen has a live camera (see useHideTabBar). */
-function TabBar() {
+function TabBar({ step }: { step?: number }) {
   const { pathname } = useLocation();
   const ref = useLens<HTMLElement>();
   const [scrolledAway, show] = useHideOnScroll(pathname);
@@ -117,9 +111,10 @@ function TabBar() {
             aria-current={active ? "page" : undefined}
             tabIndex={forced ? -1 : undefined}
             onClick={(e) => {
-              // Already here (e.g. "Nueva" inside /i/:id/…): don't reset the flow or drop ?i=,
-              // just scroll to the top like a native tab bar.
-              if (active) {
+              // Already at the tab's root, or "Nueva" mid-inspection: don't reset the flow or
+              // drop ?i=, just scroll to the top like a native tab bar. Sub-pages (/l5/:element,
+              // /i/:id/comparar, /i/:id/entregar) still navigate, so the tab leads back.
+              if (t.stays(pathname, step)) {
                 e.preventDefault();
                 window.scrollTo({ top: 0, behavior: "smooth" });
                 return;
@@ -190,7 +185,7 @@ export function App() {
           />
         </Routes>
       </main>
-      {!customer && <TabBar />}
+      {!customer && <TabBar step={route?.step} />}
     </div>
   );
 }
