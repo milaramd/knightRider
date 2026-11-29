@@ -29,11 +29,19 @@ import (
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
+	// Alt, when set, answers the capabilities in AltCaps (CapOCR, CapTread, CapDamage)
+	// instead of the worker. New wires it from RODI_HACK26_URL / RODI_HACK26_CAPS.
+	Alt     *Hack26
+	AltCaps map[string]bool
 }
 
 func New(baseURL string) *Client {
-	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	c := &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	c.Alt, c.AltCaps = Hack26FromEnv()
+	return c
 }
+
+func (c *Client) useAlt(capability string) bool { return c.Alt != nil && c.AltCaps[capability] }
 
 type Health struct {
 	Status string            `json:"status"`
@@ -188,18 +196,47 @@ func (c *Client) Health(ctx context.Context) (*Health, error) {
 }
 
 func (c *Client) OCRSidewall(ctx context.Context, images []media.Image) (*OCRResponse, error) {
+	if c.useAlt(CapOCR) {
+		return c.Alt.OCRSidewall(ctx, images)
+	}
 	var out OCRResponse
 	return &out, c.postFiles(ctx, "/ocr/sidewall", "images", images, nil, &out)
 }
 
 func (c *Client) TreadMeasure(ctx context.Context, images []media.Image, meta TreadMeta) (*TreadResponse, error) {
+	if c.useAlt(CapTread) {
+		return c.Alt.TreadMeasure(ctx, images, meta)
+	}
 	var out TreadResponse
 	return &out, c.postFiles(ctx, "/tread/measure", "images", images, meta, &out)
 }
 
 func (c *Client) DamageDetect(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
+	if c.useAlt(CapDamage) {
+		return c.altDamage(ctx, frames, meta)
+	}
 	var out DamageResponse
 	return &out, c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &out)
+}
+
+// altDamage takes the damage boxes from the alt backend and, when our worker is
+// reachable, the per-frame views and car-part masks from it: hack-26 has no part
+// locator, and those are what place a damage on the car diagram.
+func (c *Client) altDamage(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
+	out, err := c.Alt.DamageDetect(ctx, frames, meta)
+	if err != nil {
+		return nil, err
+	}
+	var native DamageResponse
+	if err := c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &native); err != nil {
+		out.Warnings = append(out.Warnings, "views/parts unavailable (worker): "+err.Error())
+		return out, nil
+	}
+	out.Views, out.Parts = native.Views, native.Parts
+	if p, ok := native.Models["parts"]; ok {
+		out.Models["parts"] = p
+	}
+	return out, nil
 }
 
 // VideoCues uploads a walk-around video and returns the worker's per-frame
