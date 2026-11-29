@@ -108,6 +108,31 @@ export function reduce(s: Intake, a: Action): Intake {
   return { ...s, damages: ds };
 }
 
+/** Unsynced device draft reconciled with the server when the review reopens (before it is
+ *  pushed again, see sync.ts). The server is the
+ *  source of truth for every damage with an id: a re-analysis ("grabar otra vuelta")
+ *  deletes the PENDING proposals, so a draft damage whose id is gone is dropped; the
+ *  draft's copy of a surviving row is kept (it holds this device's edits whose PATCH
+ *  failed), server rows the draft lacks are appended, and id-less damages (added by
+ *  hand here, POST not yet stored) stay. Walk/video always come from the latest analysis: the review never
+ *  edits them. Damages are renumbered 1..k and lone "same incident" groups cleared.
+ *  Finalize does the same server-side (reconcileReviewed in internal/api/finalize_intake.go). */
+export function reconcile(saved: Intake, server: Damage[], analysed?: Pick<Intake, "walk" | "video">): Intake {
+  const rows = new Map(server.filter((d) => d.id).map((d) => [d.id!, d]));
+  const seen = new Set<string>();
+  const kept = saved.damages.filter((d) => {
+    if (!d.id) return true;
+    if (!rows.has(d.id) || seen.has(d.id)) return false;
+    seen.add(d.id);
+    return true;
+  });
+  const ds = [...kept, ...[...rows.values()].filter((d) => !seen.has(d.id!))].map((d, i) => ({ ...d, n: i + 1 }));
+  const size = new Map<string, number>();
+  for (const d of ds) if (d.group_id) size.set(d.group_id, (size.get(d.group_id) ?? 0) + 1);
+  for (const d of ds) if (d.group_id && size.get(d.group_id)! < 2) d.group_id = null;
+  return { ...saved, ...(analysed ? { walk: analysed.walk, video: analysed.video } : {}), damages: ds };
+}
+
 export function counts(s: Intake) {
   const live = s.damages.filter((d) => d.status !== "REJECTED");
   return {

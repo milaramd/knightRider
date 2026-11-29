@@ -119,6 +119,7 @@ Behaviour:
 | CarDD dataset (training only) | L5 YOLO damage model | **non-commercial, prior consent, no redistribution** | optional; not obtained. Never commit images or `damage.pt` |
 | DINOv2 (`facebookresearch/dinov2`, torch hub) | L5 YOLO-path crop embeddings (colour-histogram fallback) | Apache-2.0 | optional (`RODI_DINOV2=off` disables it) |
 | Depth Anything V2 Small (HF transformers) | L3 option C no-reference depth | Apache-2.0 (Small only; larger variants are CC BY-NC) | optional, **off** (`RODI_L3C_DEPTH=1`) |
+| hack-26 backend (colleague's FastAPI, `gitlab.com/iagoprietolamas/hack-26`): PP-OCRv5 mobile ONNX (Apache-2.0), ColCar YOLO11m-seg ONNX (`beaunix/colcar-vision`, **AGPL-3.0**), ArUco cross-section tread | L2 OCR / L3 tread / L5 damage boxes instead of our worker | as listed | optional, only with `RODI_HACK26_URL` (see `../docs/04-integration/HACK26-BACKEND.md`) |
 | Tailscale serve / cloudflared | HTTPS for the phone camera | – | demo only |
 
 ## Environment variables
@@ -131,6 +132,9 @@ Behaviour:
 | `RODI_DATA` | `./data/media` | content-addressed media store |
 | `RODI_STATIC` | `./web/dist` | built SPA served by the API |
 | `RODI_WORKER_URL` | `http://127.0.0.1:8090` | Python worker (Makefile; `--worker` flag in the CLIs) |
+| `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |
+| `RODI_HACK26_CAPS` | `ocr,damage` | which calls go to hack-26 (`ocr`, `tread`, `damage`). Tread is opt-in. Damage views/parts still come from our worker. Logged once at startup |
+| `RODI_HACK26_MARKER_MM` | – | ArUco marker side sent to hack-26 `/depth/tires`. **Required for `tread`**: without it hack-26 returns no mm, so tread stays on our worker (logged once) |
 | `RODI_AGE_MODE` | `completed` | L1/L2 tyre age: `completed` years from the DOT week, or `calendar` (year difference) |
 | `RODI_L2_VLM_MODE` | `fallback` | L2 VLM use: `fallback` (missing/amber fields only) \| `always` \| `off` |
 | `RODI_L2_REQUIRE_SUPPORT`, `RODI_L2_ON_DISAGREE`, `RODI_L2_MAX_IMAGES`, `RODI_L2_SUPPORT_FULL` | – | L2 VLM guard policies (e.g. `REQUIRE_SUPPORT=load_speed` blocks VLM-only load/speed) |

@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
-import { counts, missingEvidence, reduce, type Action } from "./review";
+import { counts, missingEvidence, reconcile, reduce, type Action } from "./review";
 import { draftToSend, serverIntake, syncOps, unsynced } from "./sync";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
@@ -123,12 +123,12 @@ export function DamageReview() {
             dispatch({ kind: "reset", intake: server });
             return;
           }
-          // A draft saved before the analysis finished has no keyframes: take walk/video from the
-          // analysis, keep the draft's damages; AI proposals that arrived since are appended.
-          const base = !local.walk?.keyframes?.length && server.walk?.keyframes?.length
-            ? { ...local, walk: server.walk, video: server.video }
-            : local;
-          const merged = withNewDamages({ ...base, vehicle: { ...base.vehicle, plate: agg.plate } }, agg.damages);
+          // The unsynced draft is reconciled with the server before it is pushed again: a
+          // re-analysis (another walk-around) replaced the pending proposals and the keyframes,
+          // so stale ids are dropped (never resurrected), server rows the draft lacks are added,
+          // the walk comes from the latest analysis, and id-less (not yet stored) damages stay.
+          const analysed = agg.reports?.ANALYSIS as Intake | undefined;
+          const merged = reconcile({ ...local, vehicle: { ...local.vehicle, plate: agg.plate } }, agg.damages, analysed);
           latest.current = merged;
           dispatch({ kind: "reset", intake: merged });
           void push(server, merged).then((ok) => ok && unsynced.clear(id));
@@ -427,12 +427,4 @@ function AddSheet({ initial, where, covered, onAdd, onCancel }: {
       <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>
   );
-}
-
-/** Saved review + AI proposals that arrived after it was saved (matched by server id). */
-function withNewDamages(saved: Intake, server: Intake["damages"]): Intake {
-  const known = new Set(saved.damages.map((d) => d.id).filter(Boolean));
-  let n = saved.damages.reduce((m, d) => Math.max(m, d.n), 0);
-  const fresh = server.filter((d) => d.id && !known.has(d.id)).map((d) => ({ ...d, n: ++n }));
-  return fresh.length ? { ...saved, damages: [...saved.damages, ...fresh] } : saved;
 }

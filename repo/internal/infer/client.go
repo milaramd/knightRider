@@ -17,10 +17,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/marcel/rodi-vision/internal/media"
@@ -29,10 +33,51 @@ import (
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
+	// Alt, when set, answers the capabilities in AltCaps (CapOCR, CapTread, CapDamage)
+	// instead of the worker. New wires it from RODI_HACK26_URL / RODI_HACK26_CAPS.
+	Alt     *Hack26
+	AltCaps map[string]bool
 }
 
+// Logged once per process, so an inherited RODI_HACK26_URL never acts silently.
+var altLogOnce, altTreadLogOnce sync.Once
+
 func New(baseURL string) *Client {
-	return &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	c := &Client{BaseURL: baseURL, HTTP: &http.Client{Timeout: 10 * time.Minute}}
+	c.Alt, c.AltCaps = Hack26FromEnv()
+	if c.Alt != nil {
+		caps := make([]string, 0, len(c.AltCaps))
+		for k := range c.AltCaps {
+			caps = append(caps, k)
+		}
+		sort.Strings(caps)
+		altLogOnce.Do(func() {
+			log.Printf("infer: hack-26 backend %s answers %s (RODI_HACK26_URL / RODI_HACK26_CAPS)", c.Alt.BaseURL, strings.Join(caps, ","))
+		})
+	}
+	return c
+}
+
+// useAlt: tread also needs the marker size, without it hack-26 returns no mm.
+func (c *Client) useAlt(capability string) bool {
+	if c == nil || c.Alt == nil || !c.AltCaps[capability] {
+		return false
+	}
+	if capability == CapTread && c.Alt.MarkerMM <= 0 {
+		altTreadLogOnce.Do(func() {
+			log.Printf("infer: hack-26 tread disabled, RODI_HACK26_MARKER_MM unset (no metric scale without it): tread stays on the worker")
+		})
+		return false
+	}
+	return true
+}
+
+// Backend names who answers a capability ("worker" or "hack26"), for cache keys.
+func (c *Client) Backend(capability string) string {
+	if c.useAlt(capability) {
+		return "hack26"
+	}
+	return "worker"
 }
 
 type Health struct {
@@ -188,18 +233,50 @@ func (c *Client) Health(ctx context.Context) (*Health, error) {
 }
 
 func (c *Client) OCRSidewall(ctx context.Context, images []media.Image) (*OCRResponse, error) {
+	if c.useAlt(CapOCR) {
+		return c.Alt.OCRSidewall(ctx, images)
+	}
 	var out OCRResponse
 	return &out, c.postFiles(ctx, "/ocr/sidewall", "images", images, nil, &out)
 }
 
 func (c *Client) TreadMeasure(ctx context.Context, images []media.Image, meta TreadMeta) (*TreadResponse, error) {
+	if c.useAlt(CapTread) {
+		return c.Alt.TreadMeasure(ctx, images, meta)
+	}
 	var out TreadResponse
 	return &out, c.postFiles(ctx, "/tread/measure", "images", images, meta, &out)
 }
 
 func (c *Client) DamageDetect(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
+	if c.useAlt(CapDamage) {
+		return c.altDamage(ctx, frames, meta)
+	}
 	var out DamageResponse
 	return &out, c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &out)
+}
+
+// altDamage takes the damage boxes from the alt backend and, when our worker is
+// reachable, the per-frame views and car-part masks from it: hack-26 has no part
+// locator, and those are what place a damage on the car diagram.
+func (c *Client) altDamage(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
+	out, err := c.Alt.DamageDetect(ctx, frames, meta)
+	if err != nil {
+		return nil, err
+	}
+	var native DamageResponse
+	if err := c.postFiles(ctx, "/damage/detect", "frames", frames, meta, &native); err != nil {
+		out.Warnings = append(out.Warnings, "views/parts unavailable (worker): "+err.Error())
+		return out, nil
+	}
+	for _, w := range native.Warnings {
+		out.Warnings = append(out.Warnings, "worker: "+w)
+	}
+	out.Views, out.Parts = native.Views, native.Parts
+	if p, ok := native.Models["parts"]; ok {
+		out.Models["parts"] = p
+	}
+	return out, nil
 }
 
 // VideoCues uploads a walk-around video and returns the worker's per-frame

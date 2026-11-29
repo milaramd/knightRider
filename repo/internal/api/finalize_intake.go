@@ -24,15 +24,22 @@ import (
 //
 // and freezes, next to the CUSTOMER report, an INTAKE version. Source of the
 // intake, first match wins:
-//  1. the reviewed intake in the body;
+//  1. the reviewed intake in the body (sent only when the device holds review
+//     edits it could not store), reconciled with the DB: a damage whose id is
+//     no longer stored (a re-analysis replaced the PENDING proposals) is
+//     dropped, stored damages the draft lacks are added (minus REJECTED),
+//     id-less damages (added by hand on the device, POST not yet stored) stay,
+//     and walk/video come from the latest raw analysis (report kind ANALYSIS)
+//     when there is one;
 //  2. the review stored in the DB: the damage rows (AI proposals as reviewed
 //     plus the receptionist's hand-added ones, minus REJECTED) and the
 //     single-take damage video, with walk/video from the raw walk-around
 //     analysis (report kind ANALYSIS). Used when the device holds no unsynced
 //     review, which is the normal case now that every edit is stored
 //     (damages.go). An analysis that found nothing gives a "sin daños" sheet;
-//  3. otherwise none: the latest stored INTAKE (if any) is returned unchanged
-//     and nothing new is saved. We never invent an empty "sin daños" sheet.
+//  3. otherwise (no damage, no damage video, no analysis) none: the latest
+//     stored INTAKE (if any) is returned unchanged and nothing new is saved.
+//     Without an analysis we never invent an empty "sin daños" sheet.
 //
 // The raw analysis is never served as the sheet: the routes below read INTAKE
 // only, which exists once finalize froze a reviewed intake.
@@ -101,7 +108,9 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 	}
 	switch {
 	case reviewed != nil:
-		fresh = reviewed
+		if fresh, err = reconcileReviewed(agg, reviewed); err != nil {
+			return nil, stored, err
+		}
 	case len(agg.Damages) > 0 || agg.DamageVideo != nil || agg.Reports["ANALYSIS"] != nil:
 		fresh = schema.NewIntake(agg.ID, "")
 		var analysis schema.Intake
@@ -135,6 +144,65 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 		fresh.OK = true
 	}
 	return fresh, stored, nil
+}
+
+// reconcileReviewed makes the DB the source of truth for every damage that
+// has a server id: a device draft saved before a re-analysis still carries the
+// deleted proposals (dead ids) and the previous video's walk, and must not
+// freeze them on the sheet. The draft's copy of a surviving row wins: the draft
+// is only sent when some of its edits failed to reach the server.
+func reconcileReviewed(agg *store.Aggregate, reviewed *schema.Intake) (*schema.Intake, error) {
+	out := *reviewed
+	rows := make(map[string]schema.Damage, len(agg.Damages))
+	order := make([]string, 0, len(agg.Damages))
+	for _, raw := range agg.Damages {
+		var d schema.Damage
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return nil, err
+		}
+		if d.ID != "" {
+			rows[d.ID] = d
+			order = append(order, d.ID)
+		}
+	}
+	seen := map[string]bool{}
+	out.Damages = make([]schema.Damage, 0, len(reviewed.Damages)+len(order))
+	for _, d := range reviewed.Damages {
+		if d.ID != "" {
+			if _, ok := rows[d.ID]; !ok || seen[d.ID] {
+				continue // deleted by a re-analysis (or listed twice): stale
+			}
+			seen[d.ID] = true
+		}
+		out.Damages = append(out.Damages, d)
+	}
+	for _, id := range order {
+		if d := rows[id]; !seen[id] && d.Status != schema.Rejected {
+			out.Damages = append(out.Damages, d)
+		}
+	}
+	dropLoneGroups(out.Damages)
+	var analysis schema.Intake
+	if b, ok := agg.Reports["ANALYSIS"]; ok && json.Unmarshal(b, &analysis) == nil {
+		out.Walk, out.Video = analysis.Walk, analysis.Video
+	}
+	return &out, nil
+}
+
+// dropLoneGroups clears a "same incident" group left with a single member
+// (its other damages were dropped as stale).
+func dropLoneGroups(ds []schema.Damage) {
+	n := map[string]int{}
+	for _, d := range ds {
+		if d.GroupID != nil {
+			n[*d.GroupID]++
+		}
+	}
+	for i := range ds {
+		if g := ds[i].GroupID; g != nil && n[*g] < 2 {
+			ds[i].GroupID = nil
+		}
+	}
 }
 
 // saveIntake renumbers + summarises (intake.Finalize), stores a new INTAKE
