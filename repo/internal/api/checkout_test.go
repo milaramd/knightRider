@@ -107,6 +107,30 @@ func TestCompareInspection(t *testing.T) {
 	if len(cs.saved[coID]) != 1 || cs.aggs[coID].Reports["COMPARE"] == nil {
 		t.Error("COMPARE not stored")
 	}
+
+	// The dent was proposed at check-in too and rejected there (not on the
+	// frozen sheet, only in the review rows): it stays new at check-out, with
+	// a hint pointing at the rejected proposal.
+	rejDent := dent
+	rejDent.ID, rejDent.Status = "c9", schema.Rejected
+	ciAgg := aggWith(ciID, "CHECKIN", nil, scratch, rejDent)
+	ciAgg.Reports["INTAKE"] = b
+	frozen := time.Now()
+	ciAgg.IntakeAt = &frozen
+	cs.aggs[ciID] = ciAgg
+	code, m = cmp(coID)
+	if code != 200 || len(m["new"].([]any)) != 1 || len(m["existing"].([]any)) != 1 || len(m["not_seen"].([]any)) != 0 {
+		t.Fatalf("rejected at check-in: %d %v, want 1 new / 1 existing / 0 not seen", code, m)
+	}
+	sim, _ := m["new"].([]any)[0].(map[string]any)["similar_rejected"].(map[string]any)
+	if sim == nil || sim["part"] != rejDent.Part || sim["type"] != string(rejDent.Type) {
+		t.Errorf("want the new dent to carry similar_rejected: %v", m["new"])
+	}
+	for _, it := range m["existing"].([]any) {
+		if _, ok := it.(map[string]any)["checkin_status"]; ok {
+			t.Errorf("existing must not carry checkin_status: %v", it)
+		}
+	}
 }
 
 // The check-in's frozen INTAKE is the record only while the stored review has

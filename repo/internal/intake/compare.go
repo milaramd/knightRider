@@ -30,16 +30,28 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	}
 	out := &schema.Compare{Schema: schema.CompareV1, OK: true, Checkin: ci.Element, Checkout: co.Element,
 		New: []schema.CompareItem{}, Existing: []schema.CompareItem{}, NotSeen: []schema.CompareItem{}}
-	live := func(in *schema.Intake) []schema.Damage {
-		var ds []schema.Damage
-		for _, d := range in.Damages {
-			if d.Status != schema.Rejected {
-				ds = append(ds, d)
-			}
+	// Proposals the receptionist rejected are not damage. Check-out ones are
+	// left out. Check-in ones never take part in the matching, so they can
+	// never move a check-out damage out of "new" (a rejected proposal means a
+	// human said nothing was there; the car may have got a real damage on
+	// that panel since). They are only a hint: a new item of the same part,
+	// side and type as a rejected check-in proposal carries similar_rejected,
+	// so the receptionist sees why it may be a false alarm. They are never
+	// listed in existing or not_seen.
+	var a, rej []schema.Damage
+	for _, d := range ci.Damages {
+		if d.Status == schema.Rejected {
+			rej = append(rej, d)
+		} else {
+			a = append(a, d)
 		}
-		return ds
 	}
-	a, b := live(ci), live(co)
+	var b []schema.Damage
+	for _, d := range co.Damages {
+		if d.Status != schema.Rejected {
+			b = append(b, d)
+		}
+	}
 	type pair struct {
 		i, j  int
 		score float64
@@ -52,9 +64,9 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 			}
 		}
 	}
-	sort.Slice(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
+	sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
 	usedA, usedB := map[int]bool{}, map[int]bool{}
-	for _, p := range pairs { // greedy one-to-one
+	for _, p := range pairs { // greedy one-to-one, best score first
 		if usedA[p.i] || usedB[p.j] {
 			continue
 		}
@@ -68,7 +80,8 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	for j, y := range b {
 		if !usedB[j] {
 			out.New = append(out.New, schema.CompareItem{CheckoutN: schema.Ptr(y.N), Part: y.Part, Side: y.Side,
-				Type: y.Type, CheckinFrame: viewFrame(ci, y), CheckoutFrame: framePath(co, y), Status: schema.Pending})
+				Type: y.Type, CheckinFrame: viewFrame(ci, y), CheckoutFrame: framePath(co, y), Status: schema.Pending,
+				SimilarRejected: similarRejected(z, rej, y)})
 		}
 	}
 	for i, x := range a {
@@ -82,10 +95,57 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 
 // match: same side (BOTH matches either flank) and either the same part or
 // diagram points closer than MaxDist (BUMPER_REAR corner vs QUARTER_REAR).
+// The score is in [0, 1]: the same type adds a small bonus, capped at 1.
 func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, bool) {
-	if !(x.Side == y.Side || x.Side == schema.Both || y.Side == schema.Both) {
+	if !sameSide(x, y) {
 		return 0, false
 	}
+	d, known := dist(z, x, y)
+	if !known {
+		d = 1.0
+	}
+	if x.Part == y.Part {
+		s := 1 - 0.5*math.Min(1, d/g.MaxDist)
+		if x.Type == y.Type {
+			s += 0.1
+		}
+		return math.Min(1, s), true
+	}
+	if d < g.MaxDist {
+		return 0.5 * (1 - d/g.MaxDist), true
+	}
+	return 0, false
+}
+
+// similarRejected returns the rejected check-in proposal that a new
+// check-out damage resembles: same part, same side and same type. The diagram
+// distance only breaks ties between several such proposals (unknown counts as
+// farthest). Nil when there is none.
+func similarRejected(z *schema.ZoneCatalog, rej []schema.Damage, y schema.Damage) *schema.SimilarRejected {
+	var best *schema.SimilarRejected
+	bd := math.Inf(1)
+	for _, x := range rej {
+		if x.Part != y.Part || x.Type != y.Type || !sameSide(x, y) {
+			continue
+		}
+		d, known := dist(z, x, y)
+		if !known {
+			d = math.MaxFloat64
+		}
+		if best == nil || d < bd {
+			best, bd = &schema.SimilarRejected{CheckinN: x.N, Part: x.Part, Type: x.Type}, d
+		}
+	}
+	return best
+}
+
+func sameSide(x, y schema.Damage) bool {
+	return x.Side == y.Side || x.Side == schema.Both || y.Side == schema.Both
+}
+
+// dist is the diagram distance between two damages, from their own diagram
+// point or else their part anchor; known is false when either is missing.
+func dist(z *schema.ZoneCatalog, x, y schema.Damage) (d float64, known bool) {
 	px, okx := z.Anchor(x.Part, x.Side)
 	py, oky := z.Anchor(y.Part, y.Side)
 	if x.Diagram != nil {
@@ -94,21 +154,10 @@ func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, 
 	if y.Diagram != nil {
 		py, oky = *y.Diagram, true
 	}
-	d := 1.0
-	if okx && oky {
-		d = math.Hypot(px.X-py.X, px.Y-py.Y)
+	if !okx || !oky {
+		return 0, false
 	}
-	if x.Part == y.Part {
-		s := 1 - 0.5*math.Min(1, d/g.MaxDist)
-		if x.Type == y.Type {
-			s += 0.1
-		}
-		return s, true
-	}
-	if d < g.MaxDist {
-		return 0.5 * (1 - d/g.MaxDist), true
-	}
-	return 0, false
+	return math.Hypot(px.X-py.X, px.Y-py.Y), true
 }
 
 func framePath(in *schema.Intake, d schema.Damage) *string {

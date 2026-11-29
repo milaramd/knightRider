@@ -172,7 +172,7 @@ GET   /blobs/{sha}.{ext}                 media
 |---|---|
 | `media.stored` | the stored media row (`id`, `kind`, `wheel_pos`, `sha256`, `ext`, …) |
 | `job.queued` | `{job_id, kind, media_id}` |
-| `job.progress` | `{job_id, kind, media_id, progress}` with `progress` 0..1; also `wheel_pos` and `kept: true` when a processed photo did not replace a stored (manual or better) result |
+| `job.progress` | `{job_id, kind, media_id, progress}` with `progress` 0..1; also `wheel_pos` and `kept: true` when a processed photo did not replace a stored (manual or better) result; the walk-around job adds `stage` (`cues`, `keyframes`, `proposals`, `saving`) as each analysis step starts |
 | `job.failed` | `{job_id, kind, media_id, error}`; emitted only when the job gives up for good, never for a superseded job |
 | `tyre.decoded` | `rodi.tyre.v1` + `wheel_pos`; from a job also `media_id`, `job_id`. Also emitted by manual `PUT …/tyres/{pos}` |
 | `tread.measured` | `rodi.tread.v1` + `wheel_pos`; from a job also `media_id`, `job_id`. Also emitted by manual `PUT …/tread/{pos}` |
@@ -257,7 +257,7 @@ All three are tested Friday night.
 | `report-input.v1.json` | L4 input | `vehicle`, `wheels{FL..RR: {inner_mm, center_mm, outer_mm} \| {mm} \| tread.v1, tyre?}` |
 | `report.v1.json` | L4 | `ref_date, vehicle, wheels{FL,FR,RL,RR: {inner/center/outer/min_mm, status, tread_source, wear_pattern, tyre{size, load_index, speed_symbol, dot, age}}}, axles{front,rear:{status, action, diff_mm}}, overall_status, recommendations[{code, priority, scope, text_es, text_ca, estimate}], summary_es` |
 | `intake.v1.json` | L5 | `side_convention, vehicle, video{file, duration_s, fps, width, height}, walk{direction, sectors[]}, damages[{n, part, side, position, zone_label_es, type, description_es, severity, confidence, status, source, t_start_s, t_end_s, evidence{frame_t_s, overview_path, crop_path, bbox}, diagram{x,y}, group_id}], no_damage_parts[], summary_es` |
-| `compare.v1.json` | L5 extra | `checkin, checkout, new[], existing[], not_seen[]` |
+| `compare.v1.json` | L5 extra | `checkin, checkout, new[], existing[], not_seen[]`; only real check-in damages are matched; proposals rejected at check-in never appear in `existing` or `not_seen` and never move a damage out of `new`. A `new` item of the same part, side and type as a rejected check-in proposal carries the optional `similar_rejected: {checkin_n, part, type}` (closest on the diagram if several), shown as "Parecido a una propuesta descartada en la entrada" |
 | `zones.json` | shared | 23 parts with `label_es` and top-view anchors per side, plus damage types |
 
 **Example L1** (also the first case of `testdata/l1/cases.json`): `205/55 R16 91V DOT XXXX XXXX 3423` decodes to:

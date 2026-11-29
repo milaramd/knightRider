@@ -6,6 +6,7 @@ import { Alert, Icon } from "../ui/glass";
 import { rememberKind, useLeaveGuard } from "../flow";
 import { SourcePrompt } from "../capture/SourcePrompt";
 import { useHideTabBar } from "../ui/scrollHide";
+import { useServerWait } from "../waits";
 
 /**
  * Step 4: one 360° walk-around video (L5).
@@ -14,6 +15,15 @@ import { useHideTabBar } from "../ui/scrollHide";
  * Target 720p, ~30–60 s (RODI samples: 464×832…1280×720, 27–75 s).
  */
 const BINS = 36;
+/** Server analysis stages (job.progress "stage", see intake.AnalyzeOptions.Progress), in order. */
+export const ANALYSIS_STEPS: Array<[string, string]> = [
+  ["cues", "Recorriendo el vídeo"],
+  ["keyframes", "Eligiendo fotogramas de cada lado"],
+  ["proposals", "Buscando daños"],
+  ["saving", "Guardando propuestas"],
+];
+/** Index of the current step; before any event the first one is running. */
+export const stageIndex = (stage: string | null) => Math.max(0, ANALYSIS_STEPS.findIndex(([k]) => k === stage));
 type Phase = "ready" | "recording" | "uploading" | "processing" | "error";
 
 function useCoverage(active: boolean) {
@@ -55,12 +65,14 @@ export function Walkaround() {
   const [rec, setRec] = useState<VideoRecording | null>(null);
   const [phase, setPhase] = useState<Phase>("ready");
   const [progress, setProgress] = useState(0);
-  const [jobPct, setJobPct] = useState<number | null>(null);
+  const [stage, setStage] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [camErr, setCamErr] = useState<string | null>(null);
   const [t0, setT0] = useState(0);
   const [now, setNow] = useState(0);
   const cov = useCoverage(phase === "recording");
+  // Uploading and analysing the video is server time: it does not count toward the < 3 min goal.
+  useServerWait(id, phase === "uploading" || phase === "processing");
   // Coming back with the arrows: a walk-around already uploaded is kept, not asked for again.
   const [hasVideo, setHasVideo] = useState(false);
   // A check-out records only this walk-around: once analysed it goes to the comparison with its check-in.
@@ -121,8 +133,8 @@ export function Walkaround() {
     return subscribe(id, {
       "job.progress": (d) => {
         if (!mine(d)) return;
-        const p = (d as { progress?: number }).progress;
-        if (typeof p === "number") setJobPct(Math.round(p * (p <= 1 ? 100 : 1)));
+        const st = (d as { stage?: string }).stage;
+        if (st) setStage(st);
       },
       "intake.ready": (d) => mine(d) && nav(after),
       "job.failed": (d) => {
@@ -161,7 +173,7 @@ export function Walkaround() {
     setProgress(0);
     try {
       jobId.current = (await api.uploadMedia(id, f, { kind: "WALKAROUND" }, setProgress)).job_id;
-      setJobPct(null);
+      setStage(null);
       setPhase("processing");
     } catch (e) {
       setErr((e as Error).message);
@@ -227,9 +239,20 @@ export function Walkaround() {
       )}
       {phase === "processing" && (
         <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
-          <div className="row between"><b>Buscando daños en el vídeo…</b>{jobPct != null && <span className="num muted">{jobPct} %</span>}</div>
-          <div className={`progress ${jobPct == null ? "progress--indeterminate" : ""}`}><span style={{ ["--val" as string]: jobPct ?? 0 }} /></div>
-          <p className="small muted mb-0">La IA solo propone: tú confirmas cada daño en la revisión.</p>
+          <b>Analizando el vídeo…</b>
+          {/* The analysis has a few long steps with no finer progress: name the step, never a frozen %. */}
+          <div className="progress progress--indeterminate"><span /></div>
+          <ol className="analysis-steps small" aria-label="Pasos del análisis">
+            {ANALYSIS_STEPS.map(([k, label], i) => {
+              const at = stageIndex(stage);
+              return (
+                <li key={k} className={i < at ? "is-done" : i === at ? "is-current" : ""} aria-current={i === at ? "step" : undefined}>
+                  {i < at ? <Icon name="check" /> : <span className="step-dot" />} {label}
+                </li>
+              );
+            })}
+          </ol>
+          <p className="small muted mb-0">Suele tardar 1–2 minutos. La IA solo propone: tú confirmas cada daño en la revisión.</p>
         </div>
       )}
 

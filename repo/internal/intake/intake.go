@@ -17,6 +17,22 @@ type AnalyzeOptions struct {
 	Plate    string
 	FramesTo string // directory for keyframes/crops (evidence paths)
 	UseCloud bool   // RODI_USE_CLOUD=1: hosted VLM allowed (declared in README)
+	// Progress, when set, is told each stage as it starts (StageCues,
+	// StageKeyframes, StageProposals) with the overall fraction done (0..1).
+	Progress func(stage string, done float64)
+}
+
+// Analysis stages reported through AnalyzeOptions.Progress.
+const (
+	StageCues      = "cues"      // decoding the video: motion and sharpness per sample
+	StageKeyframes = "keyframes" // picking and extracting the sharpest frame of each view
+	StageProposals = "proposals" // damage detectors on the frames
+)
+
+func (o AnalyzeOptions) report(stage string, done float64) {
+	if o.Progress != nil {
+		o.Progress(stage, done)
+	}
 }
 
 // Analyzer is L5 core. Every AI damage it returns MUST have Status=PENDING.

@@ -11,6 +11,7 @@ import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts"
 import { draft as reviewDraft } from "../l5/api";
 import { draftToSend } from "../l5/sync";
 import { deliverFingerprint } from "../fingerprint";
+import { useServerWait } from "../waits";
 
 /**
  * Step 6: freeze the customer report and hand it over.
@@ -50,6 +51,8 @@ export function Deliver() {
   // A check-out has no customer report (the server refuses it): it ends at the comparison.
   const [checkout, setCheckout] = useState(false);
   const hero = useLens<HTMLDivElement>();
+  // Generating the report is server time (not the receptionist's < 3 min).
+  useServerWait(id, !checkout && !error && (!report || !url || busy));
 
   const finalize = useCallback((fp?: string) => {
     setError(null);
@@ -147,6 +150,15 @@ export function Deliver() {
         <h2>Entregar al cliente</h2>
       </div>
 
+      {/* The QR comes first: it is what the customer scans, and must be fully on screen at 390×844
+          without scrolling and clear of the tab bar. The status summary follows it. */}
+      <div ref={hero} className="glass glass--lens card qr-card">
+        <div className="qr-box">
+          <QrCode text={url} size={220} />
+        </div>
+        <p className="small muted center mb-0">El cliente escanea con la cámara de su móvil</p>
+      </div>
+
       <div className={`headline glass card tone-${st.tone}`}>
         <span className={`tone-pill tone-pill--lg tone-${st.tone}`}>{st.label}</span>
         <div className="headline-text">{report.summary_es}</div>
@@ -159,13 +171,6 @@ export function Deliver() {
             ))}
           </ul>
         )}
-      </div>
-
-      <div ref={hero} className="glass glass--lens card qr-card">
-        <div className="qr-box">
-          <QrCode text={url} size={220} />
-        </div>
-        <p className="small muted center mb-0">El cliente escanea con la cámara de su móvil</p>
       </div>
 
       <div className="deliver-actions">

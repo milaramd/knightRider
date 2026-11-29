@@ -94,12 +94,11 @@
 @media (prefers-reduced-motion: reduce) { .sheet-modal { animation: none; } }
 
 /* Sticky action bar at the bottom of the review */
-.footer-acts { position: sticky; bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); z-index: 40;
-  display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl);
-  transition: bottom var(--dur-base) var(--ease-out); }
+/* Action bar at the end of the review / comparison, in the page flow: a floating (sticky) bar
+   wrapped to 2–3 rows on a phone and hid half the diagram and list, and sat on the tab bar.
+   main's bottom padding (rodi-glass.css) keeps it clear of the fixed tab bar. */
+.footer-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl); }
 .footer-acts .btn { flex: 1 1 auto; }
-/* While the fixed tab bar (≈70px, 12px off the bottom) is on screen, sit above it; drop down when it slides away */
-.app:has(> .app-tabbar:not(.is-hidden)) .footer-acts { bottom: calc(12px + 70px + var(--sp-3) + env(safe-area-inset-bottom)); }
 
 /* Processed videos index */
 .l5-videos .list-item .badge { flex: none; }

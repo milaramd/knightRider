@@ -9,6 +9,7 @@ import { VIEW_ES } from "../l5/types";
 import { zoneLabel } from "../l5/zonemap";
 import { Alert, GlassSelect, Icon } from "../ui/glass";
 import "../l5/l5.css";
+import { useServerWait } from "../waits";
 
 /** L5 extra: check-in vs check-out. Red = possible new damage (PENDING, a human decides),
  *  grey = already at check-in, dashed = in check-in but not seen at check-out (occlusion, not a repair).
@@ -77,6 +78,7 @@ function StoredCompare({ id }: { id: string }) {
     });
   }, [err?.code, id, load]);
   const waiting = err?.code === "NO_WALKAROUND" && walking && !failed;
+  useServerWait(id, busy || waiting);
 
   return (
     <section className="l5">
@@ -101,7 +103,7 @@ function StoredCompare({ id }: { id: string }) {
         </Link>
       )}
       {res && <CompareView res={res} pair={pair} />}
-      <div className="footer-acts glass glass--float">
+      <div className="footer-acts glass">
         {res && <Link className="btn btn--lg" to={`/i/${id}/revision`}>Revisar daños de salida</Link>}
         <button className={`btn btn--lg btn--plain ${busy ? "is-loading" : ""}`} disabled={busy} onClick={() => void load()}>Actualizar</button>
       </div>
@@ -153,6 +155,9 @@ function FileCompare() {
   );
 }
 
+/** match_score is 0..1; shown as a whole percentage, never above 100. */
+export const matchPct = (score: number) => Math.round(Math.min(1, Math.max(0, score)) * 100);
+
 /** The three lists plus the same sector of both videos side by side. */
 function CompareView({ res, pair }: { res: CompareT; pair: { ci: Intake; co: Intake } | null }) {
   const img = (p: string | null) => (p ? <img src={l5api.fileURL(p)} alt="" /> : <div className="muted">sin fotograma</div>);
@@ -166,7 +171,10 @@ function CompareView({ res, pair }: { res: CompareT; pair: { ci: Intake; co: Int
           <div className="cap">
             {cls === "new" && <span className="badge badge--danger">Nuevo</span>}
             {zoneLabel(it.part, it.side, "")} · entrada #{it.checkin_n ?? "—"} · salida #{it.checkout_n ?? "—"}
-            {it.match_score != null && ` · coincidencia ${Math.round(it.match_score * 100)} %`}
+            {it.match_score != null && ` · coincidencia ${matchPct(it.match_score)} %`}
+            {cls === "new" && it.similar_rejected && (
+              <div className="small muted">Parecido a una propuesta descartada en la entrada</div>
+            )}
           </div>
         </div>
       ))}

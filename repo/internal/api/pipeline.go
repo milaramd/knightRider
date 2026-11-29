@@ -249,10 +249,13 @@ func (s *Server) runWalkaround(ctx context.Context, j *jobs.Job, agg *store.Aggr
 		return map[string]any{"skipped": m.Kind}, nil
 	}
 	id := agg.ID
-	progress := func(p float64) {
-		s.emit(ctx, id, events.JobProgress, map[string]any{"job_id": j.ID, "kind": j.Kind, "media_id": m.ID, "progress": p})
+	// "stage" (cues / keyframes / proposals / saving) is an extra key: the
+	// screen names the step instead of showing a percentage frozen for a minute.
+	progress := func(stage string, p float64) {
+		s.emit(ctx, id, events.JobProgress, map[string]any{"job_id": j.ID, "kind": j.Kind, "media_id": m.ID,
+			"progress": math.Round(p*100) / 100, "stage": stage})
 	}
-	progress(0.05)
+	progress(intake.StageCues, 0.02)
 	out := s.Pipeline.L5Out
 	if out == "" {
 		out = l5Dir()
@@ -265,7 +268,7 @@ func (s *Server) runWalkaround(ctx context.Context, j *jobs.Job, agg *store.Aggr
 		video.Name = m.ID + "." + m.Ext
 	}
 	res, err := s.Pipeline.Intake.Analyze(ctx, video, intake.AnalyzeOptions{
-		Element: id, FramesTo: filepath.Join(out, id+"_frames"), UseCloud: s.Pipeline.UseCloud})
+		Element: id, FramesTo: filepath.Join(out, id+"_frames"), UseCloud: s.Pipeline.UseCloud, Progress: progress})
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +279,7 @@ func (s *Server) runWalkaround(ctx context.Context, j *jobs.Job, agg *store.Aggr
 		p := agg.Plate
 		res.Vehicle.Plate = &p
 	}
-	progress(0.9)
+	progress("saving", 0.9)
 
 	// Replace the previous AI proposals in one transaction; what the
 	// receptionist reviewed or added stays and is not proposed again.

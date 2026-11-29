@@ -121,10 +121,28 @@
   .flow-steps li.is-current { padding-right: 10px; }
   .app-navbar .side-legend .side-legend-text { display: none; }
 }
-@media (max-width: 380px) {
-  .flow-steps li.is-current .flow-label { display: none; }
-  .flow-steps li.is-current { padding-right: 3px; }
+/* Phones (360–430px): brand mark + arrows + 5 dots + timer + legend must fit in one row without
+   overlapping. Tighter bar margins and gaps, smaller dots; the current step's label goes below
+   ~414px (its name stays in the bar's aria-label and the dot's title). */
+@media (max-width: 430px) {
+  .app-navbar { margin-left: var(--sp-2); margin-right: var(--sp-2); padding: 0 var(--sp-2) 0 var(--sp-3); gap: var(--sp-2); }
+  .app-navbar .nav-actions { gap: 0; }
+  .app-navbar .side-legend { padding: 0 6px; }
+  .flowbar { gap: 4px; }
+  .flowbar .flow-arrow--prev, .flowbar .flow-arrow--next { margin: 0; }
+  .flow-steps { gap: 2px; padding: 2px; }
+  .flow-steps li { padding: 2px; }
+  .flow-dot { width: 20px; height: 20px; }
+  .flow-timer { padding: 0 7px; }
 }
+@media (max-width: 414px) {
+  .flow-steps li.is-current .flow-label { display: none; }
+  .flow-steps li.is-current { padding-right: 2px; }
+}
+/* Flow timer: while the screen waits on the server the clock still runs, but that time is not the
+   receptionist's (see waits.ts), so it is shown dimmed. */
+.flow-timer { flex: none; }
+.flow-timer.is-waiting { opacity: .6; }
 
 /* Computers only (wide + mouse): the top bar takes the same width as the content column
    (.app > main: max 44rem minus its --sp-4 side padding) so both edges line up.
@@ -243,6 +261,8 @@ dialog.sheet h3 { text-align: center; }
 .wheel-tile .btn .ok { color: var(--success); }
 .wheel-tile .tyre-size { font-size: var(--fs-xs); color: var(--text-secondary); min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wheel-tile .tyre-size.low-conf { color: var(--warning); }
+/* The DOT on its own line under size + load/speed, so the size is never cut by it. */
+.wheel-tile .tyre-dot { display: block; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) {
   .wheelmap { grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
   .wheelmap .car-top { display: none; }
@@ -511,3 +531,16 @@ button.list-item:disabled { opacity: .6; cursor: default; }
 .calib-tyres .list { padding: 0 var(--sp-2) var(--sp-2); }
 .calib-downloads code { font-size: .95em; }
 .home-calib { margin-top: var(--sp-2); color: var(--text-tertiary); }
+
+/* ===== Walk-around analysis: named steps under an indeterminate bar (no frozen %) ===== */
+.analysis-steps { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; color: var(--text-tertiary); }
+.analysis-steps li { display: flex; align-items: center; gap: var(--sp-2); }
+.analysis-steps li svg { width: 14px; height: 14px; color: var(--success); flex: none; }
+.analysis-steps .step-dot { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--separator); flex: none; }
+.analysis-steps li.is-done { color: var(--text-secondary); }
+.analysis-steps li.is-current { color: var(--text); font-weight: var(--fw-semibold); }
+.analysis-steps li.is-current .step-dot { background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), .6); }
+@media (prefers-reduced-motion: no-preference) {
+  .analysis-steps li.is-current .step-dot { animation: analysis-pulse 1.2s var(--ease-in-out) infinite alternate; }
+}
+@keyframes analysis-pulse { from { opacity: .4; } to { opacity: 1; } }

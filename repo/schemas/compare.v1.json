@@ -17,7 +17,17 @@
         "match_score": {"type": ["number", "null"]},
         "checkin_frame": {"type": ["string", "null"]},
         "checkout_frame": {"type": ["string", "null"]},
-        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"]}
+        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"]},
+        "similar_rejected": {
+          "type": "object",
+          "description": "Only on a 'new' item: it resembles a proposal rejected at check-in (same part, side and type). A hint that it may be a false alarm; the item stays new.",
+          "required": ["checkin_n", "part"],
+          "properties": {
+            "checkin_n": {"type": "integer"},
+            "part": {"type": "string"},
+            "type": {"type": "string"}
+          }
+        }
       }
     }
   },

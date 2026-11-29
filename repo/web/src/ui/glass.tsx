@@ -13,8 +13,24 @@ export function useLens<T extends HTMLElement>(): RefObject<T | null> {
   return ref;
 }
 
+const openToasts = new Map<() => void, number>(); // close -> shown at (ms)
+
+/** Transient message (library toast). It is dismissed when the screen changes (dismissToasts). */
 export function toast(message: string, opts?: LGToastOptions) {
-  window.LG?.toast(message, opts);
+  const close = window.LG?.toast(message, opts);
+  if (!close) return;
+  openToasts.set(close, Date.now());
+  setTimeout(() => openToasts.delete(close), (opts?.timeout ?? 3800) + 500);
+}
+
+/** Closes the toasts of the previous screen. One shown in the last `graceMs` stays: it was raised
+ *  for the navigation itself (e.g. "saved" then go back). */
+export function dismissToasts(graceMs = 0, now = Date.now()) {
+  for (const [close, at] of openToasts) {
+    if (now - at < graceMs) continue;
+    openToasts.delete(close);
+    close();
+  }
 }
 
 /** .segmented with the sliding thumb, controlled by React. */

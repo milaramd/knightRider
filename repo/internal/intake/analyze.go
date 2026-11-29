@@ -168,6 +168,7 @@ func (a *WalkAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOp
 	}
 	timings := map[string]int64{}
 	t0 := nowMS()
+	opt.report(StageCues, 0.05)
 	c, err := a.Cues.Cues(ctx, v.Path)
 	if err != nil {
 		return nil, err
@@ -195,6 +196,7 @@ func (a *WalkAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOp
 	}
 
 	// Keyframes: the sharpest 1–2 samples of every sector.
+	opt.report(StageKeyframes, 0.35)
 	t0 = nowMS()
 	per := a.PerSector
 	if per <= 0 {
@@ -221,7 +223,9 @@ func (a *WalkAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOp
 	pin := ProposeInput{Video: v, Element: opt.Element, FramesTo: opt.FramesTo, Cues: c, Track: tr,
 		Keyframes: in.Walk.Keyframes, DurationS: c.DurationS}
 	var ps []schema.Damage
-	for _, p := range a.Proposers {
+	for k, p := range a.Proposers {
+		// 0.45 → 0.85 shared between the detectors.
+		opt.report(StageProposals, 0.45+0.4*float64(k)/float64(len(a.Proposers)))
 		t0 = nowMS()
 		r, err := p.Propose(ctx, pin)
 		timings["propose_"+p.Name()] = nowMS() - t0
