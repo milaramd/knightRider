@@ -235,14 +235,7 @@ func (a *WalkAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOp
 		}
 		ps = append(ps, r.Damages...)
 	}
-	for _, d := range DedupProposals(ps, 3) {
-		if d.Confidence < a.MinConf {
-			continue
-		}
-		d.Status, d.Source = schema.Pending, "AI" // never auto-confirm
-		FillDerived(z, &d)
-		in.Damages = append(in.Damages, d)
-	}
+	in.Damages = append(in.Damages, FinishProposals(z, ps, a.MinConf)...)
 	Renumber(in)
 	for i := range in.Damages {
 		if in.Damages[i].ID == "" {
@@ -261,6 +254,21 @@ func (a *WalkAnalyzer) Analyze(ctx context.Context, v media.Video, opt AnalyzeOp
 		}
 	}
 	return in, nil
+}
+
+// FinishProposals merges the proposers' damages (DedupProposals), drops those
+// below minConf and marks the rest PENDING/AI with the derived zone fields.
+func FinishProposals(z *schema.ZoneCatalog, ps []schema.Damage, minConf float64) []schema.Damage {
+	var out []schema.Damage
+	for _, d := range DedupProposals(ps, 3) {
+		if d.Confidence < minConf {
+			continue
+		}
+		d.Status, d.Source = schema.Pending, "AI" // never auto-confirm
+		FillDerived(z, &d)
+		out = append(out, d)
+	}
+	return out
 }
 
 type timingKV struct {
