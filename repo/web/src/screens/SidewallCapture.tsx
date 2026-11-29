@@ -48,6 +48,11 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const [pending, setPending] = useState<CapturedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TyreResult | null>(null);
+  // Media id of the latest uploaded photo: until its read arrives, an earlier (partial) read is not
+  // the result. A ref too, so the SSE handlers see it without re-subscribing.
+  const waitMedia = useRef<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState(() => getDraft(id)?.wheels[pos as WheelPos]?.tyreCode ?? "");
   // Camera only opens once the receptionist picks it in the source prompt.
   const [camera, setCamera] = useState(false);
@@ -92,21 +97,42 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     if ((getDraft(id)?.wheels[pos as WheelPos]?.tyreCode ?? "") !== manual) patchWheel(id, pos as WheelPos, { tyreCode: manual || undefined });
   }, [id, pos, manual]);
 
-  useEffect(
-    () =>
-      subscribe(id, {
-        "tyre.decoded": (d) => {
-          const r = d as TyreResult & { wheel_pos?: WheelPos };
-          if (r.wheel_pos === pos) setResult(r);
-        },
-      }),
-    [id, pos],
-  );
+  useEffect(() => {
+    const done = () => {
+      waitMedia.current = null;
+      setWaiting(false);
+    };
+    return subscribe(id, {
+      "tyre.decoded": (d) => {
+        const r = d as TyreResult & { wheel_pos?: WheelPos; media_id?: string };
+        if (r.wheel_pos !== pos) return;
+        if (waitMedia.current && r.media_id !== waitMedia.current) return; // read of an older photo
+        done();
+        setResult(r);
+      },
+      // Photo read, but the stored result stays (typed by hand, or a better earlier read).
+      "job.progress": (d) => {
+        const p = d as { media_id?: string; kept?: boolean };
+        if (!p.kept || !waitMedia.current || p.media_id !== waitMedia.current) return;
+        done();
+        api.getInspection(id).then((a) => setResult(a.tyres[pos as WheelPos] ?? null), () => {});
+      },
+      "job.failed": (d) => {
+        if (!waitMedia.current || (d as { media_id?: string }).media_id !== waitMedia.current) return;
+        done();
+        setFailed(true);
+        setWarn("No se pudo leer el flanco. Escribe el código a mano.");
+      },
+    });
+  }, [id, pos]);
 
   async function upload(f: CapturedFile) {
     setBusy(true);
     try {
-      await api.uploadMedia(id, f, { kind: "SIDEWALL", wheel_pos: pos as WheelPos });
+      const up = await api.uploadMedia(id, f, { kind: "SIDEWALL", wheel_pos: pos as WheelPos });
+      waitMedia.current = up.media.id;
+      setWaiting(true);
+      setFailed(false);
       setPending(null);
       setWarn(null);
       setShot((s) => s + 1);
@@ -145,15 +171,17 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     await gateAndUpload(f);
   }
 
+  /** Stored as MANUAL; groups not typed (e.g. the DOT) keep the photo's read. Unreadable text: 422, shown. */
   async function saveManual() {
-    const r = await api.decodeTyre(manual);
-    setResult({ ...r, source: "manual" });
-    // PUT /inspections/{id}/tyres/{pos} persists it (source CORRECTED/MANUAL) once implemented.
-    await fetch(`/api/v1/inspections/${id}/tyres/${pos}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: manual, source: "MANUAL" }),
-    }).catch(() => undefined);
+    setWarn(null);
+    try {
+      const r = await api.putTyre(id, pos as WheelPos, manual);
+      waitMedia.current = null;
+      setWaiting(false);
+      setResult(r);
+    } catch (e) {
+      setWarn((e as Error).message);
+    }
   }
 
   const fc = result?.fields_confidence ?? {};
@@ -242,13 +270,13 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
         </>
       ) : (
         <>
-          {!result && (
+          {(waiting || (!result && !failed)) && (
             <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
               <b>Leyendo el flanco…</b>
               <div className="progress progress--indeterminate"><span /></div>
             </div>
           )}
-          {result && (
+          {result && !waiting && (
             <ul className="list glass card card--sm sidewall-result">
               {rows.map((r) => (
                 <li key={r.k} className={`list-item ${low(r.k) ? "is-low" : ""}`}>
@@ -293,7 +321,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
           <button className="btn btn--filled btn--xl btn--block" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>
             <Icon name="check" /> Correcto
           </button>
-          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setShot(0); setCamera(false); }}>
+          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setFailed(false); setShot(0); setCamera(false); }}>
             Repetir fotos
           </button>
         </>

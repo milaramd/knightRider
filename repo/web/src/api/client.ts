@@ -23,6 +23,13 @@ async function json<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** PUT tyres answered 422: the typed text holds no tyre code. */
+export class UnreadableTyreCode extends Error {
+  constructor() {
+    super("No se reconoce el código. Escribe, por ejemplo, 205/55 R16 91V DOT 3423.");
+  }
+}
+
 export const api = {
   createInspection: (plate: string, kind: "CHECKIN" | "CHECKOUT" = "CHECKIN", checkin_id?: string) =>
     fetch(`${BASE}/inspections`, {
@@ -59,6 +66,18 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     }).then(json<TyreResult>),
+
+  /** Manual/corrected tyre code for one wheel. Missing groups (e.g. the DOT) are kept from the
+   *  stored read; unreadable text is rejected (HTTP 422, nothing stored). */
+  putTyre: async (id: string, pos: WheelPos, text: string, source: "MANUAL" | "CORRECTED" = "MANUAL") => {
+    const res = await fetch(`${BASE}/inspections/${id}/tyres/${pos}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, source }),
+    });
+    if (res.status === 422) throw new UnreadableTyreCode();
+    return json<TyreResult & { wheel_pos: WheelPos }>(res);
+  },
 
   /** L4: customer page data. Token = 26-char base32 (or demo-<name> with RODI_DEMO_DIR). */
   getPublicReport: (token: string) =>

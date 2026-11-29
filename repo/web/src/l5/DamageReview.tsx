@@ -21,7 +21,9 @@ import "./l5.css";
  *    a "Foto" button on each such row fixes it in place.
  *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
  *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
- *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB; damage routes pending). */
+ *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB: AI proposals from the
+ *  walk-around job, status/merge PATCHed per damage; added damages stay in the device draft and
+ *  reach the server with the reviewed intake at finalize). */
 export function DamageReview() {
   const { element, id } = useParams();
   const [state, dispatch] = useReducer(
@@ -57,13 +59,18 @@ export function DamageReview() {
       const saved = draft.load(id);
       api.getInspection(id).then(
         (agg) => {
-          // The walk-around analysis stores its full intake (keyframes, sectors, direction);
+          // The walk-around job stores its raw analysis (keyframes, sectors, direction) as ANALYSIS;
           // its damages are replaced by the server rows, which carry the ids the PATCH needs.
-          const analysed = agg.reports?.INTAKE as Intake | undefined;
+          const analysed = agg.reports?.ANALYSIS as Intake | undefined;
+          // A draft saved before the analysis finished has no keyframes: take walk/video from the
+          // analysis, keep the draft's damages.
+          const base = saved && analysed && !saved.walk?.keyframes?.length
+            ? { ...saved, walk: analysed.walk, video: analysed.video }
+            : saved;
           dispatch({
             kind: "reset",
-            intake: saved
-              ? withNewDamages({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages)
+            intake: base
+              ? withNewDamages({ ...base, vehicle: { ...base.vehicle, plate: agg.plate } }, agg.damages)
               : analysed
               ? { ...analysed, element: id, vehicle: { ...analysed.vehicle, plate: agg.plate }, damages: agg.damages }
               : {
@@ -100,7 +107,8 @@ export function DamageReview() {
 
   const act = (a: Action) => {
     dispatch(a);
-    // DB-backed inspections: best effort; the PATCH/POST damage routes are 501 until the store implements them.
+    // DB-backed inspections: status and merge are PATCHed (best effort; the device draft stays the source
+    // of truth if it fails). Added damages have no server route yet (POST is 501): they travel in the draft.
     if (id && (a.kind === "status" || a.kind === "merge")) {
       const d = state.damages.find((x) => x.n === (a.kind === "status" ? a.n : a.src));
       if (d?.id) {

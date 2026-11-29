@@ -1,5 +1,7 @@
 // rodi-api: single Go process = REST API + SSE + SPA + blob store + in-process
 // job runners. Python inference is a separate stateless HTTP worker.
+// Run one instance per database: at start it requeues every job left
+// 'running' (it assumes no other process is running them).
 //
 // Env:
 //
@@ -92,8 +94,15 @@ func main() {
 		// Light = L2/L3 photos, heavy = L5 walk-around video, so a video never delays the tyres.
 		srv.Pipeline = newPipeline(log, srv.Decoder)
 		light, heavy := srv.JobHandlers()
-		cpu := &jobs.Runner{Q: q, Name: "cpu-1", Log: log, Handlers: light}
-		gpu := &jobs.Runner{Q: q, Name: "gpu-1", Log: log, Handlers: heavy}
+		// Single-instance assumption: this process is the only job runner, so a
+		// job still 'running' at start was interrupted by a crash or restart.
+		if n, err := q.RequeueRunning(ctx); err != nil {
+			log.Error("requeue running jobs", "err", err)
+		} else if n > 0 {
+			log.Warn("requeued jobs interrupted by a restart", "n", n)
+		}
+		cpu := &jobs.Runner{Q: q, Name: "cpu-1", Log: log, Handlers: light, Timeout: 3 * time.Minute}
+		gpu := &jobs.Runner{Q: q, Name: "gpu-1", Log: log, Handlers: heavy, Timeout: 10 * time.Minute}
 		for _, r := range []*jobs.Runner{cpu, gpu} {
 			if len(r.Handlers) > 0 {
 				go func(r *jobs.Runner) { _ = r.Run(ctx) }(r)

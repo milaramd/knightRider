@@ -125,6 +125,10 @@ func NewSidewallReaderWith(ocr OCRClient, p vlm.Provider, dec Decoder, cfg Sidew
 	return &sidewallReader{ocr: ocr, vlm: p, dec: dec, ageMode: am, cfg: cfg}
 }
 
+// ErrNoReader is the Error of a result read by nothing at all (OCR worker
+// unreachable and no VLM): an outage, not an unreadable tyre.
+const ErrNoReader = "no reader available (OCR worker down and no VLM)"
+
 func (r *sidewallReader) Read(ctx context.Context, element string, images []media.Image, ref time.Time) (*schema.TyreResult, error) {
 	if len(images) == 0 {
 		res := schema.NewTyreResult(2, element, "ocr")
@@ -172,7 +176,7 @@ func (r *sidewallReader) Read(ctx context.Context, element string, images []medi
 	}
 	sort.Strings(res.Warnings)
 	if !res.OK && !ocrOK && vr == nil {
-		res.Error = "no reader available (OCR worker down and no VLM)"
+		res.Error = ErrNoReader
 	}
 	return res, nil
 }

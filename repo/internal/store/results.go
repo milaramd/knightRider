@@ -14,14 +14,16 @@ import (
 	"github.com/marcel/rodi-vision/internal/schema"
 )
 
-// UpsertTyre stores the L1/L2 result for one wheel. An AUTO result never
-// overwrites a MANUAL or CORRECTED one (the receptionist's entry wins).
-func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error {
+// UpsertTyre stores the L1/L2 result for one wheel and reports whether the
+// row was written. An AUTO result never overwrites a MANUAL or CORRECTED one
+// (the receptionist's entry wins), and a failed AUTO read (ok=false) never
+// overwrites a successful one: it is stored only when nothing better exists.
+func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) (bool, error) {
 	b, err := json.Marshal(r)
 	if err != nil {
-		return err
+		return false, err
 	}
-	_, err = s.Pool.Exec(ctx, `
+	tag, err := s.Pool.Exec(ctx, `
 		INSERT INTO tyres (inspection_id, wheel_pos, raw_text, width_mm, aspect_pct, rim_in, load_index,
 		                   speed_symbol, dot_week, dot_year, confidence, source, result, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
@@ -30,24 +32,31 @@ func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.Whe
 		  rim_in=EXCLUDED.rim_in, load_index=EXCLUDED.load_index, speed_symbol=EXCLUDED.speed_symbol,
 		  dot_week=EXCLUDED.dot_week, dot_year=EXCLUDED.dot_year, confidence=EXCLUDED.confidence,
 		  source=EXCLUDED.source, result=EXCLUDED.result, updated_at=now()
-		WHERE tyres.source = 'AUTO' OR EXCLUDED.source <> 'AUTO'`,
+		WHERE EXCLUDED.source <> 'AUTO'
+		   OR (tyres.source = 'AUTO' AND (coalesce((EXCLUDED.result->>'ok')::boolean, false)
+		                                  OR NOT coalesce((tyres.result->>'ok')::boolean, false)))`,
 		inspectionID, string(pos), r.RawText, r.WidthMM, r.AspectPct, r.RimIn, r.LoadIndex,
 		r.SpeedSymbol, r.DOTWeek, r.DOTYear, r.Confidence, source, b)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
-// UpsertTread stores the L3 result for one wheel, with the same AUTO rule.
-func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error {
+// UpsertTread stores the L3 result for one wheel with the same rules as
+// UpsertTyre; a reading counts as successful when ok and at least one zone
+// has a depth.
+func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) (bool, error) {
 	b, err := json.Marshal(r)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var status *string
 	if r.Status != nil && *r.Status != schema.Unknown {
 		v := string(*r.Status)
 		status = &v
 	}
-	_, err = s.Pool.Exec(ctx, `
+	tag, err := s.Pool.Exec(ctx, `
 		INSERT INTO tread_readings (inspection_id, wheel_pos, inner_mm, center_mm, outer_mm, min_mm,
 		                            status, method, confidence, source, result, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, now())
@@ -55,10 +64,18 @@ func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.Wh
 		  inner_mm=EXCLUDED.inner_mm, center_mm=EXCLUDED.center_mm, outer_mm=EXCLUDED.outer_mm,
 		  min_mm=EXCLUDED.min_mm, status=EXCLUDED.status, method=EXCLUDED.method,
 		  confidence=EXCLUDED.confidence, source=EXCLUDED.source, result=EXCLUDED.result, updated_at=now()
-		WHERE tread_readings.source = 'AUTO' OR EXCLUDED.source <> 'AUTO'`,
+		WHERE EXCLUDED.source <> 'AUTO'
+		   OR (tread_readings.source = 'AUTO' AND (
+		        (coalesce((EXCLUDED.result->>'ok')::boolean, false)
+		         AND coalesce(EXCLUDED.inner_mm, EXCLUDED.center_mm, EXCLUDED.outer_mm) IS NOT NULL)
+		     OR NOT (coalesce((tread_readings.result->>'ok')::boolean, false)
+		         AND coalesce(tread_readings.inner_mm, tread_readings.center_mm, tread_readings.outer_mm) IS NOT NULL)))`,
 		inspectionID, string(pos), mm1(r.InnerMM), mm1(r.CenterMM), mm1(r.OuterMM), mm1(r.MinMM),
 		status, r.Method, r.Confidence, source, b)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // mm1 rounds to the numeric(3,1) columns (the full value stays in result).
@@ -72,6 +89,47 @@ func mm1(v *float64) *float64 {
 
 // AddDamage appends one damage with the next sheet number and returns its id.
 func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
+	tx, err := s.lockDamages(ctx, inspectionID)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	id, err := insertDamage(ctx, tx, inspectionID, d)
+	if err != nil {
+		return "", err
+	}
+	return id, tx.Commit(ctx)
+}
+
+// lockDamages opens a transaction holding the inspection's damage-number lock.
+func (s *PG) lockDamages(ctx context.Context, inspectionID string) (pgx.Tx, error) {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, inspectionID+"/damages"); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, err
+	}
+	return tx, nil
+}
+
+// damageKey is the column values a damage is stored with (defaults applied).
+func damageKey(d schema.Damage) (part, side, typ string) {
+	part, side, typ = d.Part, string(d.Side), string(d.Type)
+	if part == "" {
+		part = "OTHER"
+	}
+	if side == "" {
+		side = string(schema.Center)
+	}
+	if typ == "" {
+		typ = string(schema.Other)
+	}
+	return part, side, typ
+}
+
+func insertDamage(ctx context.Context, tx pgx.Tx, inspectionID string, d schema.Damage) (string, error) {
 	var ev []byte
 	var bbox []byte
 	if d.Evidence != nil {
@@ -84,32 +142,16 @@ func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage
 	if d.Diagram != nil {
 		dx, dy = &d.Diagram.X, &d.Diagram.Y
 	}
-	part, side, typ, status, src := d.Part, string(d.Side), string(d.Type), string(d.Status), d.Source
-	if part == "" {
-		part = "OTHER"
-	}
-	if side == "" {
-		side = string(schema.Center)
-	}
-	if typ == "" {
-		typ = string(schema.Other)
-	}
+	part, side, typ := damageKey(d)
+	status, src := string(d.Status), d.Source
 	if status == "" {
 		status = string(schema.Pending)
 	}
 	if src == "" {
 		src = "AI"
 	}
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, inspectionID+"/damages"); err != nil {
-		return "", err
-	}
 	var id string
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		INSERT INTO damages (inspection_id, seq, part, side, position, type, description_es, severity,
 		                     confidence, status, source, t_start_ms, t_end_ms, bbox, diag_x, diag_y,
 		                     group_id, evidence, zone_label_es, updated_by)
@@ -118,17 +160,78 @@ func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage
 		RETURNING id::text`,
 		inspectionID, part, side, d.Position, typ, d.DescriptionES, d.Severity, d.Confidence, status, src,
 		ms(d.TStartS), ms(d.TEndS), nullJSON(bbox), dx, dy, d.GroupID, nullJSON(ev), d.ZoneLabelES).Scan(&id)
-	if err != nil {
-		return "", err
-	}
-	return id, tx.Commit(ctx)
+	return id, err
 }
 
-// DeleteAIDamages drops the PENDING AI proposals of an inspection, so a new
-// walk-around analysis replaces them; reviewed and hand-added damages stay.
-func (s *PG) DeleteAIDamages(ctx context.Context, inspectionID string) error {
-	_, err := s.Pool.Exec(ctx, `DELETE FROM damages WHERE inspection_id=$1 AND source='AI' AND status='PENDING'`, inspectionID)
-	return err
+// sameIncidentMS: a new AI detection within this many ms of a kept damage on
+// the same part, side and type is the same damage seen again.
+const sameIncidentMS = 2000
+
+// ReplaceAIDamages swaps the inspection's PENDING AI proposals for a new
+// walk-around analysis in one transaction. Damages the receptionist already
+// reviewed (CONFIRMED/REJECTED) or added stay, and a new detection matching
+// one of them (same part+side+type, time overlapping within 2 s) is not
+// inserted again, so a re-analysis neither duplicates nor revives them.
+// The returned ids line up with ds; "" marks a skipped detection.
+func (s *PG) ReplaceAIDamages(ctx context.Context, inspectionID string, ds []schema.Damage) ([]string, error) {
+	tx, err := s.lockDamages(ctx, inspectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM damages WHERE inspection_id=$1 AND source='AI' AND status='PENDING'`, inspectionID); err != nil {
+		return nil, err
+	}
+	type kept struct {
+		part, side, typ string
+		t0, t1          int
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT part, side, type, coalesce(t_start_ms, 0), coalesce(t_end_ms, t_start_ms, 0)
+		FROM damages WHERE inspection_id=$1`, inspectionID)
+	if err != nil {
+		return nil, err
+	}
+	keep, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (kept, error) {
+		var k kept
+		err := r.Scan(&k.part, &k.side, &k.typ, &k.t0, &k.t1)
+		return k, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(ds))
+next:
+	for i, d := range ds {
+		part, side, typ := damageKey(d)
+		t0 := int(math.Round(d.TStartS * 1000))
+		t1 := max(t0, int(math.Round(d.TEndS*1000)))
+		for _, k := range keep {
+			if k.part == part && k.side == side && k.typ == typ &&
+				t0-sameIncidentMS <= max(k.t0, k.t1) && k.t0 <= t1+sameIncidentMS {
+				continue next
+			}
+		}
+		if ids[i], err = insertDamage(ctx, tx, inspectionID, d); err != nil {
+			return nil, err
+		}
+	}
+	return ids, tx.Commit(ctx)
+}
+
+// HasNewerJob reports whether a later job of the same kind for the same
+// inspection and wheel (wheelPos nil = no wheel, e.g. the walk-around) is
+// queued, running or done: that job reads the newer photos, so this one is
+// superseded.
+func (s *PG) HasNewerJob(ctx context.Context, inspectionID, kind string, jobID int64, wheelPos *string) (bool, error) {
+	var ok bool
+	err := s.Pool.QueryRow(ctx, `
+		SELECT EXISTS (
+		  SELECT 1 FROM jobs n LEFT JOIN media m ON m.id::text = n.payload->>'media_id'
+		  WHERE n.inspection_id=$1 AND n.kind=$2 AND n.id > $3 AND n.state <> 'failed'
+		    AND m.wheel_pos IS NOT DISTINCT FROM $4)`,
+		inspectionID, kind, jobID, wheelPos).Scan(&ok)
+	return ok, err
 }
 
 // PatchDamage applies a review edit. merge_into marks the damage REJECTED and

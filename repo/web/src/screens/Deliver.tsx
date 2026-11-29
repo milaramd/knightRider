@@ -7,6 +7,7 @@ import { PRIORITY, STATUS } from "../report/copy";
 import { Alert, Icon, toast, useLens } from "../ui/glass";
 import "../report/report.css";
 import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts";
+import { draft as reviewDraft } from "../l5/api";
 
 /**
  * Step 6: freeze the customer report and hand it over.
@@ -14,6 +15,8 @@ import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts"
  * /i/demo-<name>/entregar works without a DB when the API runs with RODI_DEMO_DIR.
  * Finalize runs once per inspection on this device (each call creates a new report version);
  * reloads re-read the frozen report by its public token. "Regenerar" forces a new version.
+ * The damage review kept on this device (l5 draft) is sent along, so the frozen intake sheet is the
+ * reviewed one, not the raw server rows.
  * TODO(L5): intake sheet PDF link next to the customer report.
  */
 type Frozen = FrozenReport;
@@ -48,7 +51,7 @@ export function Deliver() {
     setError(null);
     setBusy(true);
     const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint, () => undefined);
-    Promise.all([api.finalize(id), fpNow])
+    Promise.all([api.finalize(id, reviewDraft.load(id) ?? undefined), fpNow])
       .then(([f, fp]) => {
         setReport(f.report);
         setUrl(f.public_url);

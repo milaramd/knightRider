@@ -63,6 +63,9 @@ export function Walkaround() {
   const cov = useCoverage(phase === "recording");
   // Coming back with the arrows: a walk-around already uploaded is kept, not asked for again.
   const [hasVideo, setHasVideo] = useState(false);
+  // The SSE stream replays the inspection's whole history (older videos, tyre jobs):
+  // only events of the job this upload queued count.
+  const jobId = useRef<number | null>(null);
   useEffect(() => {
     let live = true;
     api.getInspection(id).then((a) => live && setHasVideo(a.media.some((m) => m.kind === "WALKAROUND")), () => {});
@@ -106,13 +109,16 @@ export function Walkaround() {
   // After upload: follow the job until the intake (damage proposals) is ready.
   useEffect(() => {
     if (phase !== "processing") return;
+    const mine = (d: unknown) => jobId.current != null && (d as { job_id?: number }).job_id === jobId.current;
     return subscribe(id, {
       "job.progress": (d) => {
+        if (!mine(d)) return;
         const p = (d as { progress?: number }).progress;
         if (typeof p === "number") setJobPct(Math.round(p * (p <= 1 ? 100 : 1)));
       },
-      "intake.ready": () => nav(`/i/${id}/revision`),
+      "intake.ready": (d) => mine(d) && nav(`/i/${id}/revision`),
       "job.failed": (d) => {
+        if (!mine(d)) return;
         setErr((d as { error?: string }).error ?? "El análisis del vídeo ha fallado.");
         setPhase("error");
       },
@@ -146,7 +152,8 @@ export function Walkaround() {
     setPhase("uploading");
     setProgress(0);
     try {
-      await api.uploadMedia(id, f, { kind: "WALKAROUND" }, setProgress);
+      jobId.current = (await api.uploadMedia(id, f, { kind: "WALKAROUND" }, setProgress)).job_id;
+      setJobPct(null);
       setPhase("processing");
     } catch (e) {
       setErr((e as Error).message);

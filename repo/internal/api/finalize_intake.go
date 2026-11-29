@@ -25,10 +25,13 @@ import (
 // and freezes, next to the CUSTOMER report, an INTAKE version. Source of the
 // intake, first match wins:
 //  1. the reviewed intake in the body;
-//  2. damages stored in the DB (agg.Damages; empty until the L5 DB wiring
-//     lands, see docs/04-integration/INTEGRATION.md);
+//  2. damages stored in the DB (agg.Damages minus REJECTED), with walk/video
+//     from the raw walk-around analysis (report kind ANALYSIS);
 //  3. otherwise none: the latest stored INTAKE (if any) is returned unchanged
 //     and nothing new is saved. We never invent an empty "sin daños" sheet.
+//
+// The raw analysis is never served as the sheet: the routes below read INTAKE
+// only, which exists once finalize froze a reviewed intake.
 //
 // Staff routes (not public; the customer link only shows the tyre report):
 //
@@ -97,7 +100,10 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 		fresh = reviewed
 	case len(agg.Damages) > 0:
 		fresh = schema.NewIntake(agg.ID, "")
-		if stored != nil { // keep walk/video from the last analysis
+		var analysis schema.Intake
+		if b, ok := agg.Reports["ANALYSIS"]; ok && json.Unmarshal(b, &analysis) == nil {
+			fresh = &analysis // keep walk/video from the last analysis
+		} else if stored != nil {
 			cp := *stored
 			fresh = &cp
 		}
@@ -106,6 +112,9 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 			var d schema.Damage
 			if err := json.Unmarshal(raw, &d); err != nil {
 				return nil, stored, err
+			}
+			if d.Status == schema.Rejected { // discarded in the review: not on the sheet
+				continue
 			}
 			fresh.Damages = append(fresh.Damages, d)
 		}
