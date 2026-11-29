@@ -38,7 +38,17 @@ export class WebCapture implements CaptureProvider {
     });
     video.srcObject = stream;
     video.playsInline = true;
-    await video.play();
+    try {
+      await video.play();
+    } catch (e) {
+      // AbortError: a newer startPreview set another srcObject on this <video> (React StrictMode
+      // double mount, quick re-entry). Not a camera failure: return the handle so the caller's
+      // cleanup still stops this stream.
+      if ((e as DOMException).name !== "AbortError") {
+        stream.getTracks().forEach((t) => t.stop());
+        throw e;
+      }
+    }
     const track = stream.getVideoTracks()[0];
     return {
       stream,

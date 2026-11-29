@@ -21,7 +21,7 @@ export function ZoneBars({ wheel }: { wheel: WheelReport }) {
   const single = wheel.inner_mm == null && wheel.outer_mm == null && wheel.center_mm != null;
 
   return (
-    <svg className="zones" viewBox="0 0 316 172" role="img" aria-label={zones.map((z) => `${z.label} ${mm(z.v)}`).join(", ")}>
+    <svg className="zones" viewBox="0 0 316 190" role="img" aria-label={zones.map((z) => `${z.label} ${mm(z.v)} (${STATUS[classify(z.v)].label})`).join(", ")}>
       {[
         { v: 4, t: "4" },
         { v: 3, t: "3" },
@@ -56,6 +56,12 @@ export function ZoneBars({ wheel }: { wheel: WheelReport }) {
             <text x={x + 30} y={TOP + H + 18} textAnchor="middle" className="bar-label">
               {single && z.key === "center" ? "Medida única" : z.label}
             </text>
+            {/* Tone always carries its text label (never colour alone). */}
+            {!skip && z.v != null && (
+              <text x={x + 30} y={TOP + H + 34} textAnchor="middle" className={`bar-status tone-${STATUS[st].tone}`}>
+                {STATUS[st].label}
+              </text>
+            )}
           </g>
         );
       })}

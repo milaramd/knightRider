@@ -152,7 +152,7 @@ export function Walkaround() {
         {phase === "recording" && cov.supported !== false && (
           <div className="coverage ring-wrap" aria-label={`Vuelta cubierta: ${cov.pct} %`}>
             <div className="ring" style={{ ["--val" as string]: cov.pct, ["--ring-color" as string]: full ? "var(--success)" : "var(--accent)" }} />
-            <span className="ring-label" style={{ color: "#fff" }}>{cov.pct}%</span>
+            <span className="ring-label">{cov.pct}%</span>
           </div>
         )}
         <div className="capture-controls">

@@ -5,7 +5,7 @@ import type { PublicReport, Recommendation, Report, TreadStatus, WheelPos } from
 import { CarDiagram } from "../report/CarDiagram";
 import { ZoneBars } from "../report/ZoneBars";
 import { MEANING, mm, PRIORITY, sourceLabel, STATUS, WEAR, WHEEL_NAME } from "../report/copy";
-import { useLens } from "../ui/glass";
+import { Alert, Icon, useLens } from "../ui/glass";
 import "../report/report.css";
 
 const POS: WheelPos[] = ["FL", "FR", "RL", "RR"];
@@ -61,12 +61,12 @@ export function CustomerReport() {
 
   if (error)
     return (
-      <section className="cr glass card">
+      <section className="cr cr-error glass glass--thick card">
         <h1>Informe no disponible</h1>
-        <p>El enlace no es válido o ha caducado. Pida uno nuevo en el taller.</p>
+        <Alert type="warning">El enlace no es válido o ha caducado. Pida uno nuevo en el taller.</Alert>
       </section>
     );
-  if (!data) return <section className="cr cr-loading glass card"><div className="spinner spinner--lg" /> Cargando informe…</section>;
+  if (!data) return <section className="cr cr-loading glass card" role="status"><div className="spinner spinner--lg" /> Cargando informe…</section>;
 
   const r = data.report;
   const tone = headlineTone(r);
@@ -94,8 +94,8 @@ export function CustomerReport() {
         </div>
       </header>
 
-      {data.demo && <div className="banner alert alert--info">Ejemplo con datos inventados (modo demostración).</div>}
-      {data.draft && <div className="banner alert alert--warning">Borrador: el técnico todavía no ha cerrado la revisión.</div>}
+      {data.demo && <Alert type="info">Ejemplo con datos inventados (modo demostración).</Alert>}
+      {data.draft && <Alert type="warning">Borrador: el técnico todavía no ha cerrado la revisión.</Alert>}
 
       <section className={`headline glass glass--thick card tone-${tone}`} aria-live="polite">
         <span className={`tone-pill tone-pill--lg tone-${tone}`}>{STATUS[r.overall_status].label}</span>
@@ -117,7 +117,7 @@ export function CustomerReport() {
               Punto más gastado: <strong>{mm(w.min_mm)}</strong> <span className="muted">(nuevo ≈ 8 mm)</span>
             </p>
             <p className="wheel-wear">{WEAR[w.wear_pattern]}</p>
-            <p className="badge">{sourceLabel(w.tread_source, w.tread_confidence)}</p>
+            <p className="wheel-source"><span className="badge">{sourceLabel(w.tread_source, w.tread_confidence)}</span></p>
             {w.tyre && (
               <p className="muted small">
                 {w.tyre.size ?? "Medida no leída"}
@@ -135,7 +135,7 @@ export function CustomerReport() {
           {r.recommendations.map((rec) => (
             <li
               key={rec.code + rec.scope}
-              className={`rec glass-inset prio-${rec.priority.toLowerCase()}`}
+              className={`rec glass-inset prio-${rec.priority.toLowerCase()}${scopeWheel(rec) ? " is-link" : ""}`}
               onClick={() => {
                 const p = scopeWheel(rec);
                 if (p) setSel(p);
@@ -144,7 +144,7 @@ export function CustomerReport() {
               <span className="rec-prio">{PRIORITY[rec.priority]}</span>
               <span>
                 {rec.text_es}
-                {rec.estimate && <span className="est-badge">Estimación</span>}
+                {rec.estimate && <span className="badge est-badge">Estimación</span>}
               </span>
             </li>
           ))}
@@ -211,13 +211,13 @@ export function CustomerReport() {
       <div className="actions no-print">
         {/* Print = the RODI-style A4 document (server template), not this page. */}
         <a className="btn btn--lg btn--block" href={data.pdf_url ?? data.html_url} target="_blank" rel="noreferrer noopener">
-          {data.pdf_url ? "Descargar PDF" : "Informe para imprimir"}
+          <Icon name="report" /> {data.pdf_url ? "Descargar PDF" : "Informe para imprimir"}
         </a>
         <a className="btn btn--lg btn--block" href={`${data.html_url}?lang=ca`} target="_blank" rel="noreferrer noopener">
           Informe en català
         </a>
         <button className="btn btn--lg btn--block" onClick={share}>
-          Compartir
+          <Icon name="share" /> Compartir
         </button>
       </div>
 
