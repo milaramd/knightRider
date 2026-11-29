@@ -109,6 +109,28 @@ func TestHistoryWearAndEstimate(t *testing.T) {
 	}
 }
 
+// The interval runs to the day the tread was measured (InspectedAt), not to
+// RefDate (the day the report is built): a late finalize keeps days=60.
+func TestHistoryIntervalEndsOnInspectionDay(t *testing.T) {
+	inspected := refDate.AddDate(0, 0, -270)
+	pv := prevOf(map[schema.WheelPos]float64{schema.FL: 5.6, schema.RL: 3.9})
+	pv.Date = inspected.AddDate(0, 0, -60)
+	r := buildH(t, Input{Wheels: wheels(p(g(4.8)), p(ok6), p(g(2.7)), p(ok6)), Previous: pv, InspectedAt: inspected})
+	h := r.History
+	if h == nil || h.Days != 60 || !strings.Contains(h.TextES, "(hace 1 mes)") {
+		t.Fatalf("history: %+v", h)
+	}
+	if rl := h.Wheels[schema.RL]; rl.MMPerMonth == nil || *rl.MMPerMonth != 0.61 || rl.MonthsTo16 == nil || rl.MonthsTo16[1] > 2 {
+		t.Fatalf("RL: %+v %v", rl, rl.MonthsTo16)
+	}
+	// 20 days between the visits: no rate, however late the report is built.
+	pv.Date = inspected.AddDate(0, 0, -20)
+	r = buildH(t, Input{Wheels: wheels(p(g(4.8)), p(ok6), p(g(2.7)), p(ok6)), Previous: pv, InspectedAt: inspected})
+	if h := r.History; h == nil || h.Days != 20 || h.Wheels[schema.RL].MMPerMonth != nil {
+		t.Fatalf("20 days: %+v", h)
+	}
+}
+
 // Without a measured rate the PLAN estimate keeps the km/month assumption.
 func TestPlanEstimateFallsBackToAssumption(t *testing.T) {
 	r := buildH(t, Input{Wheels: wheels(p(g(3.8)), p(g(3.8)), p(ok6), p(ok6)),

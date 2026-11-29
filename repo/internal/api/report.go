@@ -176,6 +176,9 @@ func (s *Server) buildFromAggregate(ctx context.Context, agg *store.Aggregate, l
 		in.Lang = lang
 	}
 	in.Previous = s.previousVisit(ctx, agg)
+	// The tread values are from the inspection's own day: the wear interval
+	// ends there, not on the (possibly later) day the report is built.
+	in.InspectedAt = agg.StartedAt.In(madrid)
 	return s.engine().Build(ctx, in)
 }
 

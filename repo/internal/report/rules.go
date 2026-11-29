@@ -167,7 +167,11 @@ func (e engine) Build(ctx context.Context, in Input) (*schema.Report, error) {
 		}
 	}
 	addAgeRecs(r, add)
-	r.History = e.history(in.Previous, ref, r.Wheels)
+	inspected := in.InspectedAt
+	if inspected.IsZero() {
+		inspected = ref
+	}
+	r.History = e.history(in.Previous, inspected, r.Wheels)
 
 	// ---- per axle ----
 	for _, a := range axleDefs {

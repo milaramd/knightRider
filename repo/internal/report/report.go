@@ -29,6 +29,11 @@ type Input struct {
 	// Previous is the same vehicle's last finalized report, if any: the
 	// engine then adds Report.History (wear since that visit). nil => none.
 	Previous *PreviousVisit
+	// InspectedAt is the day the current tread values were measured (the
+	// inspection's start). The wear interval runs from Previous.Date to it,
+	// not to RefDate: a report finalized or viewed later than the visit must
+	// not stretch the interval. Zero => RefDate.
+	InspectedAt time.Time
 }
 
 // PreviousVisit is what the wear history needs from an earlier visit.

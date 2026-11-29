@@ -53,15 +53,17 @@ func dayOf(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// history compares the current wheels with the previous visit. nil when
-// there is no previous visit, it is too recent, or no wheel was measured on
-// both visits.
-func (e engine) history(prev *PreviousVisit, ref time.Time, wheels map[schema.WheelPos]schema.WheelReport) *schema.WearHistory {
+// history compares the current wheels with the previous visit. inspected is
+// the day the current wheels were measured: the interval (days, rate, "hace N
+// meses", the minimum-gap guards) runs between the two measurements, never to
+// the day the report is built. nil when there is no previous visit, it is too
+// recent, or no wheel was measured on both visits.
+func (e engine) history(prev *PreviousVisit, inspected time.Time, wheels map[schema.WheelPos]schema.WheelReport) *schema.WearHistory {
 	if prev == nil || prev.Date.IsZero() {
 		return nil
 	}
 	pd := dayOf(prev.Date)
-	days := int(math.Round(dayOf(ref).Sub(pd).Hours() / 24))
+	days := int(math.Round(dayOf(inspected).Sub(pd).Hours() / 24))
 	if days < minHistoryDays {
 		return nil
 	}
@@ -118,6 +120,9 @@ func (e engine) history(prev *PreviousVisit, ref time.Time, wheels map[schema.Wh
 	if days >= minRateDays {
 		m := int(months) // completed months: 262 days is "hace 8 meses"
 		ago, agoCA = fmt.Sprintf("hace %d meses", m), fmt.Sprintf("fa %d mesos", m)
+		if m == 1 {
+			ago, agoCA = "hace 1 mes", "fa 1 mes"
+		}
 	}
 	h.TextES = fmt.Sprintf("Comparado con su visita anterior del %s (%s).", date, ago)
 	h.TextCA = fmt.Sprintf("Comparat amb la seva visita anterior del %s (%s).", date, agoCA)

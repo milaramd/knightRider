@@ -380,3 +380,63 @@ func TestFinalizeWearHistory(t *testing.T) {
 		t.Error("html lacks the wear history")
 	}
 }
+
+// Regression (PR #24 review): the wear interval ends on the inspection's own
+// day, not on the day the report is finalized. Inspection taken 270 days ago,
+// previous visit 60 days before it, finalized today: days=60, ~0,6 mm/month
+// (measured to today it was days=330, "hace 10 meses", 0,11 mm/month).
+func TestFinalizeWearHistoryLateFinalize(t *testing.T) {
+	fs := newFake()
+	fs.agg.StartedAt = time.Now().AddDate(0, 0, -270)
+	s := &Server{Store: fs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker()}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	mm := func(v float64) *float64 { return &v }
+	setPrev := func(daysBefore int) {
+		b, _ := json.Marshal(schema.Report{Wheels: map[schema.WheelPos]schema.WheelReport{
+			schema.FL: {MinMM: mm(5.6)}, schema.RL: {MinMM: mm(3.9)}}})
+		fs.prev = &store.PreviousReport{InspectionID: "old", StartedAt: fs.agg.StartedAt.AddDate(0, 0, -daysBefore), Data: b}
+	}
+	finalize := func() schema.WearHistory {
+		t.Helper()
+		resp, err := http.Post(ts.URL+"/api/v1/inspections/"+fs.agg.ID+"/finalize", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Report struct {
+				History *schema.WearHistory `json:"history"`
+			} `json:"report"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != 200 || out.Report.History == nil {
+			t.Fatalf("finalize: %d %v %+v", resp.StatusCode, err, out.Report.History)
+		}
+		return *out.Report.History
+	}
+
+	setPrev(60)
+	h := finalize()
+	if h.Days != 60 || !strings.Contains(h.TextES, "(hace 1 mes)") || !strings.Contains(h.TextCA, "(fa 1 mes)") {
+		t.Fatalf("interval: days=%d %q %q", h.Days, h.TextES, h.TextCA)
+	}
+	// 1,2 mm in 60 days = 1,97 months -> 0,61 mm/month; 2,7 mm reaches 1,6 mm in under 2 months.
+	rl := h.Wheels[schema.RL]
+	if rl.MMPerMonth == nil || *rl.MMPerMonth != 0.61 || rl.MonthsTo16 == nil || rl.MonthsTo16[1] > 2 {
+		t.Fatalf("RL rate: %+v %v", rl, rl.MonthsTo16)
+	}
+	if !strings.Contains(rl.TextES, "0,61 mm al mes") || strings.Contains(rl.TextES, "10 meses") {
+		t.Fatalf("RL text: %q", rl.TextES)
+	}
+	if fl := h.Wheels[schema.FL]; fl.MMPerMonth == nil || *fl.MMPerMonth != 0.41 {
+		t.Fatalf("FL rate: %+v", fl)
+	}
+
+	// The 60-day rate guard counts to the inspection day too: a visit 20 days
+	// before the inspection gives no rate however late the report is built.
+	setPrev(20)
+	h = finalize()
+	if h.Days != 20 || h.Wheels[schema.RL].MMPerMonth != nil || !strings.Contains(h.TextES, "hace 20 días") {
+		t.Fatalf("20-day gap: %+v", h)
+	}
+}

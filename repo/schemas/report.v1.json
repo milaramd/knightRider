@@ -118,7 +118,7 @@
       "required": ["previous_date", "days", "wheels", "text_es"],
       "properties": {
         "previous_date": {"type": "string", "format": "date"},
-        "days": {"type": "integer"},
+        "days": {"type": "integer", "description": "Days from previous_date to the day of the current inspection (not to ref_date: a report built later keeps the measured interval)."},
         "text_es": {"type": "string"},
         "text_ca": {"type": "string"},
         "wheels": {

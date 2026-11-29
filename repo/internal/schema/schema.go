@@ -239,7 +239,7 @@ type Recommendation struct {
 // WearHistory is the tread change since the vehicle's previous visit (L4).
 type WearHistory struct {
 	PreviousDate string                 `json:"previous_date"` // YYYY-MM-DD of the earlier visit
-	Days         int                    `json:"days"`          // from previous_date to ref_date
+	Days         int                    `json:"days"`          // from previous_date to the current inspection day
 	TextES       string                 `json:"text_es"`
 	TextCA       string                 `json:"text_ca,omitempty"`
 	Wheels       map[WheelPos]WheelWear `json:"wheels"` // only wheels measured on both visits
