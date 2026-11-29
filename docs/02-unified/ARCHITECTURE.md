@@ -30,7 +30,7 @@ All three proposals converge on these points. They are not reopened.
 | 7 | Realtime | B: WebSocket. C: SSE. | **SSE** with `Last-Event-ID` replay from the `events` table. | Traffic is one-way. EventSource reconnects by itself, and SSE passes through both tunnels. |
 | 8 | Router | A: chi/echo. C: stdlib. | **stdlib `net/http`** with Go 1.22 patterns. | It's enough, and it adds no dependency. |
 | 9 | PDF | A: chromedp. B/C: Gotenberg. | **Gotenberg** (optional compose profile), with browser print CSS as the fallback. | Chromium stays out of the Go binary. The customer page and the PDF share one template. |
-| 10 | Process topology | C: River workers in the API. B: separate services. | **One Go process** (API + SSE + job runners + SPA) plus one Python worker. Two in-process runners: `cpu-1` (light: L2/L3 photo jobs) and `gpu-1` (heavy: the walk-around video), so a video never delays the tyre results and the worker never runs two CUDA jobs in parallel. | The fewest moving parts on one laptop. The in-process broker means no LISTEN/NOTIFY. |
+| 10 | Process topology | C: River workers in the API. B: separate services. | **One Go process** (API + SSE + job runners + SPA) plus one Python worker. Two in-process runners: `cpu-1` (light: L2/L3 photo jobs) and `gpu-1` (heavy: the walk-around video), so a video never delays the tyre results. Only one video job runs at a time; an L2/L3 photo job can overlap it on the worker. | The fewest moving parts on one laptop. The in-process broker means no LISTEN/NOTIFY. |
 | 11 | Grading CLI | A: Python `rodi-eval`. B/C: Go `rodi-grade`. | **Go `rodi-grade`**. It calls the worker over HTTP for L2/L3/L5 and runs L1/L4 in-process. It needs no DB and no API. | The owner wants Go wherever possible. Demo and grader share the same code path. Only a thin I/O shell changes if RODI wants a different layout. |
 | 12 | HTTPS | A: Caddy `tls internal` / cloudflared. C: Tailscale first. | **Tailscale serve** as primary. **cloudflared** for jury phones. **Hotspot + Caddy `tls internal`** offline (§8). | Tailscale gives a real certificate and survives Wi-Fi client isolation via DERP. |
 | 13 | Walk-around protocol | B: enforce clockwise from front-left. A: infer it. C: gyro coverage ring. | **No forced direction.** We suggest "start at the front". Side comes from the vehicle-frame rule (§3). The gyro ring is P1. | RODI's own five videos use four different routes. A receptionist won't follow an arrow reliably. |
@@ -186,7 +186,9 @@ GET   /blobs/{sha}.{ext}                 media
 
 ```
 SIDEWALL ─▶ l2.sidewall  (light runner cpu-1)  worker /ocr/sidewall → Go grammar vote → tyres row → tyre.decoded
-TREAD    ─▶ l3.tread     (light runner cpu-1)  waits for 1–3 photos of the wheel (or 10 s) → worker /tread/measure
+TREAD    ─▶ l3.tread     (light runner cpu-1)  every photo enqueues a job at once (no batching wait); it measures the
+                                               newest photos of the wheel (≤ 3, one per zone) and a newer queued job
+                                               supersedes it → worker /tread/measure
                                                → calibration → Finalize → tread_readings → tread.measured
 WALKAROUND ▶ media.probe (heavy runner gpu-1)  ONE job (runWalkaround in internal/api/pipeline.go): intake analysis
                                                (keyframes, detection, dedup) → damages (PENDING) → damage.proposed … intake.ready
@@ -194,7 +196,7 @@ WALKAROUND ▶ media.probe (heavy runner gpu-1)  ONE job (runWalkaround in inter
 
 There are no separate `l5.frames`, `l5.damage`, `l4.report`, `l5.intake_pdf` or `l5.compare` jobs in the running pipeline (the kinds exist in `internal/jobs` but no handler is registered). Finalize and compare are synchronous HTTP calls: `POST …/finalize` freezes the CUSTOMER report (and the INTAKE sheet) and emits `report.ready`; `GET …/compare` (CHECKOUT only) builds the comparison and emits `report.ready {kind: COMPARE}`.
 
-A failure retries 3 times with exponential backoff, then emits `job.failed`. The UI then shows the manual-entry field for that item.
+A job gets 3 attempts in total (2 retries with exponential backoff), then emits `job.failed`. The UI then shows the manual-entry field for that item.
 
 **Storage layout:**
 - `data/media/<sha[0:2]>/<sha>.<ext>`: originals, frames, crops and debug overlays, all blobs, with lineage in `media.parent_media_id`.

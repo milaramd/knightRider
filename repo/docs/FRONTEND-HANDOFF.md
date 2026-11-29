@@ -92,7 +92,7 @@ interface CaptureProvider {
   - Returns `{ media: { id }, job_id, url }`.
   - `kind` ∈ `SIDEWALL | TREAD | WALKAROUND | PLATE` (the DB also allows `FRAME | CROP | DEBUG`, which are server-side only).
 - `subscribe(id, handlers)` opens the SSE stream at `GET /inspections/{id}/events`. EventSource reconnects and replays from `Last-Event-ID`. Event types:
-  - `job.queued` (`{job_id, kind, media_id}`), `job.progress` (`{job_id, kind, media_id, progress}`; also `wheel_pos` and `kept: true` when a newer result was kept), `job.failed` (`{job_id, kind, media_id, error}`)
+  - `job.queued` (`{job_id, kind, media_id}`), `job.progress` (`{job_id, kind, media_id, progress}`; also `wheel_pos`, and `kept: true` when the photo was processed but the already stored result stays (a MANUAL/CORRECTED entry or an earlier good read): stop waiting and show the stored value), `job.failed` (`{job_id, kind, media_id, error}`)
   - `media.stored` (the stored media row)
   - `tyre.decoded` (rodi.tyre.v1 + `wheel_pos`, plus `media_id` and `job_id` when it comes from a job; also emitted by manual `PUT …/tyres/{pos}`), `tread.measured` (rodi.tread.v1 + `wheel_pos`, `media_id`, `job_id`; also emitted by manual `PUT …/tread/{pos}`)
   - `damage.proposed` (the stored damage: AI proposals from the walk-around job, or `POST …/damages`), `damage.updated` (`{id, patch, damage}` on `PATCH …/damages/{did}`, or `{damage_video}` when the damage video is set or removed)
@@ -122,7 +122,7 @@ interface CaptureProvider {
 
 ## 7. Backend status (what works, and the remaining gaps)
 Most of the backend is implemented; the real remaining gaps are listed last. Build the UI against the contracts and use the demo paths below where a level is not configured.
-- Upload → job → SSE runs end to end (`internal/api/pipeline.go`): `l2.sidewall` emits `tyre.decoded`, `l3.tread` emits `tread.measured`, and a WALKAROUND upload stores AI damage proposals (status PENDING, `damage.proposed` events, then `intake.ready`). A level only runs when its implementation is configured; otherwise the manual entry path is the fallback.
+- Upload → job → SSE runs end to end (`internal/api/pipeline.go`): `l2.sidewall` emits `tyre.decoded`, `l3.tread` emits `tread.measured`, and a WALKAROUND upload stores AI damage proposals (status PENDING, `damage.proposed` events, then `intake.ready`). All three handlers are always wired by `rodi-api`; when the worker fails, the job ends in `job.failed` and the screen offers manual entry.
 - The no-DB `/l5/*` demo routes still work on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
 - The L5 intake sheet is frozen by finalize from the damage review stored in the DB (the normal case: no body needed). `Deliver.tsx` sends its local review draft only when the device holds unsynced edits or damages without an id (`draftToSend` in `web/src/l5/sync.ts`); the server then reconciles that draft with the DB. The manual and damage routes (`PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare`, `GET /vehicles/{plate}/inspections`) are implemented and no longer return 501.
 - L4 has two gaps:
