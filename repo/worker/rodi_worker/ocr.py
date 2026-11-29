@@ -26,7 +26,7 @@ Env:
     RODI_L2_UNWRAP_VARIANTS strip variants (default flat,inv)
     RODI_L2_WHEEL_DIRECT    direct variants when a wheel was found: "all" (default) or names like flat@0
     RODI_OCR_VARIANTS       direct kinds (default gray,flat,emboss,inv,tophat)
-    RODI_OCR_ROTATIONS      direct rotations (default -4,0,4)
+    RODI_OCR_ROTATIONS      direct rotations (default 0; -4,0,4 = the old 3-angle ensemble)
     RODI_OCR_TILES=0        disable the half-width tiles
     RODI_OCR_MIN_SCORE      rec score floor (default 0.3)
     RODI_OCR_CUDA=1         onnxruntime CUDA EP (needs onnxruntime-gpu; optional, untested)

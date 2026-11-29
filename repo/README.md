@@ -205,7 +205,7 @@ The dump (`<video>.l5cache.json`: detections, part masks, views and crop embeddi
 | `RODI_L2_REPAIR` | off | L2: also vote L1 `Candidates` repairs (measured worse on OCR) |
 | `RODI_L2_MODE`, `RODI_L2_MIN_WHEEL_SCORE`, `RODI_L2_UNWRAP_VARIANTS`, `RODI_L2_WHEEL_DIRECT` (worker) | `auto`, `0.6`, `flat,inv`, `all` | L2 direct vs. wheel-unwrap path |
 | `RODI_OCR_MAX_SIDE`, `RODI_OCR_TILE_KINDS`, `RODI_WHEEL_SEG_MODEL`, `RODI_L2_ORACLE_GEOMETRY` (worker) | `1600`, `flat,inv`, –, – | OCR input max side (px); tile kinds; optional wheel-segmentation YOLO model path; eval-only oracle wheel geometry |
-| `RODI_OCR_VARIANTS`, `RODI_OCR_ROTATIONS`, `RODI_OCR_TILES`, `RODI_OCR_MIN_SCORE`, `RODI_OCR_CUDA`, `RODI_L2_DEBUG_DIR` (worker) | ensemble on | OCR ensemble size (`RODI_OCR_ROTATIONS=0` halves time at no measured cost) |
+| `RODI_OCR_VARIANTS`, `RODI_OCR_ROTATIONS`, `RODI_OCR_TILES`, `RODI_OCR_MIN_SCORE`, `RODI_OCR_CUDA`, `RODI_L2_DEBUG_DIR` (worker) | ensemble on | OCR ensemble size (rotations default to 0° only since 2026-11-29: half the time at no measured cost; `RODI_OCR_ROTATIONS=-4,0,4` restores the ±4° passes) |
 | `RODI_L3_CALIB` | `calib/l3.json` | L3 calibration file (`rodi-grade --calib`) |
 | `RODI_L3_ORDER` (worker) / `VITE_L3_ORDER` (web build) | `aruco_stick,eur1_coin,profile_card` / `stick,coin,card` | L3 method order; set from the `rodi-l3-calib` bake-off |
 | `RODI_L3C_DEPTH` | off | L3 option C (Depth Anything) on |

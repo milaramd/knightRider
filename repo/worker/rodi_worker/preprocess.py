@@ -65,7 +65,10 @@ decode = decode_upright  # option A name
 
 MAX_SIDE = int(os.environ.get("RODI_OCR_MAX_SIDE", "1600"))
 DEFAULT_KINDS = ("gray", "flat", "emboss", "inv", "tophat")  # gray kept: best single variant for size on the synthetic bench
-DEFAULT_ROTATIONS = (-4.0, 0.0, 4.0)
+# 0° only: on 2026-11-29 the ±4° passes doubled sidewall OCR time on CPU (74 s -> 38 s
+# for 2 photos) with identical results on the synthetic bench; RODI_OCR_ROTATIONS=-4,0,4
+# restores them.
+DEFAULT_ROTATIONS = (0.0,)
 ALL_KINDS = ("gray", "flat", "emboss", "inv", "tophat")
 
 
