@@ -4,7 +4,8 @@ package tyrecode
 // one-vote-per-group rule, on the merged L1 grammar).
 //
 // The worker returns raw lines from many views of the same photos: option A's close-up
-// ensemble ("flat@-4", "inv@0#t2", "gray@0+row", ...) and, on whole-wheel photos, option B's
+// ensemble ("flat@0", "inv@0#t2", "gray@0+row", ...; "flat@-4" etc. when RODI_OCR_ROTATIONS
+// adds angles) and, on whole-wheel photos, option B's
 // unwrapped strip ("unwrap:flat:out"). Every line, plus windows of up to 3 consecutive lines of
 // the same (image, variant), is judged by the L1 grammar: the literal parse first (Parser.Score)
 // and, when that leaves a field missing or rejected, L1's bounded repair search (Candidates).
@@ -19,9 +20,12 @@ package tyrecode
 // candidate_score = L1 plausibility * 0.8^edit_cost. One (image, variant) group casts at most one
 // vote per value (its best line), so joins and "+row" lines cannot stuff the ballot.
 // confidence = winner_weight / all_weight * min(1, supporting_views / SupportFull), where a
-// "view" is one preprocessing variant of one photo, except that all unwrap variants of a photo
-// are ONE view (flat/inv of the same strip misread together: measured, see REVIEW.md), so a
-// whole-wheel photo alone stays amber.
+// "view" is one contrast kind (or one tile of a kind) of one photo, whatever its rotation: a
+// rotated copy of the same kind is not independent evidence, so the support no longer depends
+// on how many angles the worker ran (RODI_OCR_ROTATIONS). All unwrap variants of a photo are
+// ONE view (flat/inv of the same strip misread together: measured, see REVIEW.md). A value
+// seen by one view only is capped at singleViewMax, so it is always amber (a whole-wheel photo
+// alone included).
 // A value the grammar rejects (unusual width, LI not in the table, invalid or future DOT week...)
 // casts no vote, so it can only end up null: never guessed.
 
@@ -52,7 +56,7 @@ var l2Fields = []string{FieldSize, FieldLoadSpeed, FieldDOT}
 // VoteOptions tune the vote. Zero values take the defaults.
 type VoteOptions struct {
 	AgeMode     AgeMode
-	SupportFull int     // supporting groups for full confidence (default 3)
+	SupportFull int     // supporting views (kinds/tiles, see viewOf) for full confidence (default 2)
 	MaxJoin     int     // consecutive lines joined into one candidate (default 3; 1 = off)
 	Repair      bool    // also vote L1 Candidates repairs when the literal parse is incomplete (default off: measured worse, see REVIEW.md)
 	RepairTopK  int     // repair hypotheses kept per text (default 3)
@@ -62,7 +66,7 @@ type VoteOptions struct {
 
 // DefaultVoteOptions is what the reader and the bench use.
 func DefaultVoteOptions() VoteOptions {
-	return VoteOptions{AgeMode: AgeModeFromEnv(), SupportFull: 3, MaxJoin: 3, Repair: false, RepairTopK: 3, RepairMin: 0.75, MinConf: 0.15}
+	return VoteOptions{AgeMode: AgeModeFromEnv(), SupportFull: 2, MaxJoin: 3, Repair: false, RepairTopK: 3, RepairMin: 0.75, MinConf: 0.15}
 }
 
 // GroupVote is the outcome for one field group (bench and UI debug view).
@@ -251,6 +255,10 @@ type tallyEntry struct {
 
 type fieldTally map[string]*tallyEntry
 
+// singleViewMax caps the confidence of a value seen by one view only (one contrast kind, one
+// tile or one unwrapped strip): it stays amber (< LowConfidence) however unanimous the vote.
+const singleViewMax = 0.45
+
 func (t fieldTally) add(key, group, text string, w float64, repaired bool) {
 	e := t[key]
 	if e == nil {
@@ -290,6 +298,9 @@ func (t fieldTally) winner(supportFull int) *GroupVote {
 	e := t[k]
 	sup := len(e.views)
 	conf := wt[k] / total * min(1.0, float64(sup)/float64(supportFull))
+	if sup == 1 {
+		conf = min(conf, singleViewMax)
+	}
 	return &GroupVote{Value: k, Confidence: round3(conf), Weight: round3(wt[k]), Total: round3(total), Support: sup, FromText: e.bestText, Repaired: e.repaired}
 }
 
@@ -314,13 +325,23 @@ func lineGroup(l infer.OCRLine) string {
 	return l.Image + "|" + v
 }
 
-// viewOf maps a vote group to its evidence view: all unwrap variants of one photo are one view.
+// viewOf maps a vote group to its evidence view: the contrast kind (plus tile) of one photo,
+// without the rotation ("flat@-4", "flat@0", "flat@4" -> "flat"; "inv@0#t2" -> "inv#t2"), and
+// all unwrap variants of one photo are one view.
 func viewOf(group string) string {
 	img, v, _ := strings.Cut(group, "|")
 	if strings.HasPrefix(v, "unwrap:") {
 		return img + "|unwrap"
 	}
-	return group
+	kind, rest, ok := strings.Cut(v, "@")
+	if !ok {
+		return group
+	}
+	tile := ""
+	if i := strings.Index(rest, "#"); i >= 0 {
+		tile = rest[i:]
+	}
+	return img + "|" + kind + tile
 }
 
 type textUnit struct {
@@ -389,7 +410,7 @@ func units(lines []infer.OCRLine, maxJoin int) []textUnit {
 // calls it on subsets of lines for ablations.
 func VoteOCR(lines []infer.OCRLine, ref time.Time, opt VoteOptions) *OCRVote {
 	if opt.SupportFull <= 0 {
-		opt.SupportFull = 3
+		opt.SupportFull = 2
 	}
 	if opt.MaxJoin <= 0 {
 		opt.MaxJoin = 1

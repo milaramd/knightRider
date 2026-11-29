@@ -8,7 +8,8 @@ Per image:
        unwrap_annulus -> {flat, inv} x {out, in} -> tile mosaic -> one RapidOCR call per strip variant
        lines: variant "unwrap:<flat|inv>:<out|in>", in reading order along the strip
   4. option A's close-up ensemble on the photo itself ("direct"), always run:
-       {gray, flat, emboss, inv, tophat} x {-4, 0, +4 deg} + tiles of flat@0 / inv@0 on wide images
+       {gray, flat, emboss, inv, tophat} at 0 deg (RODI_OCR_ROTATIONS=-4,0,4 adds the +-4 deg passes)
+       + tiles of flat@0 / inv@0 on wide images
        lines: variant "<kind>@<deg>[#t<i>]", plus "<...>+row" = boxes on one text row joined left->right
      It also runs on whole-wheel photos (RODI_L2_WHEEL_DIRECT=all, default): a DOT oval in a close-up
      can look like a rim ellipse (3 of 12 synthetic DOT close-ups), and cutting the ensemble there
@@ -280,7 +281,7 @@ def read_sidewall(images: list[tuple[str, bytes]]) -> dict[str, Any]:
 def read_plate(images: list[tuple[str, bytes]]) -> dict[str, Any]:
     """Licence plate (new-inspection screen): flat, high-contrast, straight text, so one plain
     gray pass at 0 deg, plus a flattened pass only when that finds nothing (shadow, glare).
-    The sidewall ensemble (5 kinds x 3 rotations + tiles) is ~20x the work for no gain here.
+    The sidewall ensemble (5 kinds + tiles, x3 with RODI_OCR_ROTATIONS=-4,0,4) is ~10x the work for no gain here.
     Same response shape as read_sidewall; Go applies the plate grammar (internal/plate)."""
     t_all = time.perf_counter()
     engine = _get_engine()

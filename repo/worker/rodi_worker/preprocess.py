@@ -7,7 +7,7 @@ Three parts, one module:
 
 2. Close-up ensemble (option A, the primary path for our own capture protocol):
        gray -> downscale (long side <= MAX_SIDE) -> flatten (divide by Gaussian blur, sigma ~25)
-            -> CLAHE -> {gray, flat, emboss, inv, tophat} x {-4deg, 0deg, +4deg}
+            -> CLAHE -> {gray, flat, emboss, inv, tophat} at 0deg (RODI_OCR_ROTATIONS=-4,0,4: x3 angles)
             + 3 overlapping half-width tiles of flat@0 / inv@0 on wide images (curved long lines)
    Why each variant exists:
        flat    illumination-flattened + CLAHE: raking light gives a bright edge and a shadow per

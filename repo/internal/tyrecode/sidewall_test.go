@@ -164,6 +164,56 @@ func TestVoteOCRUnwrapJoinsAndGroups(t *testing.T) {
 	}
 }
 
+func TestVoteOCRSupportIgnoresRotation(t *testing.T) {
+	// the same contrast kind at three angles is one view, not three
+	v := VoteOCR([]infer.OCRLine{
+		L("205/55R16 91V", 0.9, "gray@-4", "a.jpg"),
+		L("205/55R16 91V", 0.9, "gray@0", "a.jpg"),
+		L("205/55R16 91V", 0.9, "gray@4", "a.jpg"),
+	}, l2ref, DefaultVoteOptions())
+	if v.Size == nil || v.Size.Support != 1 || v.Size.Confidence >= LowConfidence {
+		t.Errorf("one kind at 3 angles: %+v, want support 1 and amber", v.Size)
+	}
+	// tiles of one kind stay separate views; their rotation does not matter either
+	if a, b := viewOf(lineGroup(L("x", 1, "inv@0#t2", "a.jpg"))), viewOf(lineGroup(L("x", 1, "inv@4#t2+row", "a.jpg"))); a != b || a != "a.jpg|inv#t2" {
+		t.Errorf("tile views %q %q", a, b)
+	}
+	// 3 kinds read once (the 0°-only default) or at 3 angles give the same support and confidence
+	var one, three []infer.OCRLine
+	for _, k := range []string{"gray", "flat", "inv"} {
+		one = append(one, L("205/55R16 91V", 0.9, k+"@0", "a.jpg"))
+		for _, a := range []string{"-4", "0", "4"} {
+			three = append(three, L("205/55R16 91V", 0.9, k+"@"+a, "a.jpg"))
+		}
+	}
+	v1, v3 := VoteOCR(one, l2ref, DefaultVoteOptions()), VoteOCR(three, l2ref, DefaultVoteOptions())
+	if v1.Size.Support != 3 || v3.Size.Support != 3 || v1.Size.Confidence != v3.Size.Confidence || v1.Size.Confidence < LowConfidence {
+		t.Errorf("0° only %+v vs 3 angles %+v", v1.Size, v3.Size)
+	}
+}
+
+func TestVoteOCROneKindRightTwoWrongKept(t *testing.T) {
+	// review case for the 0°-only default: only gray reads the size, flat and inv each misread
+	// it differently. The correct size must stay (amber), not drop to null.
+	lines := []infer.OCRLine{
+		L("205/55R16", 0.9, "gray@0", "a.jpg"),
+		L("205/65R16", 0.8, "flat@0", "a.jpg"),
+		L("215/55R16", 0.8, "inv@0", "a.jpg"),
+	}
+	v := VoteOCR(lines, l2ref, DefaultVoteOptions())
+	if keyOf(v.Size) != "205/55R16" || len(v.Dropped) != 0 {
+		t.Fatalf("size %+v dropped %v", v.Size, v.Dropped)
+	}
+	if v.Size.Confidence >= LowConfidence {
+		t.Errorf("one view against two should be amber: %v", v.Size.Confidence)
+	}
+	res := ResultFromVote(context.Background(), "t", v, NewDecoder(), l2ref)
+	if res.WidthMM == nil || *res.WidthMM != 205 || !slices.Contains(res.Warnings, "LOW_CONFIDENCE_SIZE") ||
+		slices.Contains(res.Warnings, "SIZE_UNREAD") || slices.Contains(res.Warnings, "L2_TOO_UNCERTAIN_DROPPED") {
+		t.Errorf("result %v %v", res.WidthMM, res.Warnings)
+	}
+}
+
 func TestVoteOCRConfidenceFloorAndRepairs(t *testing.T) {
 	// a lone weak read among disagreeing ones stays below MinConf and is not emitted
 	lines := []infer.OCRLine{

@@ -267,7 +267,7 @@ These rows were measured before the trailing-service rule was added, which gives
 | R3 | **VLM inventions:** a confident, well-formed `91V`. Only the OCR-support rule catches it. | Amber by default (0.45); `REQUIRE_SUPPORT` after the probe measurement. |
 | R4 | **Whole-wheel geometry on real cars:** tread-shoulder lock (real IoU median 0.71); dark rims/hubcaps give no ellipse. | Direct ensemble always runs too; amber by construction; B's two-ellipse TODO. |
 | R5 | **The false wheel trigger** on a DOT oval costs time (+~2 OCR passes), no longer accuracy. | Threshold `RODI_L2_MIN_WHEEL_SCORE`; real wheels on the synthetic set score ≥ 0.9, false ones 0.65–0.70. |
-| R6 | **Time:** ~20 s per close-up photo on this contended box (21 passes). | `RODI_OCR_ROTATIONS=0` halves it at no measured cost; `RODI_OCR_CUDA=1` untested. Not scored. |
+| R6 | **Time:** ~20 s per close-up photo on this contended box (21 passes). | Done 2026-11-29: 0° only is the default (half the time); vote support now counts contrast kinds, not angles. `RODI_OCR_CUDA=1` untested. Not scored. |
 | R7 | **Integrator merge:** `client.go` and the Makefile were also edited by L3/L5 (already in HEAD). The patch was rebuilt against HEAD `f37d18b` and applies cleanly; a later HEAD may need a re-diff. | `diff -ru work/L2-REVIEW repo` is L2-only. |
 
 Review scratch (not in the patch): `work/L2-REVIEW-data/`. It holds the union set, the cached raw worker responses per option, the replay proxy (`tools/ocrcache`), the VLM simulator (`tools/vlmsim`), all scored outputs (`xv/*`) and the pre-rebase tree `work/L2-REVIEW-prebase`.

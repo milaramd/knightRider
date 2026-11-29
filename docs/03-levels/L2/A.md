@@ -40,12 +40,12 @@ The screen is `web/src/screens/SidewallCapture.tsx`.
    | `emboss` | inverted Sobel magnitude of flat |
    | `tophat` | white top-hat minus black-hat of flat, inverted |
 
-4. Each kind is rotated by −4°, 0° and +4° (`RODI_OCR_ROTATIONS`), with an expanded canvas and the affine kept.
+4. Each kind is read at 0° only by default (since 2026-11-29: the ±4° passes doubled the time for no measured gain). `RODI_OCR_ROTATIONS=-4,0,4` restores the rotated copies, with an expanded canvas and the affine kept.
 5. **Tiles** (`RODI_OCR_TILES=1`, default on): the 0° `flat` and `inv` variants of wide images (w > 2h) are cut into 3 overlapping half-width tiles. This fixes curved long lines (§5).
 6. Run RapidOCR on each variant (rec score floor 0.3).
    - Each detected box is emitted as one line.
    - A `+row` line also joins the boxes on the same text row left to right, because PP-OCR det splits `205/55 R16 91V` into three boxes.
-7. In total there are 5×3 + 6 = **21 OCR passes per image**.
+7. In total there are 5 + 6 = **11 OCR passes per image** (5×3 + 6 = 21 with the ±4° passes).
 
 The response follows the existing contract: `{lines:[{text,score,variant,image,box}], timings_ms:{load,preprocess,ocr,total}, warnings:[UNDECODABLE_IMAGE:…, LOW_RESOLUTION:…, NO_TEXT_DETECTED]}`.
 
@@ -55,8 +55,8 @@ The response follows the existing contract: `{lines:[{text,score,variant,image,b
   - a bare 4-digit line → `"DOT "+text` at ×0.5 weight (the date oval read alone);
   - a line on an image where any variant saw `DOT`, ending in 4 digits → `"DOT "+last4` at ×0.5 (a tile of a curved DOT line).
 - `weight = ocr_score × (0.5 + 0.5 × grammar_plausibility) × factor`.
-- For each group, tally weight and *support*. Support is the number of distinct image+variant pairs (rows and tiles count separately from their parent).
-- `confidence = winner_weight / group_weight × min(1, support/3)`.
+- For each group, tally weight and *support*. Support is the number of distinct image+contrast-kind views, whatever the rotation (`flat@-4`, `flat@0`, `flat@4` are one view; each tile is its own view; `+row` joins belong to their parent; all unwrap variants of a photo are one view).
+- `confidence = winner_weight / group_weight × min(1, support/2)`, capped at 0.45 (amber) when one view alone supports the winner. A winner below 0.15 is dropped. (Until 2026-11-29 each rotation counted as a view and full support needed 3; with the 0°-only default that capped a lone kind at 1/3 and dropped correct reads.)
 - Overall `confidence = 0.6·size + 0.2·load_speed + 0.2·dot`. `ok = size voted`.
 - A flag (XL, M+S) needs at least 2 supporting variants.
 - `raw_text` = the verbatim OCR lines that won each group, joined with ` | `.

@@ -120,13 +120,18 @@ func main() {
 
 var reKey = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
-// CacheKey names a worker response by the sorted upload file names.
+// CacheKey names a worker response by the sorted upload file names, each prefixed with its
+// parent directory: with one sub-directory per tyre the file names repeat ("size.jpg",
+// "dot.jpg"), and a name-only key served every tyre the first tyre's response.
 func CacheKey(images []media.Image) string {
 	var names []string
 	for _, im := range images {
 		n := im.Name
 		if n == "" {
 			n = filepath.Base(im.Path)
+		}
+		if im.Path != "" {
+			n = filepath.Base(filepath.Dir(im.Path)) + "/" + n
 		}
 		names = append(names, n)
 	}
@@ -204,7 +209,8 @@ func ablations() []ablation {
 		}, nil},
 		{"no tiles", func(l infer.OCRLine) bool { return !strings.Contains(l.Variant, "#t") }, nil},
 		{"no +row joins", func(l infer.OCRLine) bool { return !strings.HasSuffix(l.Variant, "+row") }, nil},
-		{"0 deg only", func(l infer.OCRLine) bool { return isUnwrap(l) || strings.Contains(l.Variant, "@0") }, nil},
+		// a no-op on the worker's default (0° only) output; meaningful on a cache made with RODI_OCR_ROTATIONS=-4,0,4
+		{"0 deg only (no-op unless RODI_OCR_ROTATIONS adds angles)", func(l infer.OCRLine) bool { return isUnwrap(l) || strings.Contains(l.Variant, "@0") }, nil},
 		{"no emboss", func(l infer.OCRLine) bool { return !strings.HasPrefix(l.Variant, "emboss@") }, nil},
 		{"no unwrap:inv", func(l infer.OCRLine) bool { return !strings.HasPrefix(l.Variant, "unwrap:inv") }, nil},
 	}
