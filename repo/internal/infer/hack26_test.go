@@ -126,7 +126,7 @@ func fakeHack26(t *testing.T) *httptest.Server {
 		if ct := r.Header.Get("Content-Type"); ct != "image/png" {
 			t.Errorf("damage content type %q", ct)
 		}
-		if r.URL.Query().Get("include_evidence") != "false" || r.URL.Query().Get("confidence") != "0.4" {
+		if r.URL.Query().Get("include_evidence") != "false" || r.URL.Query().Get("confidence") != "0.3" { // max(MinScore 0.3, floor 0.25)
 			t.Errorf("damage query %q", r.URL.RawQuery)
 		}
 		b, _ := io.ReadAll(r.Body)
@@ -419,5 +419,18 @@ func TestClientTreadNeedsMarker(t *testing.T) {
 	}
 	if (*Client)(nil).Backend(CapOCR) != "worker" {
 		t.Error("nil client")
+	}
+}
+
+func TestHack26DamageMinFromEnv(t *testing.T) {
+	t.Setenv("RODI_HACK26_URL", "http://127.0.0.1:1")
+	t.Setenv("RODI_HACK26_DAMAGE_MIN", "0.4")
+	h, _ := Hack26FromEnv()
+	if h == nil || h.DamageMin != 0.4 {
+		t.Fatalf("DamageMin = %+v", h)
+	}
+	t.Setenv("RODI_HACK26_DAMAGE_MIN", "7")
+	if h, _ := Hack26FromEnv(); h.DamageMin != 0 {
+		t.Errorf("out-of-range value must be ignored, got %v", h.DamageMin)
 	}
 }

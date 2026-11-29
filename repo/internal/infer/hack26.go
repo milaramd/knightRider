@@ -38,10 +38,11 @@ const (
 
 // Hack26 calls the hack-26 backend's public analysis routes (/api/v1/...).
 type Hack26 struct {
-	BaseURL  string // backend root that serves /api/v1/..., e.g. http://127.0.0.1:8000 or the Caddy origin
-	HTTP     *http.Client
-	MarkerMM float64 // ArUco marker side for /depth/tires; 0 = unknown, and then hack-26 has no metric scale, so Client keeps tread on the worker
-	Parallel int     // concurrent per-image requests (OCR, damage)
+	BaseURL   string // backend root that serves /api/v1/..., e.g. http://127.0.0.1:8000 or the Caddy origin
+	HTTP      *http.Client
+	DamageMin float64 // floor for the damage confidence sent to hack-26 (RODI_HACK26_DAMAGE_MIN, default h26DamageMinConf)
+	MarkerMM  float64 // ArUco marker side for /depth/tires; 0 = unknown, and then hack-26 has no metric scale, so Client keeps tread on the worker
+	Parallel  int     // concurrent per-image requests (OCR, damage)
 }
 
 // NewHack26 returns an adapter for baseURL.
@@ -59,6 +60,9 @@ func Hack26FromEnv() (*Hack26, map[string]bool) {
 	h := NewHack26(u)
 	if v, err := strconv.ParseFloat(os.Getenv("RODI_HACK26_MARKER_MM"), 64); err == nil && v > 0 {
 		h.MarkerMM = v
+	}
+	if v, err := strconv.ParseFloat(os.Getenv("RODI_HACK26_DAMAGE_MIN"), 64); err == nil && v > 0 && v < 1 {
+		h.DamageMin = v
 	}
 	return h, ParseCaps(os.Getenv("RODI_HACK26_CAPS"))
 }
@@ -310,9 +314,14 @@ func treadZoneFrom(image, hint string, f h26TreadFrame, z h26Zone) (TreadZone, b
 func (h *Hack26) DamageDetect(ctx context.Context, frames []media.Image, meta DamageMeta) (*DamageResponse, error) {
 	res := make([]*h26Damage, len(frames))
 	skip := make([]string, len(frames))
-	// Never below their tuned default (0.40): a lower floor only adds noise boxes.
+	// Floor: h26DamageMinConf unless RODI_HACK26_DAMAGE_MIN overrides it; our fuser
+	// then keeps only boxes seen on several frames.
+	floor := h26DamageMinConf
+	if h.DamageMin > 0 {
+		floor = h.DamageMin
+	}
 	q := url.Values{"include_evidence": {"false"},
-		"confidence": {strconv.FormatFloat(max(meta.MinScore, h26DamageMinConf), 'f', -1, 64)}}
+		"confidence": {strconv.FormatFloat(max(meta.MinScore, floor), 'f', -1, 64)}}
 	err := h.each(ctx, len(frames), func(ctx context.Context, i int) error {
 		p, warn, err := prepImage(frames[i], limDamage)
 		if err != nil || p == nil {
@@ -372,8 +381,11 @@ func damageTypeOf(cls string) string {
 
 // ---- HTTP helpers ----
 
-// h26DamageMinConf is hack-26's default damage threshold (damage_detection.py).
-const h26DamageMinConf = 0.40
+// h26DamageMinConf is the default floor for hack-26 damage boxes. hack-26's own
+// default is 0.40; on the 5 RODI walk-arounds (rodi-l5 eval, YOLO parts model)
+// 0.25 tripled recall (2 -> 7 of 29 damages) at equal precision (0.20 -> 0.24).
+// Every proposal is PENDING until the receptionist confirms it, so recall wins.
+const h26DamageMinConf = 0.25
 
 // h26Limits are what one hack-26 route accepts (sniffed type, bytes, pixels).
 type h26Limits struct {
