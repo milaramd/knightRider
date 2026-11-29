@@ -4,7 +4,7 @@ export type Side = "LEFT" | "RIGHT" | "CENTER" | "BOTH";
 export type TreadStatus = "ILLEGAL" | "CHANGE" | "PLAN" | "OK" | "UNKNOWN";
 export type DamageType = "SCRATCH" | "SCUFF" | "DENT" | "CHIP" | "CRACK" | "MISSING" | "FADED" | "OTHER";
 export type DamageStatus = "PENDING" | "CONFIRMED" | "REJECTED";
-export type MediaKind = "SIDEWALL" | "TREAD" | "WALKAROUND" | "PLATE";
+export type MediaKind = "SIDEWALL" | "TREAD" | "WALKAROUND" | "PLATE" | "DAMAGE";
 
 export interface Envelope {
   schema: string;
@@ -63,7 +63,7 @@ export interface Damage {
   source: "AI" | "MANUAL";
   t_start_s: number;
   t_end_s: number;
-  evidence?: { frame_t_s: number; overview_path?: string; crop_path?: string; bbox?: number[] };
+  evidence?: { frame_t_s: number; overview_path?: string; crop_path?: string; bbox?: number[]; media_url?: string };
   diagram?: { x: number; y: number };
   group_id: string | null;
 }

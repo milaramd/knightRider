@@ -156,16 +156,11 @@ export function Walkaround() {
 
   return (
     <section className="stack" style={{ ["--gap" as string]: "var(--sp-4)" }}>
-      <div className="page-head">
-        <span className="eyebrow">Paso 3 · Vuelta 360°</span>
-        <h2>Graba una vuelta al coche</h2>
-        <p>Camine despacio alrededor del coche, a 1–1,5 m, apuntando siempre a la carrocería.</p>
-      </div>
-
       {!camera ? (
         (phase === "ready" || phase === "error") && (
           <SourcePrompt
             what="la vuelta 360°"
+            hint="Camine despacio alrededor del coche, a 1–1,5 m, apuntando siempre a la carrocería."
             cameraLabel="Grabar con la cámara"
             cameraHint="Con anillo de cobertura"
             filesLabel="Subir un vídeo"

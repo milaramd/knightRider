@@ -48,15 +48,8 @@ export function WheelMap() {
 
   return (
     <section className="glass card">
-      <div className="page-head">
-        <span className="eyebrow">Paso 2 · {ORDER.filter(complete).length} de 4 ruedas</span>
-        <h2>Ruedas</h2>
-        <p>Flanco (medida) y banda (profundidad) de cada rueda. Empieza por la que brilla.</p>
-      </div>
-
       <div className="wheelmap">
         <svg className="car-top" viewBox="0 0 100 200" aria-hidden="true">
-          <text x="50" y="9" textAnchor="middle">DELANTE</text>
           <rect x="18" y="16" width="64" height="176" rx="22" className="car-body" />
           <path d="M27 62 Q50 52 73 62 L70 80 Q50 74 30 80 Z" className="car-win" />
           <path d="M30 150 Q50 156 70 150 L73 164 Q50 172 27 164 Z" className="car-win" />

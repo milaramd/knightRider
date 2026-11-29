@@ -77,6 +77,11 @@
 .sheet-modal .chips .btn { padding: 0 var(--sp-2); font-size: var(--fs-sm); height: 48px; }
 .sheet-modal .sides { display: flex; gap: var(--sp-2); }
 .sheet-modal .sides .chip { flex: 1; justify-content: center; height: 44px; }
+.sheet-modal .media-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.sheet-modal .media-pick .btn { height: 48px; padding: 0 var(--sp-2); font-size: var(--fs-sm); }
+.sheet-modal .media-attached { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-lg); min-width: 0; }
+.sheet-modal .media-attached img { width: 44px; height: 44px; object-fit: cover; border-radius: var(--r-md); flex: none; }
+.sheet-modal .media-attached .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* tokens.css makes glass opaque under reduced transparency but forgets --glass-fill-thick */
 @media (prefers-reduced-transparency: reduce) {
   .sheet-modal { --_fill-top: var(--bg-elevated); --_fill-bottom: var(--bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }

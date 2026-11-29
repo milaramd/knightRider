@@ -50,11 +50,6 @@ export function NewInspection() {
 
   return (
     <form className="glass card" onSubmit={submit}>
-      <div className="page-head">
-        <span className="eyebrow">Paso 1</span>
-        <h2>Matrícula del vehículo</h2>
-        <p>La verás en el informe del cliente y en la hoja de entrada.</p>
-      </div>
       <div className="field">
         <label className="visually-hidden" htmlFor="plate">Matrícula</label>
         <div className="plate-field">
