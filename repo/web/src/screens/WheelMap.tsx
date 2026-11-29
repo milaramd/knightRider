@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, subscribe } from "../api/client";
 import type { InspectionAggregate, TreadStatus, WheelPos } from "../api/types";
 import { Icon } from "../ui/glass";
+import { getDraft, markWheelDone, patchDraft } from "../drafts";
 
 /** Step 1: top view, FL -> FR -> RR -> RL (natural walk). The next wheel glows.
  *  Tiles sit where the wheel is (left wheels left = vehicle's own sides), see .wt-* in rodi-glass.css. */
@@ -29,7 +30,12 @@ export function WheelMap() {
 
   useEffect(() => {
     let live = true;
-    const load = () => api.getInspection(id).then((a) => live && setAgg(a), () => {});
+    const load = () =>
+      api.getInspection(id).then((a) => {
+        if (!live) return;
+        setAgg(a);
+        if (a.plate && getDraft(id)?.plate !== a.plate) patchDraft(id, { plate: a.plate });
+      }, () => {});
     load();
     const off = subscribe(id, { "tyre.decoded": load, "tread.measured": load, "media.stored": load });
     return () => {
@@ -113,10 +119,9 @@ export function WheelMap() {
 
 /** Wheel steps the receptionist finished on this device (capture screens write these). */
 export function markDone(id: string, pos: WheelPos, kind: "SIDEWALL" | "TREAD") {
-  const s = readDone(id);
-  s.add(`${pos}:${kind}`);
-  try { localStorage.setItem(`rodi:done:${id}`, JSON.stringify([...s])); } catch { /* private mode */ }
+  markWheelDone(id, pos, kind);
 }
 function readDone(id: string): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(`rodi:done:${id}`) ?? "[]") as string[]); } catch { return new Set(); }
+  const wheels = getDraft(id)?.wheels ?? {};
+  return new Set(Object.entries(wheels).flatMap(([p, w]) => (w?.done ?? []).map((k) => `${p}:${k}`)));
 }
