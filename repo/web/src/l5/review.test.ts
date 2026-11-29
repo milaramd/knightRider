@@ -41,3 +41,24 @@ describe("missingEvidence", () => {
     expect(missingEvidence(s)).toEqual([1]);
   });
 });
+
+describe("reduce media", () => {
+  it("attaches a photo to an existing damage, clearing its missing evidence", () => {
+    const s = intake([dmg(1, { t_start_s: 7 }), dmg(2)]);
+    const next = reduce(s, { kind: "media", n: 1, media_url: "/m/late.jpg" });
+    expect(next.damages[0].evidence).toEqual({ frame_t_s: 7, media_url: "/m/late.jpg" });
+    expect(missingEvidence(next)).toEqual([2]);
+    expect(s.damages[0].evidence).toBeUndefined();
+  });
+
+  it("keeps existing evidence fields and frame time", () => {
+    const s = intake([dmg(1, { evidence: { frame_t_s: 3, overview_path: "kf/3.jpg", bbox: [0, 0, 0.1, 0.1] } })]);
+    const next = reduce(s, { kind: "media", n: 1, media_url: "/m/x.jpg" });
+    expect(next.damages[0].evidence).toEqual({ frame_t_s: 3, overview_path: "kf/3.jpg", bbox: [0, 0, 0.1, 0.1], media_url: "/m/x.jpg" });
+  });
+
+  it("ignores an unknown damage", () => {
+    const s = intake([dmg(1)]);
+    expect(reduce(s, { kind: "media", n: 9, media_url: "/m/x.jpg" })).toBe(s);
+  });
+});

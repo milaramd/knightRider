@@ -9,15 +9,16 @@ import { draft, l5api } from "./api";
 import { counts, missingEvidence, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
-import { Alert, GlassSelect, Icon } from "../ui/glass";
+import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
 import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
-import { useNextBlock } from "../flow";
+import { useLeaveGuard, useNextBlock } from "../flow";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
  *  - Tap a keyframe (sector strip) or the diagram → part + side auto-filled → pick the type.
  *  - Evidence: a photo per damage, or one video showing all the damage in a single take.
- *    The flow's "next" arrow stays blocked while a live damage has neither.
+ *    The flow's "next" arrow and "Hoja de entrada" stay blocked while a live damage has neither;
+ *    a "Foto" button on each such row fixes it in place.
  *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
  *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
  *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB; damage routes pending). */
@@ -79,12 +80,15 @@ export function DamageReview() {
 
   const c = useMemo(() => (state ? counts(state) : null), [state]);
   const missing = useMemo(() => (state ? missingEvidence(state) : []), [state]);
-  useNextBlock(
-    missing.length
+  const [photoBusy, setPhotoBusy] = useState<number | null>(null);
+  const block = videoBusy
+    ? "Subiendo el vídeo de los daños…"
+    : missing.length
       ? `Falta foto o vídeo ${missing.length === 1 ? "del daño" : "de los daños"} ${missing.join(", ")}. ` +
-          "Añade una foto a cada daño o graba un vídeo con todos los daños."
-      : null,
-  );
+        "Añade una foto a cada daño o graba un vídeo con todos los daños."
+      : null;
+  useNextBlock(block);
+  useLeaveGuard(videoBusy ? "Se está subiendo el vídeo de los daños. ¿Salir igualmente?" : null);
   if (error) return <section className="l5 glass card"><Alert type="danger" title="No se pudo cargar">{error}</Alert><Link className="btn btn--lg btn--block" to="/l5">Vídeos procesados</Link></section>;
   if (!state || !c) return <section className="l5 glass card row"><span className="spinner" /> Cargando…</section>;
 
@@ -107,6 +111,10 @@ export function DamageReview() {
   const elapsed = Math.max(0, Math.round((now - started.current) / 1000));
 
   const openSheet = async () => {
+    if (block) {
+      toast(block, { type: "warning" });
+      return;
+    }
     try {
       const withTime: Intake = { ...state, notes: [...(state.notes ?? []), `Revisión en recepción: ${elapsed} s.`] };
       window.open(await l5api.sheetURL(withTime), "_blank");
@@ -133,6 +141,21 @@ export function DamageReview() {
       setApiNote((e as Error).message);
     } finally {
       setVideoBusy(false);
+    }
+  };
+
+  // Per-damage fix for "sin foto ni vídeo": one photo straight from the camera.
+  const attachPhoto = async (n: number) => {
+    setPhotoBusy(n);
+    try {
+      const f = await cap.systemCamera("photo");
+      if (!f) return;
+      const media_url = id ? (await api.uploadMedia(id, f, { kind: "DAMAGE" })).url : URL.createObjectURL(f.blob);
+      act({ kind: "media", n, media_url });
+    } catch (e) {
+      setApiNote((e as Error).message);
+    } finally {
+      setPhotoBusy(null);
     }
   };
 
@@ -182,15 +205,21 @@ export function DamageReview() {
                 {d.zone_label_es || zoneLabel(d.part, d.side, d.position ?? "")}
                 <span className={`badge ${STATUS_BADGE[d.status][1]}`}>{STATUS_BADGE[d.status][0]}</span>
                 {d.group_id && <span className="group-tag">mismo golpe {d.group_id}</span>}
-                {missing.includes(d.n) && <span className="badge badge--warning">sin foto</span>}
+                {missing.includes(d.n) && <span className="badge badge--warning">sin foto ni vídeo</span>}
               </div>
               <div className="meta">
                 {TYPE_CHIPS.find((t) => t.type === d.type)?.es ?? d.type} · {d.source === "AI" ? `propuesta (${Math.round(d.confidence * 100)} %)` : "añadido"} · {d.t_start_s.toFixed(0)} s
                 {d.evidence?.overview_path && <> · <a href={url(d.evidence.overview_path)} target="_blank" rel="noreferrer">fotograma</a></>}
-                {d.evidence?.media_url && <> · <a href={d.evidence.media_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>foto/vídeo</a></>}
+                {d.evidence?.media_url && <> · <a href={d.evidence.media_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>foto</a></>}
               </div>
             </div>
             <div className="acts">
+              {missing.includes(d.n) && (
+                <button className={`btn btn--sm btn--accent ${photoBusy === d.n ? "is-loading" : ""}`} disabled={photoBusy !== null}
+                  onClick={(e) => { e.stopPropagation(); attachPhoto(d.n); }}>
+                  <Icon name="camera" /> Foto
+                </button>
+              )}
               {([["CONFIRMED", "Confirmado", "conf"], ["PENDING", "Pendiente", "pend"], ["REJECTED", "Descartar", "rej"]] as Array<[DamageStatus, string, string]>).map(([st, es, cls]) => (
                 <button key={st} className={`btn btn--sm ${cls} ${d.status === st ? "on" : ""}`} aria-pressed={d.status === st} onClick={(e) => { e.stopPropagation(); act({ kind: "status", n: d.n, status: st }); }}>{es}</button>
               ))}
@@ -229,10 +258,10 @@ export function DamageReview() {
         <AddSheet
           initial={adding.zone}
           where={adding.kf ? `${VIEW_ES[adding.kf.view]} · ${adding.t.toFixed(1)} s` : "diagrama"}
-          hasVideo={!!state.damage_video}
+          covered={!!state.damage_video || !!adding.kf}
           onCancel={() => { setAdding(null); setIntro(false); }}
           onAdd={async (zone, type, file) => {
-            // A photo is required unless the damage video covers it. Inspections upload it;
+            // A photo is required unless the damage video or the tapped keyframe covers it. Inspections upload it;
             // the /l5 demo has no inspection, so it stays a local blob URL.
             const media_url = !file ? undefined : id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
             act({ kind: "add", zone, type, t: adding.t, kf: adding.kf, tap: adding.tap, media_url });
@@ -253,11 +282,12 @@ const STATUS_BADGE: Record<DamageStatus, [string, string]> = {
 };
 
 /** Bottom sheet: zone pre-filled from the tap; pick a type and attach a photo, then add.
- *  The photo is optional once the review has a video of all the damage. */
-function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
+ *  The photo is optional when a video of all the damage or the tapped keyframe covers it. */
+function AddSheet({ initial, where, covered, onAdd, onCancel }: {
   initial: TapZone;
   where: string;
-  hasVideo: boolean;
+  /** A damage video or the tapped keyframe already counts as evidence, so the photo is optional. */
+  covered: boolean;
   onAdd: (z: TapZone, t: DamageType, media: CapturedFile | null) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -268,7 +298,7 @@ function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const sided = zones.parts.find((p) => p.part === zone.part)?.sided ?? true;
-  const preview = useMemo(() => (media && media.blob.type.startsWith("image/") ? URL.createObjectURL(media.blob) : null), [media]);
+  const preview = useMemo(() => (media ? URL.createObjectURL(media.blob) : null), [media]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const take = async (get: () => Promise<CapturedFile | null>) => {
@@ -281,7 +311,7 @@ function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
     }
   };
   const add = async () => {
-    if (!type || (!media && !hasVideo)) return;
+    if (!type || (!media && !covered)) return;
     setBusy(true);
     setErr(null);
     try {
@@ -309,7 +339,7 @@ function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
         label="Tipo de daño" value={type ?? ""} placeholder="Tipo de daño" onChange={(t) => setType(t || null)}
         options={TYPE_CHIPS.map((c) => ({ value: c.type, label: c.es }))} />
       <div className="media-pick">
-        <button className={`btn ${media || hasVideo ? "" : "btn--accent"}`} onClick={() => take(() => cap.systemCamera("photo"))} disabled={busy}>
+        <button className={`btn ${media || covered ? "" : "btn--accent"}`} onClick={() => take(() => cap.systemCamera("photo"))} disabled={busy}>
           <Icon name="camera" /> Foto
         </button>
         <button className="btn" onClick={() => take(async () => (await cap.pickFiles("image/*", false))[0] ?? null)} disabled={busy}>
@@ -318,14 +348,14 @@ function AddSheet({ initial, where, hasVideo, onAdd, onCancel }: {
       </div>
       {media && (
         <div className="media-attached glass-inset">
-          {preview ? <img src={preview} alt="" /> : <Icon name="video" />}
+          {preview && <img src={preview} alt="" />}
           <span className="grow small">{media.name}</span>
           <span className="ok"><Icon name="check" /></span>
         </div>
       )}
       {err && <Alert type="danger">{err}</Alert>}
-      <button className={`btn btn--filled btn--lg btn--block ${busy ? "is-loading" : ""}`} onClick={add} disabled={!type || (!media && !hasVideo) || busy}>
-        {!media && !hasVideo ? "Añade una foto" : !type ? "Elige el tipo de daño" : "Añadir daño"}
+      <button className={`btn btn--filled btn--lg btn--block ${busy ? "is-loading" : ""}`} onClick={add} disabled={!type || (!media && !covered) || busy}>
+        {!media && !covered ? "Añade una foto" : !type ? "Elige el tipo de daño" : "Añadir daño"}
       </button>
       <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>

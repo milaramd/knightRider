@@ -13,6 +13,7 @@ export type Action =
   | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number }; media_url?: string }
   | { kind: "edit"; n: number; zone: TapZone }
   | { kind: "video"; video: Intake["damage_video"] | null }
+  | { kind: "media"; n: number; media_url: string }
   | { kind: "reset"; intake: Intake };
 
 function nextGroup(ds: Damage[]): string {
@@ -54,6 +55,13 @@ export function reduce(s: Intake, a: Action): Intake {
       d.group_id = null;
       const left = ds.filter((x) => x.group_id === g);
       if (left.length === 1) left[0].group_id = null;
+      break;
+    }
+    case "media": {
+      // Photo attached after creation (e.g. a damage left without evidence once the video was removed).
+      const d = find(a.n);
+      if (!d) return s;
+      d.evidence = { frame_t_s: d.t_start_s, ...d.evidence, media_url: a.media_url };
       break;
     }
     case "edit": {
