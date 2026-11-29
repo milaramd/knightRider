@@ -9,7 +9,7 @@ export DATABASE_URL ?= postgres://rodi:rodi@127.0.0.1:5432/rodi?sslmode=disable
 export RODI_WORKER_URL ?= http://127.0.0.1:8090
 COMPOSE := docker compose -f deploy/docker-compose.yml
 
-.PHONY: help dev build grade l2-synth l2-bench test worker db db-down web web-dev api fmt vet clean l3-assets l3-calib l3-sim demo-seed sample-reportes l5-eval l5-yolo-data l5-yolo-train-parts l5-yolo-train-damage
+.PHONY: help dev build grade l2-synth l2-bench test worker db db-down web web-dev api fmt vet clean l3-assets l3-calib l3-sim demo-seed sample-reportes l5-eval l5-yolo-data l5-yolo-train-parts l5-yolo-train-damage demo-backup
 
 help: ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -104,6 +104,15 @@ l5-yolo-train-parts: ## L5 YOLO proposer: YOLO11n-seg on Carparts-seg types (RTX
 
 l5-yolo-train-damage: ## L5 YOLO proposer: YOLO11s-seg on CarDD (needs ~/data/cardd-yolo + licence, ~1-2 h est.)
 	cd worker && uv run --extra gpu python -m train.train damage --data $(HOME)/data/cardd-yolo/cardd.yaml
+
+# Demo backup video (README "Vídeo de respaldo de la demo"). Throwaway stack: fresh SPA build,
+# rodi-api on DEMO_PORT (8196) with a scratch DB (DEMO_DB=rodi_demo in DEMO_PG_CONTAINER=deploy-db-1,
+# dropped at the end), data under a temp dir. Reads (never starts) DEMO_WORKER_URL (default :8091)
+# and DEMO_HACK26_URL (default :8000, damage boxes; "" = none). DEMO_VIDEO = walk-around
+# (RODI data, by path only). Output under DEMO_OUT (data/demo, git-ignored). DEMO_PY = a Python with
+# Pillow + OpenCV (e.g. worker/.venv/bin/python). DEMO_PACE / DEMO_FAST / DEMO_HEADED: see tools/demo/record.mjs.
+demo-backup: ## record the demo backup video + screenshots into data/demo (see README)
+	tools/demo/run.sh
 
 test: ## Go tests + vet + TS typecheck (+ worker tests if venv exists)
 	go vet ./...
