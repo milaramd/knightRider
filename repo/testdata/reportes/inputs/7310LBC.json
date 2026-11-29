@@ -1,0 +1,41 @@
+{
+  "schema": "rodi.report-input.v1",
+  "vehicle": {
+    "plate": "7310 LBC",
+    "make_model": "Renault Clio",
+    "color": "Rojo",
+    "odometer_km": 142300,
+    "order_no": "OT-2611-027",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "inner_mm": 1.1,
+      "center_mm": 1.4,
+      "outer_mm": 1.9,
+      "source": "AUTO",
+      "tyre": "185/65 R15 88H DOT AB12 0919"
+    },
+    "FR": {
+      "inner_mm": 1.3,
+      "center_mm": 1.5,
+      "outer_mm": 2.0,
+      "source": "AUTO",
+      "tyre": "185/65 R15 88H DOT AB12 0919"
+    },
+    "RL": {
+      "inner_mm": 4.1,
+      "center_mm": 4.3,
+      "outer_mm": 4.2,
+      "source": "AUTO",
+      "tyre": "185/65 R15 88H DOT AB12 0919"
+    },
+    "RR": {
+      "inner_mm": 4.3,
+      "center_mm": 4.4,
+      "outer_mm": 4.5,
+      "source": "AUTO",
+      "tyre": "185/65 R15 88H DOT AB12 0919"
+    }
+  }
+}

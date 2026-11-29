@@ -1,0 +1,41 @@
+{
+  "schema": "rodi.report-input.v1",
+  "vehicle": {
+    "plate": "1188 MNZ",
+    "make_model": "Peugeot 3008",
+    "color": "Negro",
+    "odometer_km": 45020,
+    "order_no": "OT-2611-036",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "inner_mm": 6.1,
+      "center_mm": 6.2,
+      "outer_mm": 6.0,
+      "source": "AUTO",
+      "tyre": "225/55 R18 98V DOT 5KL2 3124"
+    },
+    "FR": {
+      "inner_mm": 5.9,
+      "center_mm": 6.0,
+      "outer_mm": 6.1,
+      "source": "AUTO",
+      "tyre": "225/55 R18 98V DOT 5KL2 3124"
+    },
+    "RL": {
+      "inner_mm": 5.8,
+      "center_mm": 5.8,
+      "outer_mm": 5.7,
+      "source": "AUTO",
+      "tyre": "225/55 R18 98V DOT 5KL2 3124"
+    },
+    "RR": {
+      "inner_mm": 5.9,
+      "center_mm": 6.0,
+      "outer_mm": 5.8,
+      "source": "AUTO",
+      "tyre": "225/55 R18 98V DOT 5KL2 3124"
+    }
+  }
+}

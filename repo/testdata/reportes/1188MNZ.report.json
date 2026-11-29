@@ -1,0 +1,123 @@
+{
+  "schema": "rodi.report.v1",
+  "level": 4,
+  "element": "1188MNZ",
+  "ok": true,
+  "elapsed_ms": 0,
+  "generated_at": "2026-11-29T02:10:35Z",
+  "ref_date": "2026-11-29",
+  "lang": "es",
+  "vehicle": {
+    "plate": "1188 MNZ",
+    "make_model": "Peugeot 3008",
+    "color": "Negro",
+    "odometer_km": 45020,
+    "order_no": "OT-2611-036",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "wheel_pos": "FL",
+      "inner_mm": 6.1,
+      "center_mm": 6.2,
+      "outer_mm": 6,
+      "min_mm": 6,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/55 R18",
+        "load_index": 98,
+        "speed_symbol": "V",
+        "dot_week": 31,
+        "dot_year": 2024,
+        "age_years": 2,
+        "source": "MANUAL"
+      }
+    },
+    "FR": {
+      "wheel_pos": "FR",
+      "inner_mm": 5.9,
+      "center_mm": 6,
+      "outer_mm": 6.1,
+      "min_mm": 5.9,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/55 R18",
+        "load_index": 98,
+        "speed_symbol": "V",
+        "dot_week": 31,
+        "dot_year": 2024,
+        "age_years": 2,
+        "source": "MANUAL"
+      }
+    },
+    "RL": {
+      "wheel_pos": "RL",
+      "inner_mm": 5.8,
+      "center_mm": 5.8,
+      "outer_mm": 5.7,
+      "min_mm": 5.7,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/55 R18",
+        "load_index": 98,
+        "speed_symbol": "V",
+        "dot_week": 31,
+        "dot_year": 2024,
+        "age_years": 2,
+        "source": "MANUAL"
+      }
+    },
+    "RR": {
+      "wheel_pos": "RR",
+      "inner_mm": 5.9,
+      "center_mm": 6,
+      "outer_mm": 5.8,
+      "min_mm": 5.8,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/55 R18",
+        "load_index": 98,
+        "speed_symbol": "V",
+        "dot_week": 31,
+        "dot_year": 2024,
+        "age_years": 2,
+        "source": "MANUAL"
+      }
+    }
+  },
+  "axles": {
+    "front": {
+      "status": "OK",
+      "action": "NONE",
+      "diff_mm": 0.1
+    },
+    "rear": {
+      "status": "OK",
+      "action": "NONE",
+      "diff_mm": 0.1
+    }
+  },
+  "overall_status": "OK",
+  "recommendations": [
+    {
+      "code": "ALL_OK",
+      "priority": "INFO",
+      "scope": "VEHICLE",
+      "text_es": "Los cuatro neumáticos están en buen estado. No hace falta ninguna intervención; volveremos a revisarlos en la próxima visita.",
+      "text_ca": "Els quatre pneumàtics estan en bon estat. No cal cap intervenció; els tornarem a revisar a la propera visita."
+    }
+  ],
+  "summary_es": "Eje delantero en buen estado (5,9–6,0 mm). Eje trasero en buen estado (5,7–5,8 mm)."
+}

@@ -9,7 +9,7 @@ export DATABASE_URL ?= postgres://rodi:rodi@127.0.0.1:5432/rodi?sslmode=disable
 export RODI_WORKER_URL ?= http://127.0.0.1:8090
 COMPOSE := docker compose -f deploy/docker-compose.yml
 
-.PHONY: help dev build grade l2-synth l2-bench test worker db db-down web web-dev api fmt vet clean l3-assets l3-calib l3-sim demo-seed l5-eval l5-yolo-data l5-yolo-train-parts l5-yolo-train-damage
+.PHONY: help dev build grade l2-synth l2-bench test worker db db-down web web-dev api fmt vet clean l3-assets l3-calib l3-sim demo-seed sample-reportesl5-eval l5-yolo-data l5-yolo-train-parts l5-yolo-train-damage
 
 help: ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -78,6 +78,14 @@ demo-seed: ## L5: process the 5 sample videos into out/l5 (+ eval, GT-simulated 
 	go run ./cmd/rodi-l5 simulate --pred out/l5 --gt testdata/l5 > out/l5/_simulate.json
 	for f in out/l5/*.review-sim.json; do go run ./cmd/rodi-l5 sheet --finalize=false $$f > $${f%.review-sim.json}.sheet.html; done
 	@echo "open out/l5/*.sheet.html, or run the API and browse /l5"
+
+SAMPLE := testdata/reportes
+sample-reportes: ## Reportes: regenerate the invented sample visits (intake + tyre report) in testdata/reportes
+	python3 tools/sample_reportes.py --out $(SAMPLE)
+	go run ./cmd/rodi-l5 finalize $$(ls $(SAMPLE)/*.json | grep -v '/_' | grep -v '\.report\.json')
+	rm -rf $(SAMPLE)/.l4 && RODI_L4_RENDER=0 go run ./cmd/rodi-grade l4 --in $(SAMPLE)/inputs --out $(SAMPLE)/.l4 --ref-date 2026-11-29
+	for f in $(SAMPLE)/.l4/*.json; do b=$$(basename $$f .json); [ -f $(SAMPLE)/inputs/$$b.json ] && mv $$f $(SAMPLE)/$$b.report.json; done; rm -rf $(SAMPLE)/.l4
+	@echo "browse it: RODI_L5_OUT=$(SAMPLE) make api, then /l5"
 
 l5-eval: ## L5: view/side accuracy vs hand labels + damage recall/precision vs GT
 	go run ./cmd/rodi-l5 eval --pred out/l5 --gt testdata/l5

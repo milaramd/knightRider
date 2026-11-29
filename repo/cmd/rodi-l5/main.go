@@ -9,6 +9,7 @@
 //	rodi-l5 sheet   out/l5/elisenda.json > sheet.html     RODI-style intake sheet (HTML)
 //	rodi-l5 sheet   --pdf out/l5/elisenda.json > s.pdf    via Gotenberg (RODI_GOTENBERG_URL)
 //	rodi-l5 compare out/l5/a.json out/l5/b.json           rodi.compare.v1
+//	rodi-l5 finalize out/l5/a.json [b.json...]            renumber + labels + summary, rewritten in place
 //	rodi-l5 views   testdata/l5/cues/jordi.cues.json      print the sector track
 //	rodi-l5 simulate --pred out/l5 --gt testdata/l5       simulated tap-review from GT (see below)
 package main
@@ -29,7 +30,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|views|simulate> ... (see source header)")
+	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|finalize|views|simulate> ... (see source header)")
 	os.Exit(2)
 }
 
@@ -47,6 +48,8 @@ func main() {
 		err = cmdSheet(os.Args[2:])
 	case "compare":
 		err = cmdCompare(os.Args[2:])
+	case "finalize":
+		err = cmdFinalize(os.Args[2:])
 	case "views":
 		err = cmdViews(os.Args[2:])
 	case "simulate":
@@ -253,6 +256,33 @@ func cmdSheet(args []string) error {
 		return sh.PDF(context.Background(), os.Stdout, in)
 	}
 	return sh.HTML(context.Background(), os.Stdout, in)
+}
+
+// cmdFinalize applies intake.Finalize (the same pass /api/v1/l5/finalize runs)
+// to each file and rewrites it in place. Used to build testdata/reportes.
+func cmdFinalize(args []string) error {
+	if len(args) == 0 {
+		usage()
+	}
+	z, err := schema.Zones()
+	if err != nil {
+		return err
+	}
+	for _, p := range args {
+		in, err := loadIntake(p)
+		if err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+		intake.Finalize(z, in)
+		b, err := json.MarshalIndent(in, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, append(b, '\n'), 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func cmdCompare(args []string) error {

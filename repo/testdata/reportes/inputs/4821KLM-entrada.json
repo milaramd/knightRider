@@ -1,0 +1,41 @@
+{
+  "schema": "rodi.report-input.v1",
+  "vehicle": {
+    "plate": "4821 KLM",
+    "make_model": "Seat León",
+    "color": "Gris",
+    "odometer_km": 61250,
+    "order_no": "OT-2611-014",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "inner_mm": 5.0,
+      "center_mm": 5.2,
+      "outer_mm": 5.1,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 4B2X 2221"
+    },
+    "FR": {
+      "inner_mm": 4.8,
+      "center_mm": 5.0,
+      "outer_mm": 4.9,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 4B2X 2221"
+    },
+    "RL": {
+      "inner_mm": 2.3,
+      "center_mm": 2.5,
+      "outer_mm": 2.6,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 4B2X 2221"
+    },
+    "RR": {
+      "inner_mm": 2.5,
+      "center_mm": 2.7,
+      "outer_mm": 2.6,
+      "source": "AUTO",
+      "tyre": "205/55 R16 91V DOT 4B2X 2221"
+    }
+  }
+}
