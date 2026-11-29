@@ -8,9 +8,10 @@ import {
 import { getReceptionist } from "../receptionist";
 import { Alert, Icon, Segmented, toast } from "../ui/glass";
 import { useHideTabBar } from "../ui/scrollHide";
-import { calibApi } from "./api";
+import { CalibError, calibApi } from "./api";
 import {
-  currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, photoExt, sessionsOf, setOperator, slug, zonesDone,
+  currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, photoExt, sessionsOf, setOperator, sizeForTyre, slug,
+  zonesDone,
   type CalibSummary,
 } from "./logic";
 import { usePreview } from "./usePreview";
@@ -53,15 +54,23 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   const required = zone ? gaugeRequired(tyreObj, zone) : false;
   const g = parseGauge(gauge);
 
-  // Another tyre / method / operator: resume its last pass.
+  // Another tyre / method / operator: resume its last pass. A photo still waiting for its
+  // reading was shot for the old selection: drop it, never save it under the new one.
   const selKey = `${tyre}|${method}|${op}`;
   useEffect(() => {
     setPass(currentPass(tyreObj, method, operator));
     setRetake(null);
+    clearPending();
   }, [selKey, !!summary]); // only when the selection changes, not on every upload
+  // Another tyre: its own size (or none) and no reading typed for the old one.
+  useEffect(() => {
+    setSize(sizeForTyre(tyreObj));
+    setGauge("");
+  }, [tyre]);
+  // A tyre getting its first photo (maybe on another phone) brings the size saved with it.
   useEffect(() => {
     if (tyreObj?.tyre_size) setSize(tyreObj.tyre_size);
-  }, [tyre, !!tyreObj]); // a known tyre brings its size
+  }, [!!tyreObj]);
 
   // Stopwatch of one pass: from the camera being ready on an empty pass to its 3rd photo,
   // minus the time the gauge field had the focus (the receptionist doesn't type readings).
@@ -91,7 +100,8 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
     setErr(null);
     file.name = `p${pass}_${zone.toLowerCase()}.${photoExt(file)}`;
     try {
-      const res = await calibApi.l3Photo({ tyre, method, operator, pass, zone, gauge_mm: reading, tyre_size: size.trim() }, file);
+      const res = await calibApi.l3Photo(
+        { tyre, method, operator, pass, zone, gauge_mm: reading, tyre_size: size.trim(), retake: retake != null }, file);
       setOperator(operator);
       onSummary(res.summary);
       clearPending();
@@ -108,6 +118,13 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
       if (nextZone(now) == null) toast(`${tyre}: pasada ${pass} completa`, { type: "success" });
     } catch (e) {
       setErr((e as Error).message);
+      if (e instanceof CalibError && e.status === 409) {
+        // That groove already has a photo (another phone under the same name, or a lost
+        // answer): drop this one and reload the progress so the pass shows it as done.
+        clearPending();
+        setGauge("");
+        calibApi.summary().then(onSummary, () => {});
+      }
     } finally {
       setBusy(false);
     }

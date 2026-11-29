@@ -32,9 +32,13 @@ export const calibApi = {
   /** Reserves the next free sidewall id (s01, s02, ...). */
   newL2Element: () => newId("l2/element"),
 
-  /** One tread photo of the bench (+ the gauge reading typed for that groove, if any). */
+  /** One tread photo of the bench (+ the gauge reading typed for that groove, if any). A groove
+   *  that already has a photo answers 409 unless `retake` (the operator tapped it to repeat it). */
   l3Photo(
-    meta: { tyre: string; method: Method; operator: string; pass: number; zone: Zone; gauge_mm?: number | null; tyre_size?: string },
+    meta: {
+      tyre: string; method: Method; operator: string; pass: number; zone: Zone;
+      gauge_mm?: number | null; tyre_size?: string; retake?: boolean;
+    },
     file: CapturedFile,
   ) {
     const fd = new FormData();
@@ -45,6 +49,7 @@ export const calibApi = {
     fd.set("zone", meta.zone);
     if (meta.gauge_mm != null) fd.set("gauge_mm", String(meta.gauge_mm));
     if (meta.tyre_size) fd.set("tyre_size", meta.tyre_size);
+    if (meta.retake) fd.set("retake", "1");
     fd.set("file", file.blob, file.name);
     return fetch(`${BASE}/l3/photo`, { method: "POST", body: fd }).then(json<{ summary: CalibSummary }>);
   },

@@ -98,6 +98,13 @@ export function nextZone(done: readonly Zone[]): Zone | null {
   return ZONES.find((z) => !done.includes(z)) ?? null;
 }
 
+/** Size field once the tyre field changes: that tyre's known size, else empty. A size shown for
+ *  one tyre must never stay for another: every photo uploads the field as its tyre_size, and
+ *  rodi-l3-calib takes the tyre radius from it. */
+export function sizeForTyre(tyre: L3Tyre | undefined): string {
+  return tyre?.tyre_size ?? "";
+}
+
 /** A gauge reading is required for the first photo of each tyre zone; later photos may add one. */
 export function gaugeRequired(tyre: L3Tyre | undefined, zone: Zone): boolean {
   return !(tyre?.gauge[zone]?.length);

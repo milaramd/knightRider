@@ -77,6 +77,17 @@ func TestCalibRoutes(t *testing.T) {
 		t.Errorf("bad method: %d", res.StatusCode)
 	}
 	res.Body.Close()
+	// Same groove again from another phone under the same name: 409, unless retake=1.
+	same := map[string]string{"tyre": "t01", "method": "coin", "operator": "Marcel", "pass": "1", "zone": "INNER"}
+	if res = postMultipart(t, ts.URL+"/api/v1/calib/l3/photo", same, "photo.jpg"); res.StatusCode != http.StatusConflict {
+		t.Errorf("duplicate first shot: %d", res.StatusCode)
+	}
+	res.Body.Close()
+	same["retake"] = "1"
+	if res = postMultipart(t, ts.URL+"/api/v1/calib/l3/photo", same, "photo.jpg"); res.StatusCode != 201 {
+		t.Errorf("retake: %d", res.StatusCode)
+	}
+	res.Body.Close()
 	res, _ = http.Post(ts.URL+"/api/v1/calib/l3/timing", "application/json",
 		strings.NewReader(`{"tyre":"t01","method":"coin","operator":"Marcel","pass":1,"seconds":30,"retakes":0}`))
 	if res.StatusCode != 201 {

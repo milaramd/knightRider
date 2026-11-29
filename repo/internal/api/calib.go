@@ -5,7 +5,8 @@ package api
 // RODI_CALIB_DIR (internal/calib) and downloaded as zips the bench tools read as they are:
 //
 //	GET  /api/v1/calib/summary      progress (rodi.calib summary: l3 + l2)
-//	POST /api/v1/calib/l3/photo     multipart: tyre, method, operator, pass, zone, [gauge_mm], [tyre_size], file
+//	POST /api/v1/calib/l3/photo     multipart: tyre, method, operator, pass, zone, [gauge_mm], [tyre_size], [retake=1], file
+//	                                409 if that tyre/method/operator/pass/zone has a photo and retake is not 1
 //	POST /api/v1/calib/l3/timing    {tyre, method, operator, pass, seconds, retakes}
 //	POST /api/v1/calib/l3/tyre      -> {id}: reserves the next free tyre id (t01, t02, ...)
 //	POST /api/v1/calib/l2/element   -> {id}: reserves the next free sidewall id (s01, s02, ...)
@@ -137,6 +138,7 @@ func (s *Server) calibL3Photo(w http.ResponseWriter, r *http.Request) {
 	p, err := s.Calib.SaveL3Photo(calib.L3Photo{
 		Tyre: r.FormValue("tyre"), Method: r.FormValue("method"), Operator: r.FormValue("operator"),
 		Pass: pass, Zone: r.FormValue("zone"), GaugeMM: g, Size: r.FormValue("tyre_size"),
+		Retake: r.FormValue("retake") == "1",
 	}, fh.Filename, f)
 	if err != nil {
 		calibErr(w, err)

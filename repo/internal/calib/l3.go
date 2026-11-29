@@ -25,6 +25,9 @@ type L3Photo struct {
 	Size     string   `json:"tyre_size,omitempty"`
 	File     string   `json:"file"` // relative to l3/photos
 	At       string   `json:"at"`
+	// Retake: the operator chose to replace that groove's photo. Without it, a photo already
+	// stored under the same tyre/method/operator/pass/zone is refused (ErrExists).
+	Retake bool `json:"retake,omitempty"`
 }
 
 func (p L3Photo) key() string {
@@ -78,6 +81,8 @@ func NormalizeL3(p *L3Photo) error {
 
 // SaveL3Photo stores the photo at <tyre>/<method>/<operator>/p<pass>_<zone>.<ext> (a retake
 // replaces it) and appends its record. name is the upload's file name (for the extension).
+// A first shot (not p.Retake) onto a groove that already has a photo answers ErrExists: two
+// phones under the same operator name on the same pass would otherwise overwrite each other.
 func (s *Store) SaveL3Photo(p L3Photo, name string, r io.Reader) (L3Photo, error) {
 	if err := NormalizeL3(&p); err != nil {
 		return p, err
@@ -88,11 +93,15 @@ func (s *Store) SaveL3Photo(p L3Photo, name string, r io.Reader) (L3Photo, error
 	stem := fmt.Sprintf("p%d_%s", p.Pass, strings.ToLower(p.Zone))
 	p.File = filepath.ToSlash(filepath.Join(dir, stem+imageExt(name)))
 	abs := filepath.Join(s.l3(), "photos", filepath.FromSlash(p.File))
+	olds, _ := filepath.Glob(filepath.Join(s.l3(), "photos", dir, stem+".*"))
+	if len(olds) > 0 && !p.Retake {
+		return p, existsErr{fmt.Sprintf("%s · %s · %s · pasada %d · surco %s ya tiene foto, quizá de otro móvil con el mismo operador. "+
+			"Usa otro nombre de operador, o toca el surco para repetir su foto.", p.Tyre, p.Method, p.Operator, p.Pass, p.Zone)}
+	}
 	if err := writeFileAtomic(abs, r); err != nil {
 		return p, err
 	}
 	// A retake with another extension must not leave the old photo behind (two images per zone).
-	olds, _ := filepath.Glob(filepath.Join(s.l3(), "photos", dir, stem+".*"))
 	for _, o := range olds {
 		if o != abs {
 			_ = os.Remove(o)

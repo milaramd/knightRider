@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  currentPass, gaugeRequired, median, mm, nextZone, parseGauge, photoExt, slug, summaryGate, zonesDone, type L3Tyre,
+  currentPass, gaugeRequired, median, mm, nextZone, parseGauge, photoExt, sizeForTyre, slug, summaryGate, zonesDone, type L3Tyre,
 } from "./logic";
 
 const tyre: L3Tyre = {
@@ -68,5 +68,14 @@ describe("calibration bench logic", () => {
     expect(gaugeRequired(undefined, "OUTER")).toBe(true);
     expect(median([4.1, 4.3])).toBeCloseTo(4.2);
     expect(median([])).toBeNull();
+  });
+
+  it("never carries one tyre's size over to another tyre", () => {
+    // t01 was shot with a size, t02 without one: picking t02 after t01 must empty the field.
+    const t01: L3Tyre = { ...tyre, id: "t01", tyre_size: "205/55 R16" };
+    const t02: L3Tyre = { ...tyre, id: "t02" };
+    expect(sizeForTyre(t01)).toBe("205/55 R16");
+    expect(sizeForTyre(t02)).toBe("");
+    expect(sizeForTyre(undefined)).toBe(""); // a new tyre, or an id still being typed
   });
 });

@@ -73,6 +73,12 @@ var ErrInvalid = errors.New("invalid")
 // ErrExists: saving onto an element that already has a saved label, without replace (HTTP 409).
 var ErrExists = errors.New("exists")
 
+// existsErr is an ErrExists whose text is shown as it is to the operator (Spanish).
+type existsErr struct{ msg string }
+
+func (e existsErr) Error() string { return e.msg }
+func (e existsErr) Unwrap() error { return ErrExists }
+
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }

@@ -77,7 +77,7 @@ func TestL3ZipReadByBenchLoaders(t *testing.T) {
 	for _, z := range Zones {
 		mustL3(t, s, L3Photo{Tyre: "t01", Method: "stick", Operator: "Anna Pérez", Pass: 1, Zone: z, GaugeMM: ptr(4.1), Size: "205/55 R16"}, "x.jpg")
 	}
-	mustL3(t, s, L3Photo{Tyre: "t01", Method: "stick", Operator: "Anna Pérez", Pass: 1, Zone: "center", GaugeMM: ptr(4.3)}, "retake.png")
+	mustL3(t, s, L3Photo{Tyre: "t01", Method: "stick", Operator: "Anna Pérez", Pass: 1, Zone: "center", GaugeMM: ptr(4.3), Retake: true}, "retake.png")
 	mustL3(t, s, L3Photo{Tyre: "t01", Method: "card", Operator: "marcel", Pass: 1, Zone: "INNER", GaugeMM: ptr(4.2)}, "a.jpg")
 	mustL3(t, s, L3Photo{Tyre: "t01", Method: "card", Operator: "marcel", Pass: 2, Zone: "INNER"}, "b.jpg")
 	mustL3(t, s, L3Photo{Tyre: "t02", Method: "coin", Operator: "marcel", Pass: 1, Zone: "OUTER"}, "c.jpg")
@@ -325,7 +325,7 @@ func TestL3RetakeKeepsReading(t *testing.T) {
 	p := L3Photo{Tyre: "t01", Method: "stick", Operator: "Anna", Pass: 1, Zone: "INNER", GaugeMM: ptr(4.2), Size: "205/55 R16"}
 	mustL3(t, s, p, "a.jpg")
 	retake := p
-	retake.GaugeMM, retake.Size = nil, ""
+	retake.GaugeMM, retake.Size, retake.Retake = nil, "", true
 	mustL3(t, s, retake, "b.png") // another extension, too
 	sum, err := s.L3Summary()
 	if err != nil {
@@ -352,6 +352,35 @@ func TestL3RetakeKeepsReading(t *testing.T) {
 	mustL3(t, s, fix, "d.jpg")
 	if sum, _ = s.L3Summary(); len(sum.Tyres[0].Gauge["INNER"]) != 1 || sum.Tyres[0].Gauge["INNER"][0] != 4.4 {
 		t.Errorf("corrected reading %v", sum.Tyres[0].Gauge)
+	}
+}
+
+// Two phones under the same operator name on the same pass: the second first-shot of a groove
+// is refused instead of overwriting the first one's photo; only an explicit retake replaces it.
+func TestL3FirstShotDoesNotOverwrite(t *testing.T) {
+	s := newStore(t)
+	a := L3Photo{Tyre: "t01", Method: "coin", Operator: "Anna", Pass: 1, Zone: "INNER", GaugeMM: ptr(4.2)}
+	mustL3(t, s, a, "a.jpg")
+	b := a
+	b.GaugeMM = ptr(6.0)
+	_, err := s.SaveL3Photo(b, "b.png", jpeg("other phone"))
+	if !errors.Is(err, ErrExists) || !strings.Contains(err.Error(), "ya tiene foto") {
+		t.Fatalf("second first shot: err %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(s.l3(), "photos", "t01", "coin", "anna", "p1_inner.jpg")); !strings.Contains(string(got), "t01INNER") {
+		t.Errorf("first photo was overwritten: %q", got)
+	}
+	if sum, _ := s.L3Summary(); sum.Tyres[0].Gauge["INNER"][0] != 4.2 {
+		t.Errorf("refused upload changed the reading: %v", sum.Tyres[0].Gauge)
+	}
+	// Another pass, zone or operator is a different photo; a retake replaces on purpose.
+	c := a
+	c.Zone = "CENTER"
+	mustL3(t, s, c, "c.jpg")
+	b.Retake = true
+	mustL3(t, s, b, "b.png")
+	if sum, _ := s.L3Summary(); sum.Tyres[0].Gauge["INNER"][0] != 6.0 {
+		t.Errorf("retake reading: %v", sum.Tyres[0].Gauge)
 	}
 }
 
