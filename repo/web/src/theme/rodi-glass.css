@@ -177,9 +177,7 @@
 .stepper--lg output { min-width: 64px; font-size: var(--fs-body); }
 
 /* ===== Home ===== */
-.hero { padding: var(--sp-8) var(--sp-6); overflow: hidden; }
-.hero > .eyebrow, .hero h1, .hero > p { text-align: center; }
-.hero > .eyebrow { display: block; }
+.hero { padding: var(--sp-8) var(--sp-6); overflow: hidden; text-align: center; } /* centres the eyebrow's line box too, so it stays inline-block and keeps its spacing */
 .hero h1 { font-size: clamp(2rem, 8vw, 2.75rem); margin: var(--sp-2) 0 var(--sp-3); }
 .hero p { color: var(--text-secondary); margin: 0 auto var(--sp-6); max-width: 34ch; }
 .hero .orb { pointer-events: none; }

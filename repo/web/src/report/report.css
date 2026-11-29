@@ -118,6 +118,8 @@
   .print-only { display: block; }
   .prio-advice { --_p: #8a6a00; } /* RODI yellow is unreadable as text on white paper */
   .cr { gap: .5rem; font-size: 12px; }
+  .cr h1, .cr-head { text-align: left; } /* the print layout stays plain: no screen centring */
+  .cr-brand { justify-content: flex-start; }
   .cr .card { break-inside: avoid; padding: .6rem .8rem; }
   .car { max-width: 12rem; }
   .wheel { display: none; } /* the print table shows all four wheels instead */
