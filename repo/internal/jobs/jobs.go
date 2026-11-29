@@ -95,18 +95,54 @@ func (q *PGQueue) Complete(ctx context.Context, id int64, result any) error {
 	return err
 }
 
+// Fail requeues the job with backoff, or marks it failed after the last
+// attempt or at once when the cause is Permanent.
 func (q *PGQueue) Fail(ctx context.Context, j *Job, cause error) error {
 	backoff := time.Duration(1<<min(j.Attempt, 6)) * time.Second
 	_, err := q.Pool.Exec(ctx, `
 		UPDATE jobs SET
-		  state = CASE WHEN attempt >= max_attempts THEN 'failed' ELSE 'queued' END,
+		  state = CASE WHEN $4 OR attempt >= max_attempts THEN 'failed' ELSE 'queued' END,
 		  run_after = now() + $3::interval,
 		  last_error = $2, locked_by = NULL
-		WHERE id=$1`, j.ID, cause.Error(), fmt.Sprintf("%d seconds", int(backoff.Seconds())))
+		WHERE id=$1`, j.ID, cause.Error(), fmt.Sprintf("%d seconds", int(backoff.Seconds())), IsPermanent(cause))
 	return err
 }
 
-// Handler processes one job. Return an error to retry (up to max_attempts).
+// RequeueRunning puts jobs left 'running' by a crashed or restarted process
+// back in the queue (the interrupted attempt still counts). Call it once at
+// start, before any Runner: it assumes a single rodi-api instance owns the
+// queue, so every 'running' row is an orphan.
+func (q *PGQueue) RequeueRunning(ctx context.Context) (int64, error) {
+	tag, err := q.Pool.Exec(ctx, `
+		UPDATE jobs SET state='queued', run_after=now(), locked_by=NULL,
+		  last_error=coalesce(last_error, 'interrupted by restart')
+		WHERE state='running'`)
+	return tag.RowsAffected(), err
+}
+
+// permanentError marks a failure that a retry cannot fix (bad payload,
+// missing media, ...): Fail marks the job failed at once.
+type permanentError struct{ err error }
+
+func (e permanentError) Error() string { return e.err.Error() }
+func (e permanentError) Unwrap() error { return e.err }
+
+// Permanent wraps err so the job is not retried.
+func Permanent(err error) error {
+	if err == nil {
+		return nil
+	}
+	return permanentError{err}
+}
+
+// IsPermanent reports whether err (or anything it wraps) came from Permanent.
+func IsPermanent(err error) bool {
+	var p permanentError
+	return errors.As(err, &p)
+}
+
+// Handler processes one job. Return an error to retry (up to max_attempts),
+// or Permanent(err) to fail it without retrying.
 type Handler func(ctx context.Context, j *Job) (result any, err error)
 
 // Runner polls the queue. Run N runners for concurrency; GPU-bound kinds
@@ -117,6 +153,9 @@ type Runner struct {
 	Handlers map[Kind]Handler
 	Poll     time.Duration
 	Log      *slog.Logger
+	// Timeout bounds one handler call (0 = none); a hung worker call then
+	// fails the attempt instead of blocking the runner forever.
+	Timeout time.Duration
 }
 
 func (r *Runner) Run(ctx context.Context) error {
@@ -145,7 +184,7 @@ func (r *Runner) Run(ctx context.Context) error {
 				continue
 			}
 		}
-		res, herr := r.Handlers[j.Kind](ctx, j)
+		res, herr := r.handle(ctx, j)
 		if herr != nil {
 			r.Log.Warn("job failed", "id", j.ID, "kind", j.Kind, "attempt", j.Attempt, "err", herr)
 			if err := r.Q.Fail(ctx, j, herr); err != nil {
@@ -157,4 +196,13 @@ func (r *Runner) Run(ctx context.Context) error {
 			r.Log.Error("complete", "err", err)
 		}
 	}
+}
+
+func (r *Runner) handle(ctx context.Context, j *Job) (any, error) {
+	if r.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.Timeout)
+		defer cancel()
+	}
+	return r.Handlers[j.Kind](ctx, j)
 }

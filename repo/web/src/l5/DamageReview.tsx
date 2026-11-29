@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
-import { counts, missingEvidence, reduce, type Action } from "./review";
+import { counts, missingEvidence, reconcile, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
@@ -21,7 +21,9 @@ import "./l5.css";
  *    a "Foto" button on each such row fixes it in place.
  *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
  *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
- *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB; damage routes pending). */
+ *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB: AI proposals from the
+ *  walk-around job, status/merge PATCHed per damage; added damages stay in the device draft and
+ *  reach the server with the reviewed intake at finalize). */
 export function DamageReview() {
   const { element, id } = useParams();
   const [state, dispatch] = useReducer(
@@ -52,15 +54,22 @@ export function DamageReview() {
       if (saved) dispatch({ kind: "reset", intake: saved });
       else l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i }), (e: Error) => setError(e.message));
     } else if (id) {
-      // Edits are kept on this device (the damage PATCH routes are still 501), so going
-      // back and forth with the flow arrows never loses the review.
+      // Edits are also kept on this device, so going back and forth with the flow
+      // arrows never loses the review; status changes are PATCHed to the server.
       const saved = draft.load(id);
       api.getInspection(id).then(
-        (agg) =>
+        (agg) => {
+          // The walk-around job stores its raw analysis (keyframes, sectors, direction) as ANALYSIS;
+          // its damages are replaced by the server rows, which carry the ids the PATCH needs.
+          const analysed = agg.reports?.ANALYSIS as Intake | undefined;
+          // A saved draft is reconciled with the server: a re-analysis (another walk-around)
+          // replaced the pending proposals and the keyframes, so stale ids and the old walk go.
           dispatch({
             kind: "reset",
             intake: saved
-              ? withNewDamages({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages)
+              ? reconcile({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages, analysed)
+              : analysed
+              ? { ...analysed, element: id, vehicle: { ...analysed.vehicle, plate: agg.plate }, damages: agg.damages }
               : {
                   schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
                   side_convention: "VEHICLE_DRIVER_SEAT",
@@ -68,7 +77,8 @@ export function DamageReview() {
                   video: { file: "", duration_s: null, fps: null, width: null, height: null },
                   walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
                 },
-          }),
+          });
+        },
         (e: Error) => (saved ? dispatch({ kind: "reset", intake: saved }) : setError(e.message)),
       );
     }
@@ -94,7 +104,8 @@ export function DamageReview() {
 
   const act = (a: Action) => {
     dispatch(a);
-    // DB-backed inspections: best effort; the PATCH/POST damage routes are 501 until the store implements them.
+    // DB-backed inspections: status and merge are PATCHed (best effort; the device draft stays the source
+    // of truth if it fails). Added damages have no server route yet (POST is 501): they travel in the draft.
     if (id && (a.kind === "status" || a.kind === "merge")) {
       const d = state.damages.find((x) => x.n === (a.kind === "status" ? a.n : a.src));
       if (d?.id) {
@@ -362,12 +373,4 @@ function AddSheet({ initial, where, covered, onAdd, onCancel }: {
       <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>
   );
-}
-
-/** Saved review + AI proposals that arrived after it was saved (matched by server id). */
-function withNewDamages(saved: Intake, server: Intake["damages"]): Intake {
-  const known = new Set(saved.damages.map((d) => d.id).filter(Boolean));
-  let n = saved.damages.reduce((m, d) => Math.max(m, d.n), 0);
-  const fresh = server.filter((d) => d.id && !known.has(d.id)).map((d) => ({ ...d, n: ++n }));
-  return fresh.length ? { ...saved, damages: [...saved.damages, ...fresh] } : saved;
 }

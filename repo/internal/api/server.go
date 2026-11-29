@@ -39,6 +39,7 @@ type Server struct {
 	DemoDir        string            // RODI_DEMO_DIR: serve <dir>/<name>.json as /r/demo-<name>
 	Rephraser      explain.Rephraser // RODI_LLM_URL: guarded rephrase at finalize (nil = off)
 	StaticDir      string            // built SPA (web/dist)
+	Pipeline       Pipeline          // L2/L3/L5 implementations the job handlers call (pipeline.go)
 	Log            *slog.Logger
 	Version        string
 }
@@ -69,13 +70,14 @@ func (s *Server) Handler() http.Handler {
 	s.registerL5(mux) // L5 option C: stateless review/sheet/compare helpers (l5.go)
 
 	// Level work packages replace these stubs (see LEVEL-BRIEFS.md).
+	// Manual entry and review (pipeline.go).
+	mux.HandleFunc("PUT /api/v1/inspections/{id}/tyres/{pos}", s.needDB(s.putTyre))         // L1/L2 manual/corrected
+	mux.HandleFunc("PUT /api/v1/inspections/{id}/tread/{pos}", s.needDB(s.putTread))        // L3 manual/gauge
+	mux.HandleFunc("PATCH /api/v1/inspections/{id}/damages/{did}", s.needDB(s.patchDamage)) // L5 confirm/reject/edit/merge
 	for _, p := range []string{
-		"PUT /api/v1/inspections/{id}/tyres/{pos}",     // L1/L2 manual/corrected
-		"PUT /api/v1/inspections/{id}/tread/{pos}",     // L3 manual/corrected
-		"POST /api/v1/inspections/{id}/damages",        // L5 manual add
-		"PATCH /api/v1/inspections/{id}/damages/{did}", // L5 confirm/reject/edit/merge
-		"GET /api/v1/inspections/{id}/compare",         // rodi.compare.v1
-		"GET /api/v1/vehicles/{plate}/inspections",     // check-out lookup
+		"POST /api/v1/inspections/{id}/damages",    // L5 manual add (the review keeps them on the device)
+		"GET /api/v1/inspections/{id}/compare",     // rodi.compare.v1
+		"GET /api/v1/vehicles/{plate}/inspections", // check-out lookup
 	} {
 		mux.HandleFunc(p, notImplemented)
 	}

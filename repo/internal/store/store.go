@@ -119,10 +119,13 @@ type Store interface {
 	GetAggregate(ctx context.Context, id string) (*Aggregate, error)
 	InspectionByToken(ctx context.Context, token string) (*Inspection, error)
 	AddMedia(ctx context.Context, tx pgx.Tx, m Media) (*Media, error)
-	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error
-	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error
+	// UpsertTyre/UpsertTread report whether the row was written (false: a
+	// manual entry or a better AUTO result was kept).
+	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) (bool, error)
+	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) (bool, error)
 	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error)
-	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE)
+	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE|ANALYSIS;
+	// ANALYSIS is the raw walk-around result, INTAKE only the reviewed/finalized sheet)
 	// and returns its version number. Old versions are kept (audit).
 	SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error)
 	// ListReports returns finalized CUSTOMER reports (latest version per
@@ -135,6 +138,11 @@ type Store interface {
 	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
 	DismissInspection(ctx context.Context, id string) error
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
+	// ReplaceAIDamages swaps PENDING AI proposals for a new walk-around analysis
+	// (one transaction, reviewed damages kept and not duplicated); ids align with ds, "" = skipped.
+	ReplaceAIDamages(ctx context.Context, inspectionID string, ds []schema.Damage) ([]string, error)
+	// HasNewerJob: a later job of the same kind for the same inspection+wheel exists (not failed).
+	HasNewerJob(ctx context.Context, inspectionID, kind string, jobID int64, wheelPos *string) (bool, error)
 	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
 	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
 	Begin(ctx context.Context) (pgx.Tx, error)
@@ -315,7 +323,7 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		}
 		rows.Close()
 	}
-	// Latest version of each report kind (L4 CUSTOMER, L5 INTAKE/COMPARE).
+	// Latest version of each report kind (L4 CUSTOMER, L5 ANALYSIS/INTAKE/COMPARE).
 	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data FROM reports
 		WHERE inspection_id = $1 ORDER BY kind, version DESC`, id)
 	if err != nil {
@@ -331,7 +339,12 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		agg.Reports[kind] = data
 	}
 	rows.Close()
-	// Damages and jobs: filled by the L5 work package.
+	if agg.Damages, err = s.damagesOf(ctx, id); err != nil {
+		return nil, err
+	}
+	if agg.Jobs, err = s.jobsOf(ctx, id); err != nil {
+		return nil, err
+	}
 	return agg, nil
 }
 
@@ -356,18 +369,6 @@ func nullJSON(b json.RawMessage) any {
 		return nil
 	}
 	return string(b)
-}
-
-func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error {
-	return schema.ErrNotImplemented
-}
-
-func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error {
-	return schema.ErrNotImplemented
-}
-
-func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
-	return "", schema.ErrNotImplemented
 }
 
 func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error) {
@@ -458,10 +459,6 @@ func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error
 			&x.OverallStatus, &x.SummaryES, &x.CreatedBy)
 		return x, err
 	})
-}
-
-func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {
-	return schema.ErrNotImplemented
 }
 
 func (s *PG) AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error) {

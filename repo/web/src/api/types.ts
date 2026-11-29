@@ -83,6 +83,12 @@ export interface InspectionAggregate extends Inspection {
   tyres: Partial<Record<WheelPos, TyreResult>>;
   tread: Partial<Record<WheelPos, TreadResult>>;
   damages: Damage[];
+  /** Latest stored version per kind: CUSTOMER (rodi.report.v1), ANALYSIS (raw walk-around
+   *  rodi.intake.v1), INTAKE (reviewed sheet frozen at finalize), ... */
+  reports?: Record<string, unknown>;
+  tyre_source?: Partial<Record<WheelPos, string>>;
+  tread_source?: Partial<Record<WheelPos, string>>;
+  jobs?: Array<{ id: number; kind: string; state: string; attempt: number; last_error?: string; media_id?: string | null }>;
 }
 
 export type SSEEventType =
