@@ -5,6 +5,7 @@ import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
 import { SourcePrompt } from "../capture/SourcePrompt";
+import { Alert, Icon } from "../ui/glass";
 
 /**
  * Step 2 (x4), L2 capture protocol (review: option A's two close-ups; a whole-wheel photo also
@@ -27,6 +28,7 @@ function readShot(id: string, pos: string): number {
 }
 const BLUR_MIN = 60; // Laplacian variance on 320 px; TODO calibrate Saturday on real tyres
 const LOW = 0.5;
+const WHEEL_ES: Record<string, string> = { FL: "delantera izquierda", FR: "delantera derecha", RL: "trasera izquierda", RR: "trasera derecha" };
 
 /** One fresh instance per wheel, so state never leaks from one wheel to the next. */
 export function SidewallCapture() {
@@ -51,17 +53,22 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const live = camera && shot < SHOTS.length;
 
   useEffect(() => {
+    if (!live || !video.current) return;
+    let cancelled = false;
     let h: PreviewHandle | null = null;
-    if (live && video.current) {
-      cap.startPreview(video.current).then(async (p) => {
-        h = p;
-        setPreview(p);
-        setTorch(await p.setTorch(true)); // raking light is the whole trick
-      }).catch((e) => setWarn(String(e)));
-    }
+    cap.startPreview(video.current).then(async (p) => {
+      // Switched to files or left while the camera was starting: release it at once.
+      if (cancelled) return p.stop();
+      h = p;
+      setPreview(p);
+      const on = await p.setTorch(true); // raking light is the whole trick
+      if (!cancelled) setTorch(on);
+    }).catch((e) => !cancelled && setWarn(String(e)));
     return () => {
+      cancelled = true;
       h?.stop();
       setPreview(null);
+      setTorch(false);
     };
   }, [cap, live]);
 
@@ -91,38 +98,22 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     [id, pos],
   );
 
-  async function upload(f: CapturedFile): Promise<boolean> {
+  async function upload(f: CapturedFile) {
     setBusy(true);
     try {
       await api.uploadMedia(id, f, { kind: "SIDEWALL", wheel_pos: pos as WheelPos });
       setPending(null);
       setWarn(null);
       setShot((s) => s + 1);
-      return true;
     } catch (e) {
       setWarn((e as Error).message);
-      return false;
     } finally {
       setBusy(false);
     }
   }
 
-  /** Existing photos: one or two per wheel (MEDIDA, DOT), or a single whole-wheel photo. */
-  async function uploadFiles() {
-    const files = (await cap.pickFiles("image/*", true)).slice(0, SHOTS.length - shot);
-    for (const [k, f] of files.entries()) {
-      f.name = `${pos}-${SHOTS[Math.min(shot + k, SHOTS.length - 1)].key}-${f.name}`;
-      f.quality = await assessQuality(f.blob);
-      if (!(await upload(f))) return;
-    }
-    // One photo is enough when it shows the whole sidewall: don't ask for a second one.
-    if (files.length) setShot(SHOTS.length);
-  }
-
-  async function take() {
-    if (!preview) return;
-    const f = await cap.takePhoto(preview);
-    f.name = `${pos}-${SHOTS[shot].key}.jpg`;
+  /** Same blur gate for camera and gallery photos: below BLUR_MIN, wait for "Usar igualmente" or a retake. */
+  async function gateAndUpload(f: CapturedFile) {
     f.quality = await assessQuality(f.blob);
     if ((f.quality.blurVar ?? 999) < BLUR_MIN) {
       setPending(f);
@@ -130,6 +121,23 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
       return;
     }
     await upload(f);
+  }
+
+  async function take() {
+    if (!preview) return;
+    const f = await cap.takePhoto(preview);
+    f.name = `${pos}-${SHOTS[shot].key}.jpg`;
+    await gateAndUpload(f);
+  }
+
+  /** One existing photo per visit, so MEDIDA and DOT close-ups can come from separate picks. */
+  async function pickFile() {
+    const [f] = await cap.pickFiles("image/*", false);
+    if (!f) return;
+    setPending(null);
+    setWarn(null);
+    f.name = `${pos}-${SHOTS[shot].key}-${f.name}`;
+    await gateAndUpload(f);
   }
 
   async function saveManual() {
@@ -144,60 +152,147 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   }
 
   const fc = result?.fields_confidence ?? {};
-  const amber = (k: string) => (fc[k] ?? 0) < LOW ? { background: "#ffbf00", color: "#000" } : undefined;
+  const low = (k: string) => (fc[k] ?? 0) < LOW;
   const size = result?.width_mm ? `${result.width_mm}/${result.aspect_pct} ${result.construction ?? "R"}${result.rim_in}` : "—";
   const ls = result?.load_index ? `${result.load_index}${result.speed_symbol ?? ""}` : "—";
   const dot = result?.dot_week ? `${String(result.dot_week).padStart(2, "0")}/${result.dot_year}` : "—";
+  const rows = result
+    ? [
+        { k: "size", label: "Medida", value: size, meta: "" },
+        { k: "load_speed", label: "Carga/velocidad", value: ls, meta: result.load_kg ? `${result.load_kg} kg, ${result.speed_kmh} km/h` : "" },
+        { k: "dot", label: "DOT", value: dot, meta: result.age_years != null ? `${result.age_years} años` : "" },
+      ]
+    : [];
 
   return (
-    <section>
-      <h2>Flanco {pos}</h2>
+    <section className="sidewall-capture">
+      <div className="page-head">
+        <span className="eyebrow">Flanco · {pos}</span>
+        <h2>Rueda {WHEEL_ES[pos] ?? pos}</h2>
+      </div>
       {shot < SHOTS.length && !camera ? (
-        <SourcePrompt
-          what="las fotos del flanco"
-          filesLabel="Subir fotos"
-          filesHint="1–2 fotos: medida y DOT, o la rueda entera"
-          busy={busy}
-          onCamera={() => setCamera(true)}
-          onFiles={uploadFiles}
-        />
+        <>
+          <SourcePrompt
+            what={shot === 0 ? "las fotos del flanco" : "la foto DOT"}
+            filesLabel={shot === 0 ? "Subir foto" : "Añadir foto DOT"}
+            filesHint={shot === 0 ? "Primero la medida (o la rueda entera); el DOT después" : "El código DOT (4 cifras en el óvalo)"}
+            busy={busy}
+            onCamera={() => { setPending(null); setWarn(null); setCamera(true); }}
+            onFiles={pickFile}
+          />
+          {warn && <Alert type={pending ? "warning" : "danger"}>{warn}</Alert>}
+          {pending && (
+            <button className="btn btn--lg btn--block" onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>
+              Usar igualmente
+            </button>
+          )}
+          {shot > 0 ? (
+            <button className="btn btn--plain btn--block" disabled={busy} onClick={() => setShot(SHOTS.length)}>
+              Listo: la foto muestra la rueda entera
+            </button>
+          ) : (
+            <button className="btn btn--plain btn--block" onClick={() => setShot(SHOTS.length)}>Saltar</button>
+          )}
+        </>
       ) : shot < SHOTS.length ? (
         <>
-          <p>{SHOTS[shot].label}: {SHOTS[shot].hint}. Linterna encendida, móvil inclinado 30–45°.</p>
-          <div style={{ position: "relative" }}>
-            <video ref={video} playsInline muted autoPlay style={{ width: "100%" }} />
-            <div style={{ position: "absolute", left: "8%", right: "8%", top: "38%", height: "24%", border: "3px dashed #fff", borderRadius: 8 }} />
+          <ol className="guide glass card card--sm">
+            <li><b>{SHOTS[shot].label}</b>: {SHOTS[shot].hint}.</li>
+            <li>Linterna encendida, móvil inclinado 30–45°.</li>
+          </ol>
+          <div className="capture-stage">
+            <video ref={video} playsInline muted autoPlay />
+            <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect x="8" y="38" width="84" height="24" rx="2" className="ov-guide" strokeWidth="2" strokeDasharray="8 5" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="capture-top">
+              <span className="pill-clear">Foto {shot + 1} de {SHOTS.length} · {SHOTS[shot].label}</span>
+              <button
+                className="btn btn--clear"
+                aria-pressed={torch}
+                onClick={async () => setTorch(preview ? await preview.setTorch(!torch) : false)}
+              >
+                <Icon name="flash" /> Linterna {torch ? "ON" : "OFF"}
+              </button>
+            </div>
+            <div className="capture-controls">
+              <button
+                className={`shutter ${busy ? "is-busy" : ""}`}
+                disabled={busy || !preview}
+                onClick={take}
+                aria-label={`Foto ${SHOTS[shot].label}`}
+              />
+            </div>
           </div>
-          <p>
-            <button className="primary" disabled={busy || !preview} onClick={take}>Foto {SHOTS[shot].label}</button>{" "}
-            <button onClick={async () => setTorch(preview ? await preview.setTorch(!torch) : false)}>Linterna {torch ? "ON" : "OFF"}</button>{" "}
-            <button onClick={() => setShot(SHOTS.length)}>Saltar</button>{" "}
-            <button onClick={() => setCamera(false)}>Subir archivos</button>
-          </p>
-          {pending && <button onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>Usar igualmente</button>}
+          {warn && <Alert type={pending ? "warning" : "danger"}>{warn}</Alert>}
+          {pending && (
+            <button className="btn btn--lg btn--block" onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>
+              Usar igualmente
+            </button>
+          )}
+          <button className="btn btn--plain btn--block" onClick={() => setShot(SHOTS.length)}>Saltar</button>
+          <button className="btn btn--plain btn--sm btn--block" onClick={() => { setPending(null); setWarn(null); setCamera(false); }}>
+            <Icon name="upload" /> Subir archivos en su lugar
+          </button>
         </>
       ) : (
         <>
-          {!result && <p>Leyendo el flanco…</p>}
-          {result && (
-            <table>
-              <tbody>
-                <tr><th>Medida</th><td style={amber("size")}>{size}</td></tr>
-                <tr><th>Carga/velocidad</th><td style={amber("load_speed")}>{ls} {result.load_kg ? `(${result.load_kg} kg, ${result.speed_kmh} km/h)` : ""}</td></tr>
-                <tr><th>DOT</th><td style={amber("dot")}>{dot} {result.age_years != null ? `(${result.age_years} años)` : ""}</td></tr>
-              </tbody>
-            </table>
+          {!result && (
+            <div className="glass card card--sm stack" style={{ ["--gap" as string]: "var(--sp-2)" }}>
+              <b>Leyendo el flanco…</b>
+              <div className="progress progress--indeterminate"><span /></div>
+            </div>
           )}
-          {result?.source?.includes("vlm") && <p><small>Lectura asistida por IA (Claude): revisa los campos en ámbar.</small></p>}
-          <p>
-            <input value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="205/55 R16 91V DOT 3423" style={{ width: "100%" }} />
-            <button onClick={saveManual} disabled={!manual}>Editar</button>{" "}
-            <button className="primary" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>✓ Correcto</button>{" "}
-            <button onClick={() => { setResult(null); setShot(0); setCamera(false); }}>Repetir fotos</button>
-          </p>
+          {result && (
+            <ul className="list glass card card--sm sidewall-result">
+              {rows.map((r) => (
+                <li key={r.k} className={`list-item ${low(r.k) ? "is-low" : ""}`}>
+                  <span className="grow">
+                    <span className="meta">{r.label}</span>
+                    <b className={`num ${low(r.k) ? "low-conf" : ""}`}>{r.value}</b>
+                    {r.meta && <span className="meta">{r.meta}</span>}
+                  </span>
+                  {low(r.k) && <span className="badge badge--warning badge--dot">Revisar</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {result?.source?.includes("vlm") && (
+            <Alert type="info">Lectura asistida por IA (Claude): revisa los campos en ámbar.</Alert>
+          )}
+          <form
+            className="glass card card--sm field"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (manual) void saveManual();
+            }}
+          >
+            <label className="label" htmlFor="sw-manual">Corregir a mano</label>
+            <div className="sidewall-manual">
+              <input
+                id="sw-manual"
+                className="input input--lg"
+                value={manual}
+                onChange={(e) => setManual(e.target.value.toUpperCase())}
+                placeholder="205/55 R16 91V DOT 3423"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+              <button className="btn btn--lg" type="submit" disabled={!manual}><Icon name="edit" /> Editar</button>
+            </div>
+          </form>
+          {warn && <Alert type="danger">{warn}</Alert>}
+          <button className="btn btn--filled btn--xl btn--block" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>
+            <Icon name="check" /> Correcto
+          </button>
+          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setShot(0); setCamera(false); }}>
+            Repetir fotos
+          </button>
         </>
       )}
-      {warn && <p role="alert">{warn}</p>}
     </section>
   );
 }

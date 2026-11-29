@@ -85,7 +85,6 @@ function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: nu
 const TABS = [
   { to: "/", icon: "home", label: "Inicio", match: (p: string) => p === "/" },
   { to: "/recepcion/nueva", icon: "plus", label: "Nueva", match: (p: string) => p.startsWith("/recepcion") },
-  { to: "/subir", icon: "upload", label: "Subir", match: (p: string) => p.startsWith("/subir") },
   { to: "/l5", icon: "video", label: "Vueltas", match: (p: string) => p.startsWith("/l5") },
 ];
 
@@ -137,7 +136,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div className={customer ? "app app-customer" : inFlow ? "app app-flow" : "app app-home"}>
+    <div className={customer ? "app app-customer" : inFlow ? "app app-flow" : "app"}>
       {!customer && <TopBar step={route?.step} id={flowId} />}
       <main>
         <Routes>

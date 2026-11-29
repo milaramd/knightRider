@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { MediaKind, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile } from "../capture/CaptureProvider";
-import { Alert, Icon } from "../ui/glass";
+import { Alert, GlassSelect, Icon } from "../ui/glass";
 
 /** Tier 2: post existing photos/videos (RODI sample videos, private test photos).
  *  /subir?i=<inspection id> attaches to an inspection; otherwise a plate creates one. */
@@ -104,16 +104,16 @@ export function UploadExisting() {
       </div>
 
       {!inspection && (
-        <div className="field" style={{ marginBottom: "var(--sp-4)" }}>
+        <div className="field upload-plate">
           <label className="label" htmlFor="up-plate">Matrícula</label>
           <input id="up-plate" className="input input--lg" value={plate} placeholder="6494 MGP"
             onChange={(e) => setPlate(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" />
         </div>
       )}
 
-      <button type="button" className="dropzone" style={{ width: "100%" }} onClick={pick}>
+      <button type="button" className="dropzone upload-drop" onClick={pick}>
         <Icon name="upload" size={28} />
-        <b style={{ color: "var(--text)" }}>Elegir fotos o vídeos</b>
+        <b>Elegir fotos o vídeos</b>
         <span>{items.length ? `${counts.img} fotos · ${counts.vid} vídeos` : "Galería, archivos o Drive"}</span>
       </button>
 
@@ -125,11 +125,11 @@ export function UploadExisting() {
               <div className="grow">
                 <div className="title">{it.file.name}</div>
                 {it.state === "up" || it.state === "ok" ? (
-                  <div className="progress progress--thin" style={{ marginTop: 6 }}>
+                  <div className="progress progress--thin">
                     <span style={{ ["--val" as string]: Math.round(it.progress * 100) }} />
                   </div>
                 ) : it.state === "err" ? (
-                  <div className="meta" style={{ color: "var(--danger)" }}>{it.error}</div>
+                  <div className="meta upload-err"><Icon name="warn" size={14} /> {it.error}</div>
                 ) : (
                   <div className="meta">{(it.file.blob.size / 1e6).toFixed(1)} MB</div>
                 )}
@@ -137,17 +137,15 @@ export function UploadExisting() {
               {it.state === "ok" ? (
                 <span className="badge badge--success"><Icon name="check" /> Subido</span>
               ) : (
-                <select className="select" aria-label={`Destino de ${it.file.name}`} value={it.slot} disabled={busy}
-                  onChange={(e) => patch(k, { slot: e.target.value as Slot })}>
-                  {SLOTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
+                <GlassSelect className="upload-slot" label={`Destino de ${it.file.name}`} value={it.slot} disabled={busy}
+                  onChange={(slot) => patch(k, { slot })} options={SLOTS} />
               )}
             </li>
           ))}
         </ul>
       )}
 
-      {err && <div style={{ marginTop: "var(--sp-4)" }}><Alert type="danger" title="No se pudo subir">{err}</Alert></div>}
+      {err && <div className="upload-alert"><Alert type="danger" title="No se pudo subir">{err}</Alert></div>}
 
       <div className="actions-stack">
         {allOk && inspection ? (

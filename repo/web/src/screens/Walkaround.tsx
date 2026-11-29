@@ -75,16 +75,20 @@ export function Walkaround() {
   // Camera only opens once the receptionist picks it in the source prompt.
   const [camera, setCamera] = useState(false);
   useEffect(() => {
+    if (!camera || !video.current) return;
+    let cancelled = false;
     let h: PreviewHandle | null = null;
-    if (camera && video.current)
-      cap.startPreview(video.current).then(
-        (p) => {
-          h = p;
-          setPreview(p);
-        },
-        (e: Error) => setCamErr(e.message),
-      );
+    cap.startPreview(video.current).then(
+      (p) => {
+        // Switched to upload or left while the camera was starting: release it at once.
+        if (cancelled) return p.stop();
+        h = p;
+        setPreview(p);
+      },
+      (e: Error) => !cancelled && setCamErr(e.message),
+    );
     return () => {
+      cancelled = true;
       h?.stop();
       setPreview(null);
     };
@@ -183,7 +187,7 @@ export function Walkaround() {
         {phase === "recording" && cov.supported !== false && (
           <div className="coverage ring-wrap" aria-label={`Vuelta cubierta: ${cov.pct} %`}>
             <div className="ring" style={{ ["--val" as string]: cov.pct, ["--ring-color" as string]: full ? "var(--success)" : "var(--accent)" }} />
-            <span className="ring-label" style={{ color: "#fff" }}>{cov.pct}%</span>
+            <span className="ring-label">{cov.pct}%</span>
           </div>
         )}
         <div className="capture-controls">

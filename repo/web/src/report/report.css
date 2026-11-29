@@ -14,7 +14,8 @@
 .cr-brand .brand-mark { width: 22px; height: 22px; border-radius: 7px; }
 .cr-brand .rodi-mark::after { font-size: 12px; }
 .cr-sub { color: var(--text-secondary); font-size: var(--fs-sm); margin-top: var(--sp-1); }
-.banner { margin: 0; }
+.banner { margin: 0; } /* also used by l5/ and Compare */
+.cr-error h1 { margin-bottom: var(--sp-4); }
 
 /* ===== Headline (overall status) ===== */
 .headline { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3);
@@ -30,20 +31,21 @@
 .car-side { font-size: 10px; fill: var(--text-tertiary); letter-spacing: .05em; }
 .tyre { cursor: pointer; outline: none; }
 .tyre .hit { fill: transparent; }
-.tyre-shape { fill: var(--c); stroke: color-mix(in srgb, var(--c) 40%, #000); stroke-width: 2; transition: filter var(--dur-base); }
+.tyre-shape { fill: var(--c); stroke: color-mix(in srgb, var(--c) 55%, var(--bg)); stroke-width: 2; transition: filter var(--dur-base); }
 .tyre.selected .tyre-shape { stroke: var(--text); stroke-width: 4; filter: drop-shadow(0 0 8px var(--c)); }
 .tyre:focus-visible .tyre-shape { stroke: rgb(var(--accent-rgb)); stroke-width: 5; }
 .tyre-mm { font-size: 17px; font-weight: 800; fill: var(--text); font-variant-numeric: tabular-nums; }
 .tyre-label { font-size: 12.5px; font-weight: 700; fill: var(--text-secondary); }
 
 /* ===== Wheel detail ===== */
-.wheel { margin-top: var(--sp-4); padding: var(--sp-4); border-radius: var(--r-lg); }
+.cr .wheel { margin-top: var(--sp-4); padding: var(--sp-4); border-radius: var(--r-lg); }
 .wheel-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.wheel p { margin: var(--sp-1) 0; }
+.cr .wheel p { margin: var(--sp-1) 0; }
 .wheel-min { font-size: var(--fs-sm); color: var(--text-secondary); }
 .wheel-min strong { color: var(--text); font-size: var(--fs-body); }
 .wheel-wear { font-size: var(--fs-sm); color: var(--text-secondary); }
-.wheel .badge { margin-top: var(--sp-2); }
+.wheel-source { margin-top: var(--sp-2) !important; }
+.wheel-source .badge { max-width: 100%; white-space: normal; height: auto; min-height: 22px; padding-block: 3px; }
 .cr .hint { margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); }
 
 /* Zone bars */
@@ -52,6 +54,7 @@
 .zones .bar-missing { fill: none; stroke: var(--text-tertiary); stroke-dasharray: 5 4; stroke-width: 1.5; }
 .zones .bar-value { font-size: 14px; font-weight: 800; fill: var(--text); font-variant-numeric: tabular-nums; }
 .zones .bar-label { font-size: 12px; fill: var(--text-secondary); }
+.zones .bar-status { font-size: 11px; font-weight: 700; fill: var(--c); }
 .zones .base { stroke: var(--text-tertiary); stroke-width: 1.5; }
 .zones .thr { stroke-width: 1; stroke-dasharray: 3 3; }
 .zones .thr-4 { stroke: var(--tone-plan); } .zones .thr-3 { stroke: var(--tone-change); } .zones .thr-16 { stroke: var(--tone-illegal); }
@@ -60,15 +63,16 @@
 
 /* ===== Recommendations ===== */
 .recs { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
-.rec { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); cursor: pointer;
+.rec { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md);
   box-shadow: inset 0 0 0 1px var(--glass-edge), inset 3px 0 0 var(--_p, var(--text-tertiary)); font-size: var(--fs-sm); }
 .rec-prio { font-size: 11px; text-transform: uppercase; letter-spacing: var(--tracking-wide); font-weight: var(--fw-bold); color: var(--_p, var(--text-tertiary)); }
 .prio-urgent { --_p: var(--tone-illegal); background: color-mix(in srgb, var(--tone-illegal) 10%, var(--glass-inset)); }
 .prio-action { --_p: var(--tone-change); }
 .prio-advice { --_p: var(--tone-plan); }
 .prio-info { --_p: var(--text-tertiary); }
-.est-badge { display: inline-flex; align-items: center; margin-left: .4em; height: 18px; padding: 0 6px; border-radius: var(--r-pill);
-  font-size: 10px; font-weight: var(--fw-semibold); color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--separator); white-space: nowrap; vertical-align: middle; }
+.rec.is-link { cursor: pointer; }
+.rec.is-link:hover { background: var(--glass-inset-hover); }
+.est-badge { margin-left: .4em; height: 18px; padding: 0 7px; font-size: 10px; vertical-align: middle; }
 
 .meaning p { margin: 0; color: var(--text-secondary); }
 .tone-legend { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: grid; gap: var(--sp-2); }
@@ -94,8 +98,10 @@
 .qr-box .qr { display: block; }
 .deliver-actions { display: grid; gap: var(--sp-3); }
 .link-text { word-break: break-all; }
-.link-text .btn { vertical-align: middle; height: 28px; }
-.error { color: var(--danger); }
+.link-text .btn { vertical-align: middle; min-height: 44px; }
+.deliver-loading .spinner { margin: var(--sp-6) auto var(--sp-3); }
+.deliver-actions .grid { gap: var(--sp-3); }
+.deliver { --gap: var(--sp-4); }
 
 /* ===== Print / PDF: plain white A4, no glass ===== */
 @media print {
@@ -109,6 +115,7 @@
   .glass::before, .glass::after { display: none !important; }
   .no-print, .actions, .hint { display: none !important; }
   .print-only { display: block; }
+  .prio-advice { --_p: #8a6a00; } /* RODI yellow is unreadable as text on white paper */
   .cr { gap: .5rem; font-size: 12px; }
   .cr .card { break-inside: avoid; padding: .6rem .8rem; }
   .car { max-width: 12rem; }
