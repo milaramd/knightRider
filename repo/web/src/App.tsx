@@ -3,12 +3,14 @@ import { Link, matchPath, Route, Routes, useLocation, useNavigate, useSearchPara
 import { routes } from "./routes";
 import { confirmLeave, flowKind, flowTargets, nextBlocked, stageOf, stagesFor, useFlowKind } from "./flow";
 import { SideLegend } from "./components/SideLegend";
-import { Icon, toast, useLens } from "./ui/glass";
+import { Icon, dismissToasts, toast, useLens } from "./ui/glass";
 import { useHideOnScroll, useTabBarForcedHidden } from "./ui/scrollHide";
 import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
 import { TABS } from "./tabs";
+import { isWaiting, waitedMs } from "./waits";
 
 const TARGET_S = 180;
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function useCurrentRoute() {
   const { pathname } = useLocation();
@@ -19,8 +21,9 @@ function useCurrentRoute() {
   return { route: undefined, params: {} as Record<string, string | undefined> };
 }
 
-/** Elapsed time since the inspection started on this device (the < 3 min goal). */
-function useFlowTimer(id: string | undefined) {
+/** Elapsed time since the inspection started on this device, and the receptionist's share of
+ *  it: the < 3 min goal leaves out the time spent only waiting for the server (waits.ts). */
+function useFlowTimer(id: string | undefined): { seconds: number; work: number; waiting: boolean } | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!id) return;
@@ -29,7 +32,9 @@ function useFlowTimer(id: string | undefined) {
   }, [id]);
   if (!id) return null;
   const t0 = (getDraft(id) ?? ensureDraft(id)).startedAt;
-  return Math.max(0, Math.round((now - t0) / 1000));
+  const seconds = Math.max(0, Math.round((now - t0) / 1000));
+  const work = Math.max(0, Math.round((now - t0 - waitedMs(id, now)) / 1000));
+  return { seconds, work, waiting: isWaiting(id) };
 }
 
 /** Remembers the last flow page of the inspection, so it can be resumed after a reload. */
@@ -65,13 +70,14 @@ function FlowArrow({ to, dir }: { to: string | null; dir: "prev" | "next" }) {
   );
 }
 
-function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: number | null }) {
+function FlowBar({ step, id, timer }: { step: number; id?: string; timer: ReturnType<typeof useFlowTimer> }) {
   // A check-out has its own short flow (walk-around, review, comparison): see flow.ts.
   const kind = flowKind(step, useFlowKind(id));
   const stages = stagesFor(kind);
   const stage = stageOf(step, kind);
   const at = stage ?? -1;
-  const over = seconds != null && seconds > TARGET_S;
+  // Amber only for receptionist time over 3 min: server waits (video analysis…) don't count.
+  const over = timer != null && timer.work > TARGET_S;
   const { prev, next } = flowTargets(step, id, kind);
   const label = kind === "CHECKOUT" ? "Salida, paso" : "Paso";
   return (
@@ -89,9 +95,12 @@ function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: nu
         ))}
       </ol>
       <FlowArrow to={next} dir="next" />
-      {seconds != null && (
-        <span className={`badge num ${over ? "badge--warning" : ""}`} title="Objetivo: menos de 3 minutos por vehículo">
-          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      {timer != null && (
+        <span
+          className={`badge num flow-timer ${over ? "badge--warning" : ""} ${timer.waiting ? "is-waiting" : ""}`}
+          title={`Objetivo: menos de 3 minutos por vehículo. Tu tiempo: ${fmt(timer.work)} (sin las esperas al servidor)`}
+        >
+          {fmt(timer.seconds)}
         </span>
       )}
     </div>
@@ -147,14 +156,14 @@ function TabBar({ step }: { step?: number }) {
 
 function TopBar({ step, id }: { step?: number; id?: string }) {
   const ref = useLens<HTMLElement>();
-  const seconds = useFlowTimer(step != null ? id : undefined);
+  const timer = useFlowTimer(step != null ? id : undefined);
   return (
     <header ref={ref} className="navbar glass glass--lens glass--float app-navbar">
       <Link className="brand" to="/" aria-label="Rodi Vision, inicio" onClick={(e) => !confirmLeave() && e.preventDefault()}>
         <span className="brand-mark rodi-mark" aria-hidden="true" />
         <span className="brand-name">Rodi<span className="brand-accent"> Vision</span></span>
       </Link>
-      {step != null ? <FlowBar step={step} id={id} seconds={seconds} /> : <span className="grow" />}
+      {step != null ? <FlowBar step={step} id={id} timer={timer} /> : <span className="grow" />}
       <div className="nav-actions">
         <SideLegend />
       </div>
@@ -173,6 +182,9 @@ export function App() {
   const inFlow = route?.step != null;
   useTrackFlowPath(inFlow ? flowId : undefined, route?.step);
   useEffect(() => { pruneDrafts(); }, []);
+
+  // A toast belongs to the screen that raised it: leaving the screen closes it.
+  useEffect(() => dismissToasts(300), [pathname]);
 
   useEffect(() => {
     document.title = route ? `${route.title} · Rodi Vision` : "Rodi Vision";

@@ -312,7 +312,7 @@ export function DamageReview() {
         ))}
       </ol>
 
-      <div className="footer-acts glass glass--float">
+      <div className="footer-acts glass">
         <button className="btn btn--filled btn--lg" onClick={openSheet}>Hoja de entrada</button>
         <button className="btn btn--lg" onClick={exportJSON}>Exportar JSON</button>
         {element && (

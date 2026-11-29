@@ -76,6 +76,8 @@ export interface Draft {
   createdBy?: string;
   /** Epoch ms. */
   startedAt: number;
+  /** Ms spent only waiting for the server (finished waits, see waits.ts): not receptionist time. */
+  waitedMs?: number;
   updatedAt: number;
   /** Set when the inspection was finalized (Deliver); finished drafts are not listed. */
   finishedAt?: number;

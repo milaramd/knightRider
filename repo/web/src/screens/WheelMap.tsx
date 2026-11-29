@@ -5,6 +5,7 @@ import type { InspectionAggregate, TreadStatus, WheelPos } from "../api/types";
 import { Icon } from "../ui/glass";
 import { getDraft, markWheelDone, patchDraft } from "../drafts";
 import { rememberKind } from "../flow";
+import { splitTyreCode } from "../tyreCode";
 
 /** Step 1: top view, FL -> FR -> RR -> RL (natural walk). The next wheel glows.
  *  Tiles sit where the wheel is (left wheels left = vehicle's own sides), see .wt-* in rodi-glass.css. */
@@ -72,14 +73,16 @@ export function WheelMap() {
           const tread = agg?.tread[pos];
           const tone = tread?.status ? TONE[tread.status] : null;
           const lowConf = tyre?.confidence != null && tyre.confidence < 0.6;
+          const code = splitTyreCode(tyre?.normalized);
           return (
             <div key={pos} className={`wheel-tile wt-${pos} glass-inset ${pos === next ? "is-next" : ""}`}>
               <h3>
                 <span>{LABEL[pos]}</span>
                 <span className="pos">{pos}</span>
               </h3>
-              <div className={`tyre-size ${lowConf ? "low-conf" : ""}`}>
-                {tyre?.normalized ?? (has(pos, "SIDEWALL") ? "Leyendo flanco…" : " ")}
+              <div className={`tyre-size ${lowConf ? "low-conf" : ""}`} title={tyre?.normalized ?? undefined}>
+                {code.main || (has(pos, "SIDEWALL") ? "Leyendo flanco…" : " ")}
+                {code.dot && <span className="tyre-dot">{code.dot}</span>}
               </div>
               <Link className="btn" to={`/i/${id}/rueda/${pos}/flanco`}>
                 Flanco {has(pos, "SIDEWALL") ? <span className="ok"><Icon name="check" /></span> : <Icon name="camera" />}

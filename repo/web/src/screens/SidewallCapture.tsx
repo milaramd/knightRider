@@ -8,6 +8,7 @@ import { SourcePrompt } from "../capture/SourcePrompt";
 import { SIDEWALL_SHOTS, SidewallOverlay } from "../capture/sidewallGuide";
 import { getDraft, patchWheel } from "../drafts";
 import { Alert, Icon } from "../ui/glass";
+import { useServerWait } from "../waits";
 import { useHideTabBar } from "../ui/scrollHide";
 
 /**
@@ -56,6 +57,8 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const [camera, setCamera] = useState(false);
   const live = camera && shot < SHOTS.length;
   useHideTabBar(live);
+  // Every shot taken, only the read is missing: server time, not the receptionist's.
+  useServerWait(id, waiting && shot >= SHOTS.length);
 
   useEffect(() => {
     if (!live || !video.current) return;
