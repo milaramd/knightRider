@@ -15,9 +15,7 @@ export function Home() {
     <>
       <section ref={hero} className="glass glass--lens card hero">
         <span className="orb orb--accent" style={{ ["--size" as string]: "160px", top: "-50px", right: "-40px" }} aria-hidden="true" />
-        <span className="eyebrow">Recepción de vehículo</span>
-        <h1>Revisión de entrada<br />en menos de 3 min</h1>
-        <p>Neumáticos medidos, datos del flanco leídos y daños localizados con la cámara del móvil.</p>
+        <h1>Revisión de entrada</h1>
         <ul className="steps-preview">
           {STEPS.map((s) => (
             <li key={s.title} className="glass-inset">
