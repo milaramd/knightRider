@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ import (
 //	POST /api/v1/report/render?format=json|html|pdf&lang=&ref_date=&element=  stateless, body = rodi.report-input.v1 (no DB: demo path)
 //	GET  /api/v1/inspections/{id}/report[.html|.pdf]   staff: frozen CUSTOMER report, else live draft
 //	POST /api/v1/inspections/{id}/finalize             freeze a new CUSTOMER version, emit report.ready, return public_url for the QR
+//	GET  /api/v1/reports?limit=50                      staff: finalized CUSTOMER reports, newest first (Informes log)
 //	GET  /api/v1/public/{token}                        customer JSON for the React page /r/{token}
 //	GET  /api/v1/public/{token}/report.html|.pdf       RODI-style document (print / download)
 //
@@ -75,6 +77,7 @@ func (s *Server) registerReport(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("POST /api/v1/inspections/{id}/finalize", s.needDB(s.finalize)) // + L5 INTAKE (finalize_intake.go)
 	s.registerIntakeDocs(mux)
+	mux.HandleFunc("GET /api/v1/reports", s.needDB(s.listReports))
 	mux.HandleFunc("GET /api/v1/public/{token}", s.getPublic)
 	mux.HandleFunc("GET /api/v1/public/{token}/report.html", s.getPublicDoc(".html"))
 	mux.HandleFunc("GET /api/v1/public/{token}/report.pdf", s.getPublicDoc(".pdf"))
@@ -271,6 +274,42 @@ func (s *Server) finalize(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"report": rep, "version": v, "public_token": agg.PublicToken,
 		"public_url": pub, "rephrase_audit": audit,
 		"intake": intakeDoc, "intake_version": intakeVersion, "intake_url": intakeURL})
+}
+
+// ReportListItem is one row of GET /api/v1/reports (TS: ReportListItem).
+type ReportListItem struct {
+	store.ReportSummary
+	PublicURL string `json:"public_url"`
+}
+
+const (
+	defaultReportLimit = 50
+	maxReportLimit     = 200
+)
+
+// listReports is the staff "Informes" log: latest finalized CUSTOMER report
+// per inspection, newest first. ?limit= defaults to 50, capped at 200.
+func (s *Server) listReports(w http.ResponseWriter, r *http.Request) {
+	limit := defaultReportLimit
+	if q := r.URL.Query().Get("limit"); q != "" {
+		n, err := strconv.Atoi(q)
+		if err != nil || n < 1 {
+			writeErr(w, 400, errors.New("limit must be a positive integer"))
+			return
+		}
+		limit = min(n, maxReportLimit)
+	}
+	rows, err := s.Store.ListReports(r.Context(), limit)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	out := make([]ReportListItem, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, ReportListItem{ReportSummary: x, PublicURL: s.publicURL(r, x.PublicToken)})
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{"reports": out})
 }
 
 // publicURL is what the QR encodes. RODI_PUBLIC_URL (e.g. the cloudflared

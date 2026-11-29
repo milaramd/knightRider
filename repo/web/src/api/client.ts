@@ -5,6 +5,7 @@ import type {
   InspectionAggregate,
   MediaKind,
   PublicReport,
+  ReportListItem,
   SSEEventType,
   TyreResult,
   WheelPos,
@@ -48,6 +49,12 @@ export const api = {
   /** L4: customer page data. Token = 26-char base32 (or demo-<name> with RODI_DEMO_DIR). */
   getPublicReport: (token: string) =>
     fetch(`${BASE}/public/${encodeURIComponent(token)}`, { cache: "no-store" }).then(json<PublicReport>),
+
+  /** Staff "Informes" log: finalized customer reports, newest first. */
+  listReports: (limit = 50) =>
+    fetch(`${BASE}/reports?limit=${limit}`, { cache: "no-store" })
+      .then(json<{ reports: ReportListItem[] }>)
+      .then((d) => d.reports),
 
   /** L4: freeze the customer report and get the public link for the QR.
    *  L5: pass the reviewed intake to also freeze the intake sheet (kind INTAKE). */

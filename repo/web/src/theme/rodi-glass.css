@@ -406,3 +406,8 @@ a.list-item:hover { text-decoration: none; }
 /* ===== Audit C: L5 + shared ===== */
 /* SideLegend: SVG presentation attributes can't take var(); colour the driver's wheel here */
 .side-legend .side-legend-wheel { stroke: var(--blue); }
+
+/* Past reports log (/informes): read-only rows, targets well over 44px. */
+.past-reports .list-item { min-height: 56px; gap: var(--sp-3); }
+.past-reports .tone-pill { flex: none; }
+.staff-report-back { margin-bottom: var(--sp-3); }
