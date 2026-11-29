@@ -194,3 +194,21 @@ func TestSheetHTML(t *testing.T) {
 		t.Error("PDF without Gotenberg must fail loudly")
 	}
 }
+
+// A failed intake (ok=false) must keep its failure reason as the summary,
+// also when the sheet finalizes it again.
+func TestFinalizeFailedIntakeSummary(t *testing.T) {
+	z, _ := schema.Zones()
+	in := schema.NewIntake("short", "short.mp4")
+	in.OK = false
+	in.Error = "Vídeo demasiado corto (6 s)"
+	for i := 0; i < 2; i++ {
+		Finalize(z, in)
+		if !strings.Contains(in.SummaryES, "Vídeo demasiado corto (6 s)") || strings.Contains(in.SummaryES, "desperfectos") {
+			t.Fatalf("pass %d: summary %q", i+1, in.SummaryES)
+		}
+		if len(in.NoDamageParts) != 0 {
+			t.Fatalf("pass %d: no_damage_parts %v on a failed intake", i+1, in.NoDamageParts)
+		}
+	}
+}

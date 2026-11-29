@@ -1,0 +1,203 @@
+{
+  "schema": "rodi.intake.v1",
+  "level": 5,
+  "element": "5567GTR",
+  "ok": true,
+  "elapsed_ms": 0,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "vehicle": {
+    "plate": "5567 GTR",
+    "make_model": "Volkswagen Golf",
+    "color": "Azul"
+  },
+  "video": {
+    "file": "5567GTR.mp4",
+    "duration_s": 48,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080
+  },
+  "walk": {
+    "direction": "CW",
+    "sectors": [
+      {
+        "view": "FRONT",
+        "t_start_s": 0,
+        "t_end_s": 6
+      },
+      {
+        "view": "FRONT_RIGHT",
+        "t_start_s": 6,
+        "t_end_s": 12
+      },
+      {
+        "view": "RIGHT",
+        "t_start_s": 12,
+        "t_end_s": 18
+      },
+      {
+        "view": "REAR_RIGHT",
+        "t_start_s": 18,
+        "t_end_s": 24
+      },
+      {
+        "view": "REAR",
+        "t_start_s": 24,
+        "t_end_s": 30
+      },
+      {
+        "view": "REAR_LEFT",
+        "t_start_s": 30,
+        "t_end_s": 36
+      },
+      {
+        "view": "LEFT",
+        "t_start_s": 36,
+        "t_end_s": 42
+      },
+      {
+        "view": "FRONT_LEFT",
+        "t_start_s": 42,
+        "t_end_s": 48
+      }
+    ],
+    "method": "sample",
+    "keyframes": [
+      {
+        "t_s": 3,
+        "view": "FRONT",
+        "path": "5567GTR_frames/kf_0000_t003.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 9,
+        "view": "FRONT_RIGHT",
+        "path": "5567GTR_frames/kf_0001_t009.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 15,
+        "view": "RIGHT",
+        "path": "5567GTR_frames/kf_0002_t015.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 21,
+        "view": "REAR_RIGHT",
+        "path": "5567GTR_frames/kf_0003_t021.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 27,
+        "view": "REAR",
+        "path": "5567GTR_frames/kf_0004_t027.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 33,
+        "view": "REAR_LEFT",
+        "path": "5567GTR_frames/kf_0005_t033.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 39,
+        "view": "LEFT",
+        "path": "5567GTR_frames/kf_0006_t039.00.png",
+        "sharpness": 0.8
+      },
+      {
+        "t_s": 45,
+        "view": "FRONT_LEFT",
+        "path": "5567GTR_frames/kf_0007_t045.00.png",
+        "sharpness": 0.8
+      }
+    ]
+  },
+  "damages": [
+    {
+      "n": 1,
+      "part": "DOOR_FRONT",
+      "side": "LEFT",
+      "position": null,
+      "zone_label_es": "Puerta delantera izquierda",
+      "type": "DENT",
+      "description_es": "Abolladura / golpe",
+      "severity": "MEDIUM",
+      "confidence": 0.69,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 38,
+      "t_end_s": 40,
+      "evidence": {
+        "frame_t_s": 39,
+        "overview_path": "5567GTR_frames/kf_0006_t039.00.png",
+        "bbox": [
+          0.33,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.04,
+        "y": 0.42
+      },
+      "group_id": null
+    },
+    {
+      "n": 2,
+      "part": "SILL",
+      "side": "LEFT",
+      "position": "junto al paso de rueda",
+      "zone_label_es": "Talonera / bajo de puerta, junto al paso de rueda izquierda",
+      "type": "SCUFF",
+      "description_es": "Rozadura",
+      "severity": "LOW",
+      "confidence": 0.62,
+      "status": "PENDING",
+      "source": "AI",
+      "t_start_s": 38,
+      "t_end_s": 40,
+      "evidence": {
+        "frame_t_s": 39,
+        "overview_path": "5567GTR_frames/kf_0006_t039.00.png",
+        "bbox": [
+          0.41,
+          0.45,
+          0.14,
+          0.12
+        ]
+      },
+      "diagram": {
+        "x": 0.06,
+        "y": 0.52
+      },
+      "group_id": null
+    }
+  ],
+  "no_damage_parts": [
+    "BUMPER_FRONT",
+    "HEADLIGHT",
+    "BONNET",
+    "WINDSHIELD",
+    "ROOF_EDGE",
+    "REAR_WINDOW",
+    "TAILGATE",
+    "TAILLIGHT",
+    "BUMPER_REAR",
+    "FENDER_FRONT",
+    "WHEEL_FRONT",
+    "RIM_FRONT",
+    "MIRROR",
+    "SIDE_WINDOW",
+    "DOOR_REAR",
+    "QUARTER_REAR",
+    "FUEL_FLAP",
+    "WHEEL_REAR",
+    "RIM_REAR"
+  ],
+  "summary_es": "Se han detectado 2 desperfectos en el exterior del vehículo. Los puntos marcados como pendiente de verificar se revisarán junto al cliente antes de firmar.",
+  "notes": [
+    "Datos de muestra inventados (tools/sample_reportes.py)."
+  ]
+}

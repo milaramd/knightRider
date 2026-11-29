@@ -1,0 +1,123 @@
+{
+  "schema": "rodi.report.v1",
+  "level": 4,
+  "element": "2093HJP",
+  "ok": true,
+  "elapsed_ms": 0,
+  "generated_at": "2026-11-29T02:10:35Z",
+  "ref_date": "2026-11-29",
+  "lang": "es",
+  "vehicle": {
+    "plate": "2093 HJP",
+    "make_model": "Toyota Corolla",
+    "color": "Blanco",
+    "odometer_km": 23900,
+    "order_no": "OT-2611-019",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "wheel_pos": "FL",
+      "inner_mm": 6.7,
+      "center_mm": 6.9,
+      "outer_mm": 6.8,
+      "min_mm": 6.7,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/45 R17",
+        "load_index": 94,
+        "speed_symbol": "W",
+        "dot_week": 18,
+        "dot_year": 2025,
+        "age_years": 1,
+        "source": "MANUAL"
+      }
+    },
+    "FR": {
+      "wheel_pos": "FR",
+      "inner_mm": 6.9,
+      "center_mm": 7,
+      "outer_mm": 6.8,
+      "min_mm": 6.8,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/45 R17",
+        "load_index": 94,
+        "speed_symbol": "W",
+        "dot_week": 18,
+        "dot_year": 2025,
+        "age_years": 1,
+        "source": "MANUAL"
+      }
+    },
+    "RL": {
+      "wheel_pos": "RL",
+      "inner_mm": 7.1,
+      "center_mm": 7.2,
+      "outer_mm": 7,
+      "min_mm": 7,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/45 R17",
+        "load_index": 94,
+        "speed_symbol": "W",
+        "dot_week": 18,
+        "dot_year": 2025,
+        "age_years": 1,
+        "source": "MANUAL"
+      }
+    },
+    "RR": {
+      "wheel_pos": "RR",
+      "inner_mm": 7,
+      "center_mm": 7.1,
+      "outer_mm": 7,
+      "min_mm": 7,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "225/45 R17",
+        "load_index": 94,
+        "speed_symbol": "W",
+        "dot_week": 18,
+        "dot_year": 2025,
+        "age_years": 1,
+        "source": "MANUAL"
+      }
+    }
+  },
+  "axles": {
+    "front": {
+      "status": "OK",
+      "action": "NONE",
+      "diff_mm": 0.1
+    },
+    "rear": {
+      "status": "OK",
+      "action": "NONE",
+      "diff_mm": 0
+    }
+  },
+  "overall_status": "OK",
+  "recommendations": [
+    {
+      "code": "ALL_OK",
+      "priority": "INFO",
+      "scope": "VEHICLE",
+      "text_es": "Los cuatro neumáticos están en buen estado. No hace falta ninguna intervención; volveremos a revisarlos en la próxima visita.",
+      "text_ca": "Els quatre pneumàtics estan en bon estat. No cal cap intervenció; els tornarem a revisar a la propera visita."
+    }
+  ],
+  "summary_es": "Eje delantero en buen estado (6,7–6,8 mm). Eje trasero en buen estado (7,0 mm)."
+}

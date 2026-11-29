@@ -1,0 +1,31 @@
+{
+  "schema": "rodi.intake.v1",
+  "level": 5,
+  "element": "1188MNZ",
+  "ok": false,
+  "error": "Vídeo demasiado corto (6 s): no se ve la parte trasera",
+  "elapsed_ms": 0,
+  "side_convention": "VEHICLE_DRIVER_SEAT",
+  "vehicle": {
+    "plate": "1188 MNZ",
+    "make_model": "Peugeot 3008",
+    "color": "Negro"
+  },
+  "video": {
+    "file": "1188MNZ.mp4",
+    "duration_s": 6,
+    "fps": 30,
+    "width": 1920,
+    "height": 1080
+  },
+  "walk": {
+    "direction": "UNKNOWN"
+  },
+  "damages": [],
+  "no_damage_parts": [],
+  "summary_es": "No se ha podido analizar la vuelta 360°: Vídeo demasiado corto (6 s): no se ve la parte trasera. Hay que repetir la grabación.",
+  "notes": [
+    "Datos de muestra inventados (tools/sample_reportes.py).",
+    "Zonas no cubiertas por el vídeo: frontal, lateral izquierdo, trasera y lateral derecho."
+  ]
+}

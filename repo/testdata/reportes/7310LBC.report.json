@@ -1,0 +1,165 @@
+{
+  "schema": "rodi.report.v1",
+  "level": 4,
+  "element": "7310LBC",
+  "ok": true,
+  "elapsed_ms": 0,
+  "generated_at": "2026-11-29T02:10:35Z",
+  "ref_date": "2026-11-29",
+  "lang": "es",
+  "vehicle": {
+    "plate": "7310 LBC",
+    "make_model": "Renault Clio",
+    "color": "Rojo",
+    "odometer_km": 142300,
+    "order_no": "OT-2611-027",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "wheel_pos": "FL",
+      "inner_mm": 1.1,
+      "center_mm": 1.4,
+      "outer_mm": 1.9,
+      "min_mm": 1.1,
+      "status": "ILLEGAL",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "185/65 R15",
+        "load_index": 88,
+        "speed_symbol": "H",
+        "dot_week": 9,
+        "dot_year": 2019,
+        "age_years": 7,
+        "source": "MANUAL"
+      }
+    },
+    "FR": {
+      "wheel_pos": "FR",
+      "inner_mm": 1.3,
+      "center_mm": 1.5,
+      "outer_mm": 2,
+      "min_mm": 1.3,
+      "status": "ILLEGAL",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "185/65 R15",
+        "load_index": 88,
+        "speed_symbol": "H",
+        "dot_week": 9,
+        "dot_year": 2019,
+        "age_years": 7,
+        "source": "MANUAL"
+      }
+    },
+    "RL": {
+      "wheel_pos": "RL",
+      "inner_mm": 4.1,
+      "center_mm": 4.3,
+      "outer_mm": 4.2,
+      "min_mm": 4.1,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "185/65 R15",
+        "load_index": 88,
+        "speed_symbol": "H",
+        "dot_week": 9,
+        "dot_year": 2019,
+        "age_years": 7,
+        "source": "MANUAL"
+      }
+    },
+    "RR": {
+      "wheel_pos": "RR",
+      "inner_mm": 4.3,
+      "center_mm": 4.4,
+      "outer_mm": 4.5,
+      "min_mm": 4.3,
+      "status": "OK",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "185/65 R15",
+        "load_index": 88,
+        "speed_symbol": "H",
+        "dot_week": 9,
+        "dot_year": 2019,
+        "age_years": 7,
+        "source": "MANUAL"
+      }
+    }
+  },
+  "axles": {
+    "front": {
+      "status": "ILLEGAL",
+      "action": "REPLACE_NOW",
+      "diff_mm": 0.2
+    },
+    "rear": {
+      "status": "OK",
+      "action": "NONE",
+      "diff_mm": 0.2
+    }
+  },
+  "overall_status": "ILLEGAL",
+  "recommendations": [
+    {
+      "code": "AXLE_FRONT_REPLACE_NOW",
+      "priority": "URGENT",
+      "scope": "AXLE_FRONT",
+      "text_es": "Cambiar el eje delantero de inmediato: hay un neumático con 1,1 mm, por debajo del mínimo legal de 1,6 mm. No circular hasta sustituir la pareja.",
+      "text_ca": "Canviar l'eix davanter immediatament: hi ha un pneumàtic amb 1,1 mm, per sota del mínim legal d'1,6 mm. No circular fins a substituir la parella."
+    },
+    {
+      "code": "TYRE_AGE_WARN",
+      "priority": "ADVICE",
+      "scope": "VEHICLE",
+      "text_es": "Los cuatro neumáticos tienen 7 años. La goma envejece: revisar grietas en cada visita.",
+      "text_ca": "Els quatre pneumàtics tenen 7 anys. La goma envelleix: revisar esquerdes a cada visita."
+    },
+    {
+      "code": "NEW_TYRES_TO_REAR",
+      "priority": "ADVICE",
+      "scope": "VEHICLE",
+      "text_es": "Si solo se cambian dos neumáticos, los nuevos se montan en el eje trasero y los traseros actuales pasan delante: el coche es más estable al frenar y en curva sobre mojado.",
+      "text_ca": "Si només es canvien dos pneumàtics, els nous es munten a l'eix posterior i els posteriors actuals passen davant: el cotxe és més estable en frenar i en corba sobre mullat."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "FL",
+      "text_es": "Rueda delantera izquierda: 1,1 mm está cerca del límite de 1,6 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda davantera esquerra: 1,1 mm és a prop del límit de 1,6 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "FR",
+      "text_es": "Rueda delantera derecha: 1,3 mm está cerca del límite de 1,6 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda davantera dreta: 1,3 mm és a prop del límit de 1,6 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "RL",
+      "text_es": "Rueda trasera izquierda: 4,1 mm está cerca del límite de 4,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda posterior esquerra: 4,1 mm és a prop del límit de 4,0 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "RR",
+      "text_es": "Rueda trasera derecha: 4,3 mm está cerca del límite de 4,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda posterior dreta: 4,3 mm és a prop del límit de 4,0 mm; una mesura amb profundímetre pot canviar el color."
+    }
+  ],
+  "summary_es": "Eje delantero: por debajo del mínimo legal (1,1–1,3 mm), cambiar antes de circular. Eje trasero en buen estado (4,1–4,3 mm). Hay además 2 consejos de mantenimiento."
+}

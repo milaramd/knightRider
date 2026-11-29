@@ -1,0 +1,66 @@
+{
+  "schema": "rodi.reportes-sample.v0",
+  "note": "Invented sample data, not RODI's.",
+  "visits": [
+    {
+      "id": "4821KLM-entrada",
+      "plate": "4821 KLM",
+      "make_model": "Seat León",
+      "date": "2026-11-24",
+      "kind": "CHECKIN",
+      "checkin": null,
+      "intake": "4821KLM-entrada.json",
+      "report": "4821KLM-entrada.report.json"
+    },
+    {
+      "id": "4821KLM-salida",
+      "plate": "4821 KLM",
+      "make_model": "Seat León",
+      "date": "2026-11-26",
+      "kind": "CHECKOUT",
+      "checkin": "4821KLM-entrada",
+      "intake": "4821KLM-salida.json",
+      "report": "4821KLM-salida.report.json"
+    },
+    {
+      "id": "2093HJP",
+      "plate": "2093 HJP",
+      "make_model": "Toyota Corolla",
+      "date": "2026-11-25",
+      "kind": "CHECKIN",
+      "checkin": null,
+      "intake": "2093HJP.json",
+      "report": "2093HJP.report.json"
+    },
+    {
+      "id": "7310LBC",
+      "plate": "7310 LBC",
+      "make_model": "Renault Clio",
+      "date": "2026-11-27",
+      "kind": "CHECKIN",
+      "checkin": null,
+      "intake": "7310LBC.json",
+      "report": "7310LBC.report.json"
+    },
+    {
+      "id": "5567GTR",
+      "plate": "5567 GTR",
+      "make_model": "Volkswagen Golf",
+      "date": "2026-11-28",
+      "kind": "CHECKIN",
+      "checkin": null,
+      "intake": "5567GTR.json",
+      "report": "5567GTR.report.json"
+    },
+    {
+      "id": "1188MNZ",
+      "plate": "1188 MNZ",
+      "make_model": "Peugeot 3008",
+      "date": "2026-11-29",
+      "kind": "CHECKIN",
+      "checkin": null,
+      "intake": "1188MNZ.json",
+      "report": "1188MNZ.report.json"
+    }
+  ]
+}

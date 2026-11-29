@@ -9,6 +9,7 @@
 //	rodi-l5 sheet   out/l5/elisenda.json > sheet.html     RODI-style intake sheet (HTML)
 //	rodi-l5 sheet   --pdf out/l5/elisenda.json > s.pdf    via Gotenberg (RODI_GOTENBERG_URL)
 //	rodi-l5 compare out/l5/a.json out/l5/b.json           rodi.compare.v1
+//	rodi-l5 finalize out/l5/a.json [b.json...]            renumber + labels + summary, rewritten in place
 //	rodi-l5 views   testdata/l5/cues/jordi.cues.json      print the sector track
 //	rodi-l5 simulate --pred out/l5 --gt testdata/l5       simulated tap-review from GT (see below)
 package main
@@ -29,7 +30,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|views|simulate> ... (see source header)")
+	fmt.Fprintln(os.Stderr, "usage: rodi-l5 <run|eval|sheet|compare|finalize|views|simulate> ... (see source header)")
 	os.Exit(2)
 }
 
@@ -47,6 +48,8 @@ func main() {
 		err = cmdSheet(os.Args[2:])
 	case "compare":
 		err = cmdCompare(os.Args[2:])
+	case "finalize":
+		err = cmdFinalize(os.Args[2:])
 	case "views":
 		err = cmdViews(os.Args[2:])
 	case "simulate":
@@ -253,6 +256,72 @@ func cmdSheet(args []string) error {
 		return sh.PDF(context.Background(), os.Stdout, in)
 	}
 	return sh.HTML(context.Background(), os.Stdout, in)
+}
+
+// cmdFinalize applies intake.Finalize (the same pass /api/v1/l5/finalize runs)
+// to each file and rewrites it in place. Used to build testdata/reportes.
+// Every file is checked first: if any is not a rodi.intake.v1 document
+// (a report shares the *.json glob), nothing is written.
+func cmdFinalize(args []string) error {
+	if len(args) == 0 {
+		usage()
+	}
+	z, err := schema.Zones()
+	if err != nil {
+		return err
+	}
+	return finalizeFiles(z, args)
+}
+
+func finalizeFiles(z *schema.ZoneCatalog, paths []string) error {
+	ins := make([]*schema.Intake, len(paths))
+	for i, p := range paths {
+		in, err := loadIntake(p)
+		if err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+		if in.Schema != schema.IntakeV1 {
+			return fmt.Errorf("%s: schema %q is not %s, nothing written", p, in.Schema, schema.IntakeV1)
+		}
+		ins[i] = in
+	}
+	for i, p := range paths {
+		intake.Finalize(z, ins[i])
+		b, err := json.MarshalIndent(ins[i], "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := replaceFile(p, append(b, '\n')); err != nil {
+			return fmt.Errorf("%s: %w", p, err)
+		}
+	}
+	return nil
+}
+
+// replaceFile writes a sibling temp file and renames it over p, so an
+// interrupted or failed write never leaves p truncated.
+func replaceFile(p string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(p), "."+filepath.Base(p)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp) // no-op after a successful rename
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, p)
 }
 
 func cmdCompare(args []string) error {

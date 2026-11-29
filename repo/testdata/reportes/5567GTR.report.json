@@ -1,0 +1,167 @@
+{
+  "schema": "rodi.report.v1",
+  "level": 4,
+  "element": "5567GTR",
+  "ok": true,
+  "elapsed_ms": 0,
+  "generated_at": "2026-11-29T02:10:35Z",
+  "ref_date": "2026-11-29",
+  "lang": "es",
+  "vehicle": {
+    "plate": "5567 GTR",
+    "make_model": "Volkswagen Golf",
+    "color": "Azul",
+    "odometer_km": 98410,
+    "order_no": "OT-2611-031",
+    "centre": "Lleida"
+  },
+  "wheels": {
+    "FL": {
+      "wheel_pos": "FL",
+      "inner_mm": 3.2,
+      "center_mm": 3.5,
+      "outer_mm": 3.4,
+      "min_mm": 3.2,
+      "status": "PLAN",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "205/55 R16",
+        "load_index": 91,
+        "speed_symbol": "V",
+        "dot_week": 15,
+        "dot_year": 2016,
+        "age_years": 10,
+        "source": "MANUAL"
+      }
+    },
+    "FR": {
+      "wheel_pos": "FR",
+      "inner_mm": 3.4,
+      "center_mm": 3.6,
+      "outer_mm": 3.7,
+      "min_mm": 3.4,
+      "status": "PLAN",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "205/55 R16",
+        "load_index": 91,
+        "speed_symbol": "V",
+        "dot_week": 15,
+        "dot_year": 2016,
+        "age_years": 10,
+        "source": "MANUAL"
+      }
+    },
+    "RL": {
+      "wheel_pos": "RL",
+      "inner_mm": 3.1,
+      "center_mm": 3.2,
+      "outer_mm": 3.3,
+      "min_mm": 3.1,
+      "status": "PLAN",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "205/55 R16",
+        "load_index": 91,
+        "speed_symbol": "V",
+        "dot_week": 15,
+        "dot_year": 2016,
+        "age_years": 10,
+        "source": "MANUAL"
+      }
+    },
+    "RR": {
+      "wheel_pos": "RR",
+      "inner_mm": 3.4,
+      "center_mm": 3.5,
+      "outer_mm": 3.6,
+      "min_mm": 3.4,
+      "status": "PLAN",
+      "tread_source": "AUTO",
+      "tread_confidence": null,
+      "wear_pattern": "EVEN",
+      "tyre": {
+        "size": "205/55 R16",
+        "load_index": 91,
+        "speed_symbol": "V",
+        "dot_week": 15,
+        "dot_year": 2016,
+        "age_years": 10,
+        "source": "MANUAL"
+      }
+    }
+  },
+  "axles": {
+    "front": {
+      "status": "PLAN",
+      "action": "PLAN",
+      "diff_mm": 0.2
+    },
+    "rear": {
+      "status": "PLAN",
+      "action": "PLAN",
+      "diff_mm": 0.3
+    }
+  },
+  "overall_status": "PLAN",
+  "recommendations": [
+    {
+      "code": "TYRE_AGE_REPLACE",
+      "priority": "ACTION",
+      "scope": "VEHICLE",
+      "text_es": "Los cuatro neumáticos tienen 10 años. A partir de 10 años se recomienda sustituirlos aunque conserven dibujo.",
+      "text_ca": "Els quatre pneumàtics tenen 10 anys. A partir de 10 anys es recomana substituir-los encara que conservin dibuix."
+    },
+    {
+      "code": "AXLE_FRONT_PLAN",
+      "priority": "ADVICE",
+      "scope": "AXLE_FRONT",
+      "text_es": "Planificar el cambio del eje delantero: mínimo medido 3,2 mm. Aún es legal, pero conviene cambiarlos antes de bajar de 3 mm. Estimación: menos de 3 meses hasta llegar a 3 mm (supone 1000 km al mes; no es una medida).",
+      "text_ca": "Planificar el canvi de l'eix davanter: mínim mesurat 3,2 mm. Encara és legal, però convé canviar-los abans de baixar de 3 mm. Estimació: menys de 3 mesos fins a arribar a 3 mm (suposa 1000 km al mes; no és una mesura).",
+      "estimate": true
+    },
+    {
+      "code": "AXLE_REAR_PLAN",
+      "priority": "ADVICE",
+      "scope": "AXLE_REAR",
+      "text_es": "Planificar el cambio del eje trasero: mínimo medido 3,1 mm. Aún es legal, pero conviene cambiarlos antes de bajar de 3 mm. Estimación: menos de 2 meses hasta llegar a 3 mm (supone 1000 km al mes; no es una medida).",
+      "text_ca": "Planificar el canvi de l'eix posterior: mínim mesurat 3,1 mm. Encara és legal, però convé canviar-los abans de baixar de 3 mm. Estimació: menys de 2 mesos fins a arribar a 3 mm (suposa 1000 km al mes; no és una mesura).",
+      "estimate": true
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "FL",
+      "text_es": "Rueda delantera izquierda: 3,2 mm está cerca del límite de 3,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda davantera esquerra: 3,2 mm és a prop del límit de 3,0 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "FR",
+      "text_es": "Rueda delantera derecha: 3,4 mm está cerca del límite de 3,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda davantera dreta: 3,4 mm és a prop del límit de 3,0 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "RL",
+      "text_es": "Rueda trasera izquierda: 3,1 mm está cerca del límite de 3,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda posterior esquerra: 3,1 mm és a prop del límit de 3,0 mm; una mesura amb profundímetre pot canviar el color."
+    },
+    {
+      "code": "STATUS_BORDERLINE",
+      "priority": "INFO",
+      "scope": "RR",
+      "text_es": "Rueda trasera derecha: 3,4 mm está cerca del límite de 3,0 mm; una medición con profundímetro puede cambiar el color.",
+      "text_ca": "Roda posterior dreta: 3,4 mm és a prop del límit de 3,0 mm; una mesura amb profundímetre pot canviar el color."
+    }
+  ],
+  "summary_es": "Eje delantero: aún legal, conviene planificar el cambio (3,2–3,4 mm). Eje trasero: aún legal, conviene planificar el cambio (3,1–3,4 mm)."
+}
