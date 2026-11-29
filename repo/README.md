@@ -107,7 +107,7 @@ Behaviour:
 |---|---|---|---|
 | PostgreSQL 17 (Docker) | API persistence, job queue | PostgreSQL | yes for the app; not for `rodi-grade` |
 | OpenCV (`opencv-contrib-python-headless`, incl. `cv2.aruco`) | L3 measurement, L5 cues, worker | Apache-2.0 | yes |
-| RapidOCR (PP-OCR models on ONNX Runtime), CPU | L2 OCR (`--extra ocr`) | Apache-2.0 | yes for L2 |
+| RapidOCR (PP-OCR models on ONNX Runtime), CPU | L2 OCR (`--extra ocr`); also the licence plate reader on the new-inspection screen | Apache-2.0 | yes for L2; optional for the plate (typing always works) |
 | ffmpeg | L5 keyframes and frame sampling | LGPL/GPL (system binary) | yes for L5 |
 | Gotenberg 8 (Docker) **or** local Chrome/Chromium | HTML → PDF (L4 report; L5 sheet needs Gotenberg) | MIT / BSD | optional: HTML and browser print otherwise |
 | Fira Sans (embedded in the L4 report) | report typography | SIL OFL 1.1 | bundled |
@@ -175,6 +175,7 @@ Behaviour:
 - **Left/right** means the vehicle's own sides, as seen from the driver's seat (`side_convention: VEHICLE_DRIVER_SEAT`). RODI's sample `bea.txt` and `sergi.txt` are mirrored relative to their PDFs; `testdata/l5` uses the PDF (vehicle) frame.
 - **AI never confirms.** Every machine-proposed damage stays `PENDING` ("Pendiente de verificar") until a human taps Confirmar.
 - **Traffic light** (from the rounded `min_mm`): `<1.6` ILLEGAL · `[1.6,3.0)` CHANGE · `[3.0,4.0]` PLAN · `>4.0` OK.
+- **Plate reading** (`POST /api/v1/plate/read`, multipart `file`) answers `{"candidates":[{"plate","confidence","format"}],"raw_lines","elapsed_ms"}`, best first, nothing stored. One fast pass of the same RapidOCR via the worker's `/ocr/plate` (about 2 s on CPU; an older worker without it falls back to `/ocr/sidewall`, about 30 s), then `internal/plate` applies the Spanish grammar: `1234 BCD` (no vowels, Ñ or Q, so O/0, I/1, B/8, S/5... are fixed by position) and, read literally, the old provincial `B 1234 XY`. On the new-inspection screen it is the camera button inside the plate field; typing is never blocked.
 - **Finalize** (`POST /api/v1/inspections/{id}/finalize`) freezes the customer report (kind CUSTOMER). With an optional body `{"intake": <rodi.intake.v1>}` it also freezes the intake sheet (kind INTAKE), served to staff at `/api/v1/inspections/{id}/intake(.html|.pdf)`.
 
 ## Tests

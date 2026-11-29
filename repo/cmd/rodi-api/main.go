@@ -29,6 +29,7 @@ import (
 
 	"github.com/marcel/rodi-vision/internal/api"
 	"github.com/marcel/rodi-vision/internal/events"
+	"github.com/marcel/rodi-vision/internal/infer"
 	"github.com/marcel/rodi-vision/internal/intake"
 	"github.com/marcel/rodi-vision/internal/jobs"
 	"github.com/marcel/rodi-vision/internal/media"
@@ -73,6 +74,8 @@ func main() {
 		StaticDir:      env("RODI_STATIC", "./web/dist"),
 		Log:            log,
 		Version:        version,
+		// Plate OCR on the new-inspection screen: same worker OCR as L2 (hack-26 routing included).
+		PlateOCR: infer.New(env("RODI_WORKER_URL", "http://127.0.0.1:8090")),
 	}
 
 	if os.Getenv("RODI_NO_DB") != "1" {

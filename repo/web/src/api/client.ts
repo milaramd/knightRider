@@ -12,6 +12,7 @@ import type {
   WheelPos,
 } from "./types";
 import { getReceptionist } from "../receptionist";
+import type { PlateReading } from "../plate";
 
 const BASE = "/api/v1";
 
@@ -57,6 +58,13 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ plate }),
     }).then(json<Inspection>),
+
+  /** Read the licence plate from one photo (worker OCR, nothing stored). */
+  readPlate: (photo: Blob, name = "plate.jpg") => {
+    const fd = new FormData();
+    fd.set("file", photo, name);
+    return fetch(`${BASE}/plate/read`, { method: "POST", body: fd }).then(json<PlateReading>);
+  },
 
   getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
 

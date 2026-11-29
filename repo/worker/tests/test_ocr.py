@@ -151,3 +151,17 @@ def test_ocr_whole_wheel_unwraps(monkeypatch) -> None:
     assert direct <= {"flat@0", "flat@0+row"}, direct  # RODI_L2_WHEEL_DIRECT honoured on wheel photos
     strip_text = "".join(ln["text"] for ln in unwrap).replace(" ", "")
     assert labels["size"].replace(" ", "")[:6] in strip_text, (labels, strip_text)
+
+
+def test_ocr_plate_one_fast_pass() -> None:
+    pytest.importorskip("rapidocr")
+    from rodi_worker import ocr
+
+    img = np.full((600, 1200, 3), 110, np.uint8)
+    cv2.rectangle(img, (150, 220), (1050, 380), (255, 255, 255), -1)
+    cv2.putText(img, "6494 MGP", (220, 345), cv2.FONT_HERSHEY_DUPLEX, 3.6, (0, 0, 0), 9)
+    out = ocr.read_plate([("p.jpg", _jpeg(img))])
+    texts = " ".join(line["text"] for line in out["lines"]).replace(" ", "")
+    assert "6494MGP" in texts, out["lines"]
+    assert {line["variant"].split("+")[0] for line in out["lines"]} == {"gray@0"}
+    assert "geometry" not in out and out["timings_ms"]["total"] > 0

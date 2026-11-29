@@ -40,6 +40,7 @@ type Server struct {
 	Rephraser      explain.Rephraser // RODI_LLM_URL: guarded rephrase at finalize (nil = off)
 	StaticDir      string            // built SPA (web/dist)
 	Pipeline       Pipeline          // L2/L3/L5 implementations the job handlers call (pipeline.go)
+	PlateOCR       PlateOCR          // plate reading on the new-inspection screen (plate.go); nil = 503
 	Log            *slog.Logger
 	Version        string
 }
@@ -59,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/zones", s.serveSchemaFile("zones.json"))
 	mux.HandleFunc("GET /api/v1/schemas/{name}", s.schemaFile)
 	mux.HandleFunc("POST /api/v1/decode/tyre", s.decodeTyre)
+	mux.HandleFunc("POST /api/v1/plate/read", s.readPlate) // no DB needed: stateless OCR
 
 	mux.HandleFunc("POST /api/v1/inspections", s.needDB(s.createInspection))
 	s.registerUnfinished(mux) // Home: unfinished inspections + dismiss (unfinished.go)
