@@ -67,6 +67,8 @@ type Aggregate struct {
 	TyreSource  map[schema.WheelPos]string `json:"tyre_source"`
 	TreadSource map[schema.WheelPos]string `json:"tread_source"`
 	Damages     []json.RawMessage          `json:"damages"`
+	// DamageVideo is the review's single-take video of all the damage (null if none).
+	DamageVideo *schema.DamageVideo        `json:"damage_video"`
 	Reports     map[string]json.RawMessage `json:"reports"`
 	Jobs        []map[string]any           `json:"jobs"`
 }
@@ -100,14 +102,25 @@ type UnfinishedInspection struct {
 // ErrNotFound: no such row (or nothing left to change).
 var ErrNotFound = errors.New("not found")
 
+// DamagePatch is PATCH /inspections/{id}/damages/{did}: nil = unchanged.
 type DamagePatch struct {
-	Status        *schema.DamageStatus `json:"status"`
-	Part          *string              `json:"part"`
-	Side          *schema.Side         `json:"side"`
-	Type          *schema.DamageType   `json:"type"`
-	DescriptionES *string              `json:"description_es"`
-	MergeInto     *string              `json:"merge_into"`
+	Status        *schema.DamageStatus `json:"status,omitempty"`
+	Part          *string              `json:"part,omitempty"`
+	Side          *schema.Side         `json:"side,omitempty"`
+	Position      *string              `json:"position,omitempty"` // "" clears
+	ZoneLabelES   *string              `json:"zone_label_es,omitempty"`
+	Type          *schema.DamageType   `json:"type,omitempty"`
+	DescriptionES *string              `json:"description_es,omitempty"`
+	GroupID       *string              `json:"group_id,omitempty"` // same incident; "" clears
+	MergeInto     *string              `json:"merge_into,omitempty"`
+	Evidence      *EvidencePatch       `json:"evidence,omitempty"`
+	Diagram       *schema.DiagramPoint `json:"diagram,omitempty"`
 	Actor         string               `json:"-"`
+}
+
+// EvidencePatch: the receptionist's photo/video of the damage (DAMAGE media URL).
+type EvidencePatch struct {
+	MediaURL *string `json:"media_url,omitempty"`
 }
 
 // Store is what the API and job handlers depend on.
@@ -138,6 +151,10 @@ type Store interface {
 	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
 	DismissInspection(ctx context.Context, id string) error
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
+	// GetDamage reads one stored damage back (ErrNotFound if not the inspection's).
+	GetDamage(ctx context.Context, inspectionID, damageID string) (*schema.Damage, error)
+	// SetDamageVideo stores (nil removes) the review's single-take video of all the damage.
+	SetDamageVideo(ctx context.Context, inspectionID string, v *schema.DamageVideo) error
 	// ReplaceAIDamages swaps PENDING AI proposals for a new walk-around analysis
 	// (one transaction, reviewed damages kept and not duplicated); ids align with ds, "" = skipped.
 	ReplaceAIDamages(ctx context.Context, inspectionID string, ds []schema.Damage) ([]string, error)
@@ -339,6 +356,16 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		agg.Reports[kind] = data
 	}
 	rows.Close()
+	var dv []byte
+	if err := s.Pool.QueryRow(ctx, `SELECT damage_video FROM inspections WHERE id = $1`, id).Scan(&dv); err != nil {
+		return nil, err
+	}
+	if len(dv) > 0 {
+		var v schema.DamageVideo
+		if json.Unmarshal(dv, &v) == nil && v.MediaURL != "" {
+			agg.DamageVideo = &v
+		}
+	}
 	if agg.Damages, err = s.damagesOf(ctx, id); err != nil {
 		return nil, err
 	}

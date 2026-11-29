@@ -7,6 +7,7 @@ import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
 import { counts, missingEvidence, reduce, type Action } from "./review";
+import { draftToSend, serverIntake, syncOps, unsynced } from "./sync";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
@@ -21,9 +22,11 @@ import "./l5.css";
  *    a "Foto" button on each such row fixes it in place.
  *  - Per item: Confirmado / Pendiente / Descartar, "Unir" (same incident, group_id).
  *  - Hoja de entrada: server renders RODI's sheet from the reviewed intake.
- *  Routes: /l5/:element (demo, files from out/l5) and /i/:id/revision (DB: AI proposals from the
- *  walk-around job, status/merge PATCHed per damage; added damages stay in the device draft and
- *  reach the server with the reviewed intake at finalize). */
+ *  Routes: /l5/:element (demo, files from out/l5, local only) and /i/:id/revision (DB: AI proposals
+ *  from the walk-around job; every edit is stored on the server as it happens: added damages POSTed,
+ *  edits PATCHed, the damage video PATCHed on the inspection, see sync.ts). The device draft is the
+ *  offline fallback: when a call fails the notice says so, and the draft is re-sent on the next
+ *  open (and by finalize). */
 export function DamageReview() {
   const { element, id } = useParams();
   const [state, dispatch] = useReducer(
@@ -41,6 +44,60 @@ export function DamageReview() {
   const [now, setNow] = useState(0);
   const cap = useCapture();
   const [videoBusy, setVideoBusy] = useState(false);
+  // Latest review state (acts compute the next state from it to know what to send) and the
+  // damages whose POST is on its way (not sent twice).
+  const latest = useRef<Intake | null>(null);
+  const posting = useRef(new Set<number>());
+
+  /** Sends what changed from prev to next (DB inspections only). Resolves false when a call
+   *  failed: the inspection is marked unsynced and the notice shown; the draft keeps the edits. */
+  const push = async (prev: Intake, next: Intake): Promise<boolean> => {
+    if (!id) return true;
+    const fail = (e: Error) => {
+      unsynced.mark(id);
+      setApiNote(`Cambios guardados solo en este dispositivo (${e.message}).`);
+      return false;
+    };
+    const results = await Promise.all(syncOps(prev, next, posting.current).map(async (o) => {
+      try {
+        if (o.op === "patch") await api.patchDamage(id, o.damageId, o.patch);
+        else if (o.op === "video") await api.setDamageVideo(id, o.video ?? null);
+        else {
+          posting.current.add(o.n);
+          try {
+            const stored = await api.addDamage(id, o.damage);
+            dispatch({ kind: "stored", n: o.n, id: stored.id! });
+            // Edited while the POST was on its way: send the difference too.
+            const now = latest.current?.damages.find((d) => d.n === o.n);
+            if (latest.current && now) {
+              latest.current = reduce(latest.current, { kind: "stored", n: o.n, id: stored.id! });
+              const later = syncOps({ ...next, damages: [{ ...o.damage, id: stored.id }] },
+                { ...next, damages: [{ ...now, id: stored.id }] }).filter((x) => x.op === "patch");
+              for (const x of later) if (x.op === "patch") await api.patchDamage(id, x.damageId, x.patch);
+            }
+          } finally {
+            posting.current.delete(o.n);
+          }
+        }
+        return true;
+      } catch (e) {
+        return fail(e as Error);
+      }
+    }));
+    return results.every(Boolean);
+  };
+
+  /** "Reintentar": push the whole device review against what the server has now. */
+  const resync = async () => {
+    if (!id || !latest.current) return;
+    setApiNote(null);
+    try {
+      const server = serverIntake(id, await api.getInspection(id));
+      if (await push(server, latest.current)) unsynced.clear(id);
+    } catch (e) {
+      setApiNote(`Cambios guardados solo en este dispositivo (${(e as Error).message}).`);
+    }
+  };
 
   useEffect(() => {
     const t = setInterval(() => setNow(performance.now()), 1000);
@@ -54,33 +111,27 @@ export function DamageReview() {
       if (saved) dispatch({ kind: "reset", intake: saved });
       else l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i }), (e: Error) => setError(e.message));
     } else if (id) {
-      // Edits are also kept on this device, so going back and forth with the flow
-      // arrows never loses the review; status changes are PATCHed to the server.
+      // The server holds the review; the device draft only matters when it has changes the
+      // server lacks (a call failed): then it is shown and pushed again.
       const saved = draft.load(id);
       api.getInspection(id).then(
         (agg) => {
-          // The walk-around job stores its raw analysis (keyframes, sectors, direction) as ANALYSIS;
-          // its damages are replaced by the server rows, which carry the ids the PATCH needs.
-          const analysed = agg.reports?.ANALYSIS as Intake | undefined;
+          const server = serverIntake(id, agg);
+          const local = draftToSend(id, saved);
+          if (!local) {
+            latest.current = server;
+            dispatch({ kind: "reset", intake: server });
+            return;
+          }
           // A draft saved before the analysis finished has no keyframes: take walk/video from the
-          // analysis, keep the draft's damages.
-          const base = saved && analysed && !saved.walk?.keyframes?.length
-            ? { ...saved, walk: analysed.walk, video: analysed.video }
-            : saved;
-          dispatch({
-            kind: "reset",
-            intake: base
-              ? withNewDamages({ ...base, vehicle: { ...base.vehicle, plate: agg.plate } }, agg.damages)
-              : analysed
-              ? { ...analysed, element: id, vehicle: { ...analysed.vehicle, plate: agg.plate }, damages: agg.damages }
-              : {
-                  schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
-                  side_convention: "VEHICLE_DRIVER_SEAT",
-                  vehicle: { plate: agg.plate, make_model: null, color: null },
-                  video: { file: "", duration_s: null, fps: null, width: null, height: null },
-                  walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
-                },
-          });
+          // analysis, keep the draft's damages; AI proposals that arrived since are appended.
+          const base = !local.walk?.keyframes?.length && server.walk?.keyframes?.length
+            ? { ...local, walk: server.walk, video: server.video }
+            : local;
+          const merged = withNewDamages({ ...base, vehicle: { ...base.vehicle, plate: agg.plate } }, agg.damages);
+          latest.current = merged;
+          dispatch({ kind: "reset", intake: merged });
+          void push(server, merged).then((ok) => ok && unsynced.clear(id));
         },
         (e: Error) => (saved ? dispatch({ kind: "reset", intake: saved }) : setError(e.message)),
       );
@@ -88,6 +139,7 @@ export function DamageReview() {
   }, [element, id]);
 
   useEffect(() => {
+    latest.current = state;
     if (state && (element || id)) draft.save(state);
   }, [state, element, id]);
 
@@ -106,18 +158,12 @@ export function DamageReview() {
   if (!state || !c) return <section className="l5 glass card row"><span className="spinner" /> Cargando…</section>;
 
   const act = (a: Action) => {
+    // The reducer is pure: compute the next state here too, to send exactly what changed.
+    const prev = latest.current ?? state;
+    const next = reduce(prev, a);
+    latest.current = next;
     dispatch(a);
-    // DB-backed inspections: status and merge are PATCHed (best effort; the device draft stays the source
-    // of truth if it fails). Added damages have no server route yet (POST is 501): they travel in the draft.
-    if (id && (a.kind === "status" || a.kind === "merge")) {
-      const d = state.damages.find((x) => x.n === (a.kind === "status" ? a.n : a.src));
-      if (d?.id) {
-        const body = a.kind === "status" ? { status: a.status } : { merge_into: state.damages.find((x) => x.n === a.dst)?.id };
-        fetch(`/api/v1/inspections/${id}/damages/${d.id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-        }).then((r) => !r.ok && setApiNote(`Cambios guardados solo en este dispositivo (API ${r.status}).`));
-      }
-    }
+    if (id) void push(prev, next);
   };
   const url = (p: string) => l5api.fileURL(p);
   const keyframes = state.walk.keyframes ?? [];
@@ -177,7 +223,12 @@ export function DamageReview() {
 
   return (
     <section className="l5">
-      {apiNote && <Alert type="warning">{apiNote}</Alert>}
+      {apiNote && (
+        <Alert type="warning">
+          {apiNote}
+          {id && <> <button className="btn btn--sm btn--plain" onClick={resync}>Reintentar</button></>}
+        </Alert>
+      )}
 
       {keyframes.length > 0 && (
         <div className="glass card card--sm strip-card">

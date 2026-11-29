@@ -14,6 +14,8 @@ export type Action =
   | { kind: "edit"; n: number; zone: TapZone }
   | { kind: "video"; video: Intake["damage_video"] | null }
   | { kind: "media"; n: number; media_url: string }
+  /** The server stored damage n (POST answered): keep its id for later edits. */
+  | { kind: "stored"; n: number; id: string }
   | { kind: "reset"; intake: Intake };
 
 function nextGroup(ds: Damage[]): string {
@@ -57,6 +59,12 @@ export function reduce(s: Intake, a: Action): Intake {
       if (left.length === 1) left[0].group_id = null;
       break;
     }
+    case "stored": {
+      const d = find(a.n);
+      if (!d || d.id === a.id) return s;
+      d.id = a.id;
+      break;
+    }
     case "media": {
       // Photo attached after creation (e.g. a damage left without evidence once the video was removed).
       const d = find(a.n);
@@ -79,8 +87,9 @@ export function reduce(s: Intake, a: Action): Intake {
       const d: Damage = {
         n, part: a.zone.part, side: a.zone.side, position: a.zone.position || null,
         zone_label_es: zoneLabel(a.zone.part, a.zone.side, a.zone.position),
+        // The receptionist saw it herself: confirmed (the server's default for hand-added damages too).
         type: a.type, description_es: typeES[a.type] ?? "", confidence: 1,
-        status: "PENDING", source: "MANUAL", t_start_s: a.t, t_end_s: a.t,
+        status: "CONFIRMED", source: "MANUAL", t_start_s: a.t, t_end_s: a.t,
         diagram: anchor(a.zone.part, a.zone.side), group_id: null,
       };
       if (a.kf) {

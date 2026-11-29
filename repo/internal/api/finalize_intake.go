@@ -25,8 +25,12 @@ import (
 // and freezes, next to the CUSTOMER report, an INTAKE version. Source of the
 // intake, first match wins:
 //  1. the reviewed intake in the body;
-//  2. damages stored in the DB (agg.Damages minus REJECTED), with walk/video
-//     from the raw walk-around analysis (report kind ANALYSIS);
+//  2. the review stored in the DB: the damage rows (AI proposals as reviewed
+//     plus the receptionist's hand-added ones, minus REJECTED) and the
+//     single-take damage video, with walk/video from the raw walk-around
+//     analysis (report kind ANALYSIS). Used when the device holds no unsynced
+//     review, which is the normal case now that every edit is stored
+//     (damages.go). An analysis that found nothing gives a "sin daños" sheet;
 //  3. otherwise none: the latest stored INTAKE (if any) is returned unchanged
 //     and nothing new is saved. We never invent an empty "sin daños" sheet.
 //
@@ -98,7 +102,7 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 	switch {
 	case reviewed != nil:
 		fresh = reviewed
-	case len(agg.Damages) > 0:
+	case len(agg.Damages) > 0 || agg.DamageVideo != nil || agg.Reports["ANALYSIS"] != nil:
 		fresh = schema.NewIntake(agg.ID, "")
 		var analysis schema.Intake
 		if b, ok := agg.Reports["ANALYSIS"]; ok && json.Unmarshal(b, &analysis) == nil {
@@ -107,6 +111,7 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 			cp := *stored
 			fresh = &cp
 		}
+		fresh.DamageVideo = agg.DamageVideo
 		fresh.Damages = make([]schema.Damage, 0, len(agg.Damages))
 		for _, raw := range agg.Damages {
 			var d schema.Damage

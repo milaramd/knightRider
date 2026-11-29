@@ -71,11 +71,12 @@ func (s *Server) Handler() http.Handler {
 
 	// Level work packages replace these stubs (see LEVEL-BRIEFS.md).
 	// Manual entry and review (pipeline.go).
-	mux.HandleFunc("PUT /api/v1/inspections/{id}/tyres/{pos}", s.needDB(s.putTyre))         // L1/L2 manual/corrected
-	mux.HandleFunc("PUT /api/v1/inspections/{id}/tread/{pos}", s.needDB(s.putTread))        // L3 manual/gauge
-	mux.HandleFunc("PATCH /api/v1/inspections/{id}/damages/{did}", s.needDB(s.patchDamage)) // L5 confirm/reject/edit/merge
+	mux.HandleFunc("PUT /api/v1/inspections/{id}/tyres/{pos}", s.needDB(s.putTyre))  // L1/L2 manual/corrected
+	mux.HandleFunc("PUT /api/v1/inspections/{id}/tread/{pos}", s.needDB(s.putTread)) // L3 manual/gauge
+	// L5 review (damages.go): hand-added damages and every edit are stored on the server.
+	mux.HandleFunc("POST /api/v1/inspections/{id}/damages", s.needDB(s.addDamage))
+	mux.HandleFunc("PATCH /api/v1/inspections/{id}/damages/{did}", s.needDB(s.patchDamage))
 	for _, p := range []string{
-		"POST /api/v1/inspections/{id}/damages",    // L5 manual add (the review keeps them on the device)
 		"GET /api/v1/inspections/{id}/compare",     // rodi.compare.v1
 		"GET /api/v1/vehicles/{plate}/inspections", // check-out lookup
 	} {
@@ -232,21 +233,58 @@ func (s *Server) createInspection(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, insp)
 }
 
-// patchInspection: {"plate": "..."}. Going back to the plate step edits the same inspection.
+// patchInspection: {"plate": "..."} and/or {"damage_video": {media_url, name} | null}.
+// Going back to the plate step edits the same inspection; the review stores or
+// removes its single-take video of all the damage.
 func (s *Server) patchInspection(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Plate string `json:"plate"`
-	}
+	var in map[string]json.RawMessage
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil {
 		writeErr(w, 400, err)
 		return
 	}
-	insp, err := s.Store.SetPlate(r.Context(), r.PathValue("id"), in.Plate)
-	if err != nil {
-		writeErr(w, 400, err)
+	id := r.PathValue("id")
+	rawPlate, hasPlate := in["plate"]
+	rawVideo, hasVideo := in["damage_video"]
+	if !hasPlate && !hasVideo {
+		writeErr(w, 400, errors.New("want plate and/or damage_video"))
 		return
 	}
-	writeJSON(w, 200, insp)
+	if hasVideo {
+		var v *schema.DamageVideo
+		if err := json.Unmarshal(rawVideo, &v); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		if v != nil && strings.TrimSpace(v.MediaURL) == "" {
+			writeErr(w, 400, errors.New("damage_video.media_url required (null removes the video)"))
+			return
+		}
+		if err := s.Store.SetDamageVideo(r.Context(), id, v); err != nil {
+			s.storeErr(w, err)
+			return
+		}
+		s.emit(r.Context(), id, events.DamageUpdated, map[string]any{"damage_video": v})
+	}
+	if hasPlate {
+		var plate string
+		if err := json.Unmarshal(rawPlate, &plate); err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		insp, err := s.Store.SetPlate(r.Context(), id, plate)
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		writeJSON(w, 200, insp)
+		return
+	}
+	agg, err := s.Store.GetAggregate(r.Context(), id)
+	if err != nil {
+		writeErr(w, 404, err)
+		return
+	}
+	writeJSON(w, 200, agg.Inspection)
 }
 
 func (s *Server) getInspection(w http.ResponseWriter, r *http.Request) {

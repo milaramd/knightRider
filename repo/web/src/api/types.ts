@@ -78,11 +78,27 @@ export interface Inspection {
   started_at: string;
 }
 
+/** PATCH /inspections/{id}/damages/{did}: only the fields that changed. "" clears group_id/position. */
+export interface DamagePatch {
+  status?: DamageStatus;
+  part?: string;
+  side?: Side;
+  position?: string;
+  zone_label_es?: string;
+  type?: DamageType;
+  description_es?: string;
+  group_id?: string;
+  evidence?: { media_url: string };
+  diagram?: { x: number; y: number };
+}
+
 export interface InspectionAggregate extends Inspection {
   media: Array<{ id: string; kind: string; wheel_pos: WheelPos | null; sha256: string; ext: string }>;
   tyres: Partial<Record<WheelPos, TyreResult>>;
   tread: Partial<Record<WheelPos, TreadResult>>;
   damages: Damage[];
+  /** The review's single-take video of all the damage (PATCH /inspections/{id} damage_video). */
+  damage_video?: { media_url: string; name?: string } | null;
   /** Latest stored version per kind: CUSTOMER (rodi.report.v1), ANALYSIS (raw walk-around
    *  rodi.intake.v1), INTAKE (reviewed sheet frozen at finalize), ... */
   reports?: Record<string, unknown>;

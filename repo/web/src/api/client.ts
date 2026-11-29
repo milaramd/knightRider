@@ -1,5 +1,7 @@
 import type { CapturedFile } from "../capture/CaptureProvider";
 import type {
+  Damage,
+  DamagePatch,
   FinalizeResult,
   Inspection,
   InspectionAggregate,
@@ -56,6 +58,30 @@ export const api = {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ plate }),
+    }).then(json<Inspection>),
+
+  /** L5 review: a hand-added damage (source MANUAL); returns the stored damage with its id. */
+  addDamage: (id: string, d: Omit<Damage, "n" | "id"> & { n?: number }) =>
+    fetch(`${BASE}/inspections/${id}/damages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...d, n: undefined }),
+    }).then(json<Damage>),
+
+  /** L5 review: one edit of a stored damage (only the changed fields). */
+  patchDamage: (id: string, damageId: string, patch: DamagePatch) =>
+    fetch(`${BASE}/inspections/${id}/damages/${encodeURIComponent(damageId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }).then(json<Damage>),
+
+  /** L5 review: store (null removes) the single-take video of all the damage. */
+  setDamageVideo: (id: string, video: { media_url: string; name?: string } | null) =>
+    fetch(`${BASE}/inspections/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ damage_video: video }),
     }).then(json<Inspection>),
 
   getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
