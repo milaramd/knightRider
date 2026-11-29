@@ -35,6 +35,26 @@
         }
       }
     },
+    "months": {
+      "type": ["array", "null"],
+      "description": "Estimate [lo, hi] months from the measured wear rate; null when not computable.",
+      "items": {"type": "integer"}, "minItems": 2, "maxItems": 2
+    },
+    "wheel_wear": {
+      "type": "object",
+      "required": ["previous_mm", "min_mm", "delta_mm", "text_es"],
+      "properties": {
+        "previous_mm": {"type": "number"},
+        "min_mm": {"type": "number"},
+        "delta_mm": {"type": "number", "description": "min_mm - previous_mm; negative = worn."},
+        "mm_per_month": {"$ref": "#/$defs/nnum", "description": "Measured wear rate; null when the interval or the wear is too small to tell."},
+        "months_to_3mm": {"$ref": "#/$defs/months"},
+        "months_to_1_6mm": {"$ref": "#/$defs/months"},
+        "tyre_changed": {"type": "boolean", "description": "Not the same tyre as at the previous visit (DOT differs or the tread grew by 1 mm or more)."},
+        "text_es": {"type": "string"},
+        "text_ca": {"type": "string"}
+      }
+    },
     "axle": {
       "type": "object",
       "required": ["status"],
@@ -92,6 +112,23 @@
       }
     },
     "summary_es": {"type": "string"},
+    "history": {
+      "type": ["object", "null"],
+      "description": "Optional: tread change since the same vehicle's previous finalized visit (normalized plate). Absent when there is no earlier visit with tread values.",
+      "required": ["previous_date", "days", "wheels", "text_es"],
+      "properties": {
+        "previous_date": {"type": "string", "format": "date"},
+        "days": {"type": "integer"},
+        "text_es": {"type": "string"},
+        "text_ca": {"type": "string"},
+        "wheels": {
+          "type": "object",
+          "description": "Only wheels measured on both visits.",
+          "propertyNames": {"enum": ["FL", "FR", "RL", "RR"]},
+          "additionalProperties": {"$ref": "#/$defs/wheel_wear"}
+        }
+      }
+    },
     "html_path": {"type": ["string", "null"]},
     "pdf_path": {"type": ["string", "null"]}
   }

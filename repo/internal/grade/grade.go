@@ -501,6 +501,15 @@ func ParseReportInput(b []byte, ref time.Time) (*report.Input, error) {
 			Source     string          `json:"source"`
 			Tyre       json.RawMessage `json:"tyre"`
 		} `json:"wheels"`
+		// Optional earlier visit of the same vehicle (wear history, demo/API).
+		Previous *struct {
+			Date   string `json:"date"`
+			Wheels map[string]struct {
+				MinMM   *float64 `json:"min_mm"`
+				DOTWeek *int     `json:"dot_week"`
+				DOTYear *int     `json:"dot_year"`
+			} `json:"wheels"`
+		} `json:"previous"`
 	}
 	if err := json.Unmarshal(b, &raw); err != nil {
 		return nil, err
@@ -538,6 +547,21 @@ func ParseReportInput(b []byte, ref time.Time) (*report.Input, error) {
 			}
 		}
 		in.Wheels[pos] = wi
+	}
+	if p := raw.Previous; p != nil {
+		d, err := time.Parse("2006-01-02", p.Date)
+		if err != nil {
+			return nil, fmt.Errorf("previous.date: %w", err)
+		}
+		pv := &report.PreviousVisit{Date: d, Wheels: map[schema.WheelPos]report.PreviousWheel{}}
+		for k, w := range p.Wheels {
+			if w.MinMM != nil {
+				pv.Wheels[schema.WheelPos(strings.ToUpper(k))] = report.PreviousWheel{MinMM: *w.MinMM, DOTWeek: w.DOTWeek, DOTYear: w.DOTYear}
+			}
+		}
+		if len(pv.Wheels) > 0 {
+			in.Previous = pv
+		}
 	}
 	return in, nil
 }
