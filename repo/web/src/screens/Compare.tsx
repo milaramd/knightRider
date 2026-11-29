@@ -153,6 +153,9 @@ function FileCompare() {
   );
 }
 
+/** match_score is 0..1; shown as a whole percentage, never above 100. */
+export const matchPct = (score: number) => Math.round(Math.min(1, Math.max(0, score)) * 100);
+
 /** The three lists plus the same sector of both videos side by side. */
 function CompareView({ res, pair }: { res: CompareT; pair: { ci: Intake; co: Intake } | null }) {
   const img = (p: string | null) => (p ? <img src={l5api.fileURL(p)} alt="" /> : <div className="muted">sin fotograma</div>);
@@ -165,8 +168,8 @@ function CompareView({ res, pair }: { res: CompareT; pair: { ci: Intake; co: Int
           {img(it.checkout_frame)}
           <div className="cap">
             {cls === "new" && <span className="badge badge--danger">Nuevo</span>}
-            {zoneLabel(it.part, it.side, "")} · entrada #{it.checkin_n ?? "—"} · salida #{it.checkout_n ?? "—"}
-            {it.match_score != null && ` · coincidencia ${Math.round(it.match_score * 100)} %`}
+            {zoneLabel(it.part, it.side, "")} · {it.checkin_status === "REJECTED" ? "descartado en la entrada" : `entrada #${it.checkin_n ?? "—"}`} · salida #{it.checkout_n ?? "—"}
+            {it.match_score != null && ` · coincidencia ${matchPct(it.match_score)} %`}
           </div>
         </div>
       ))}

@@ -30,41 +30,63 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 	}
 	out := &schema.Compare{Schema: schema.CompareV1, OK: true, Checkin: ci.Element, Checkout: co.Element,
 		New: []schema.CompareItem{}, Existing: []schema.CompareItem{}, NotSeen: []schema.CompareItem{}}
-	live := func(in *schema.Intake) []schema.Damage {
-		var ds []schema.Damage
-		for _, d := range in.Damages {
-			if d.Status != schema.Rejected {
-				ds = append(ds, d)
+	// Check-out proposals the receptionist rejected are not damage. Check-in
+	// ones are kept apart: a check-out damage that only matches a proposal
+	// rejected at check-in was visible when the car came in, so it is not
+	// "new" (it is listed as existing with checkin_status REJECTED).
+	var a, rej, b []schema.Damage
+	for _, d := range ci.Damages {
+		if d.Status == schema.Rejected {
+			rej = append(rej, d)
+		} else {
+			a = append(a, d)
+		}
+	}
+	for _, d := range co.Damages {
+		if d.Status != schema.Rejected {
+			b = append(b, d)
+		}
+	}
+	usedB := map[int]bool{}
+	// pairUp greedily matches check-in damages xs to the unused check-out ones,
+	// best score first, one-to-one. It returns the indices of xs it used.
+	pairUp := func(xs []schema.Damage) map[int]bool {
+		type pair struct {
+			i, j  int
+			score float64
+		}
+		var pairs []pair
+		for i, x := range xs {
+			for j, y := range b {
+				if usedB[j] {
+					continue
+				}
+				if s, ok := g.match(z, x, y); ok {
+					pairs = append(pairs, pair{i, j, s})
+				}
 			}
 		}
-		return ds
-	}
-	a, b := live(ci), live(co)
-	type pair struct {
-		i, j  int
-		score float64
-	}
-	var pairs []pair
-	for i, x := range a {
-		for j, y := range b {
-			if s, ok := g.match(z, x, y); ok {
-				pairs = append(pairs, pair{i, j, s})
+		sort.SliceStable(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
+		usedX := map[int]bool{}
+		for _, p := range pairs {
+			if usedX[p.i] || usedB[p.j] {
+				continue
 			}
+			usedX[p.i], usedB[p.j] = true, true
+			x, y := xs[p.i], b[p.j]
+			it := schema.CompareItem{
+				CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
+				MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
+				CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status}
+			if x.Status == schema.Rejected {
+				it.CheckinStatus = schema.Rejected
+			}
+			out.Existing = append(out.Existing, it)
 		}
+		return usedX
 	}
-	sort.Slice(pairs, func(p, q int) bool { return pairs[p].score > pairs[q].score })
-	usedA, usedB := map[int]bool{}, map[int]bool{}
-	for _, p := range pairs { // greedy one-to-one
-		if usedA[p.i] || usedB[p.j] {
-			continue
-		}
-		usedA[p.i], usedB[p.j] = true, true
-		x, y := a[p.i], b[p.j]
-		out.Existing = append(out.Existing, schema.CompareItem{
-			CheckoutN: schema.Ptr(y.N), CheckinN: schema.Ptr(x.N), Part: y.Part, Side: y.Side, Type: y.Type,
-			MatchScore:   schema.Ptr(math.Round(p.score*100) / 100),
-			CheckinFrame: framePath(ci, x), CheckoutFrame: framePath(co, y), Status: y.Status})
-	}
+	usedA := pairUp(a) // real check-in damages first
+	pairUp(rej)        // then the leftovers against rejected check-in proposals
 	for j, y := range b {
 		if !usedB[j] {
 			out.New = append(out.New, schema.CompareItem{CheckoutN: schema.Ptr(y.N), Part: y.Part, Side: y.Side,
@@ -82,6 +104,7 @@ func (g GeoComparer) Compare(_ context.Context, ci, co *schema.Intake) (*schema.
 
 // match: same side (BOTH matches either flank) and either the same part or
 // diagram points closer than MaxDist (BUMPER_REAR corner vs QUARTER_REAR).
+// The score is in [0, 1]: the same type adds a small bonus, capped at 1.
 func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, bool) {
 	if !(x.Side == y.Side || x.Side == schema.Both || y.Side == schema.Both) {
 		return 0, false
@@ -103,7 +126,7 @@ func (g GeoComparer) match(z *schema.ZoneCatalog, x, y schema.Damage) (float64, 
 		if x.Type == y.Type {
 			s += 0.1
 		}
-		return s, true
+		return math.Min(1, s), true
 	}
 	if d < g.MaxDist {
 		return 0.5 * (1 - d/g.MaxDist), true

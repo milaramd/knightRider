@@ -387,6 +387,10 @@ type CompareItem struct {
 	CheckinFrame  *string      `json:"checkin_frame"`
 	CheckoutFrame *string      `json:"checkout_frame"`
 	Status        DamageStatus `json:"status,omitempty"`
+	// CheckinStatus is set (REJECTED) when the check-out damage only matches a
+	// proposal the receptionist rejected at check-in: it was already visible
+	// when the car came in, so it is listed as existing, not as new.
+	CheckinStatus DamageStatus `json:"checkin_status,omitempty"`
 }
 
 // Compare is rodi.compare.v1.

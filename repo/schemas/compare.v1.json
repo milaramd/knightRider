@@ -17,7 +17,8 @@
         "match_score": {"type": ["number", "null"]},
         "checkin_frame": {"type": ["string", "null"]},
         "checkout_frame": {"type": ["string", "null"]},
-        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"]}
+        "status": {"enum": ["PENDING", "CONFIRMED", "REJECTED"]},
+        "checkin_status": {"enum": ["REJECTED"], "description": "Set when the check-out damage matches a proposal rejected at check-in (listed as existing, not new)."}
       }
     }
   },

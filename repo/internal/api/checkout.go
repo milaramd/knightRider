@@ -74,6 +74,29 @@ func reviewedIntake(agg *store.Aggregate) (*schema.Intake, error) {
 	return fresh, err
 }
 
+// rejectedDamages: the review rows of agg the receptionist rejected and that
+// are not already in its record in. The comparer uses them so that a check-out
+// damage matching a proposal rejected at check-in is not reported as new.
+func rejectedDamages(agg *store.Aggregate, in *schema.Intake) ([]schema.Damage, error) {
+	have := map[string]bool{}
+	for _, d := range in.Damages {
+		if d.ID != "" {
+			have[d.ID] = true
+		}
+	}
+	var out []schema.Damage
+	for _, raw := range agg.Damages {
+		var d schema.Damage
+		if err := json.Unmarshal(raw, &d); err != nil {
+			return nil, err
+		}
+		if d.Status == schema.Rejected && (d.ID == "" || !have[d.ID]) {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
 // intakeCurrent: the frozen INTAKE still is the review. It is not when the
 // stored review changed after it was frozen (the receptionist went back to the
 // review after Deliver, or a re-analysis replaced the proposals): the DB rows
@@ -130,6 +153,12 @@ func (s *Server) compareInspection(w http.ResponseWriter, r *http.Request) {
 		writeCode(w, 422, cmpNoCheckinWalk, fmt.Errorf("check-in %s has no walk-around or damage record", ci.ID))
 		return
 	}
+	rej, err := rejectedDamages(ci, ciIn)
+	if err != nil {
+		writeErr(w, 500, err)
+		return
+	}
+	ciIn.Damages = append(ciIn.Damages, rej...)
 	cmp, err := intake.NewComparer().Compare(r.Context(), ciIn, coIn)
 	if err != nil {
 		writeErr(w, 500, err)

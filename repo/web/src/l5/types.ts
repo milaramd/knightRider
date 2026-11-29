@@ -36,6 +36,8 @@ export interface CompareItem {
   checkin_frame: string | null;
   checkout_frame: string | null;
   status?: DamageStatus;
+  /** REJECTED: matches a proposal discarded at check-in (it was already there, so not new). */
+  checkin_status?: DamageStatus;
 }
 
 export interface Compare {
