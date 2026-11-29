@@ -128,6 +128,10 @@ export class WebCapture implements CaptureProvider {
       if (capture) input.setAttribute("capture", capture);
       input.onchange = () =>
         resolve(Array.from(input.files ?? []).map((f) => ({ blob: f, name: f.name, mime: f.type })));
+      // Backing out of the camera or file picker fires "cancel" (no "change"); settle with
+      // nothing so the promise does not hang. Older browsers never fire it, so callers
+      // must still not raise busy flags before the file is returned.
+      input.addEventListener("cancel", () => resolve([]));
       input.click();
     });
   }

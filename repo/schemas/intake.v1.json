@@ -66,6 +66,12 @@
         "height": {"type": ["integer", "null"]}
       }
     },
+    "damage_video": {
+      "type": "object",
+      "description": "One take showing all the damage, recorded at review time; stands in for per-damage photos.",
+      "required": ["media_url"],
+      "properties": {"media_url": {"type": "string"}, "name": {"type": "string"}}
+    },
     "walk": {
       "type": "object",
       "properties": {

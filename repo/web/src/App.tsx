@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, matchPath, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "./routes";
-import { confirmLeave, flowTargets, STAGE_OF, STAGES } from "./flow";
+import { confirmLeave, flowTargets, nextBlocked, STAGE_OF, STAGES } from "./flow";
 import { SideLegend } from "./components/SideLegend";
-import { Icon, useLens } from "./ui/glass";
+import { Icon, toast, useLens } from "./ui/glass";
 import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
 
 const TARGET_S = 180;
@@ -51,7 +51,12 @@ function FlowArrow({ to, dir }: { to: string | null; dir: "prev" | "next" }) {
       aria-label={label}
       title={label}
       disabled={!to}
-      onClick={() => to && confirmLeave() && nav(to)}
+      onClick={() => {
+        if (!to) return;
+        const block = dir === "next" ? nextBlocked() : null;
+        if (block) toast(block, { type: "warning" });
+        else if (confirmLeave()) nav(to);
+      }}
     >
       <Icon name={dir === "prev" ? "back" : "chevron"} />
     </button>
