@@ -252,9 +252,9 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
           ) : (
             <span className="pill-clear"><Icon name="check" /> Fotos completas</span>
           )}
-          {elev != null && !levelOK && next && <span className="pill-clear" style={{ color: "var(--warning)" }}>Ajusta el ángulo</span>}
+          {elev != null && !levelOK && next && <span className="pill-clear is-warn"><Icon name="warn" /> Ajusta el ángulo</span>}
           {elev == null && (
-            <button className="btn btn--clear btn--sm level-on" onClick={() => void enableGravity()}>Activar nivel</button>
+            <button className="btn btn--clear level-on" onClick={() => void enableGravity()}>Activar nivel</button>
           )}
         </div>
         <div className="capture-controls">
@@ -292,9 +292,9 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
         </Alert>
       )}
       {fallback && !done && (
-        <p className="small muted center mb-0">
-          ¿No detecta la referencia?{" "}
-          <button className="btn btn--plain btn--sm btn--accent" onClick={() => pick(fallback)}>Probar con {NAME[fallback]}</button>
+        <p className="row small muted mb-0 fallback-hint">
+          ¿No detecta la referencia?
+          <button className="btn btn--plain btn--accent" onClick={() => pick(fallback)}>Probar con {NAME[fallback]}</button>
         </p>
       )}
       {err && <Alert type="danger">{err}</Alert>}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { l5api } from "./api";
-import { Icon } from "../ui/glass";
+import { Alert, Icon } from "../ui/glass";
 import type { VideoEntry } from "./types";
 import "./l5.css";
 
@@ -18,7 +18,7 @@ export function L5Index() {
         <span className="eyebrow">L5 · sin base de datos</span>
         <h2>Vueltas 360° procesadas</h2>
       </div>
-      {err && <p className="banner alert alert--warning">{err} — ¿está rodi-api en marcha y existe out/l5 (make demo-seed)?</p>}
+      {err && <Alert type="warning">{err} — ¿está rodi-api en marcha y existe out/l5 (make demo-seed)?</Alert>}
       {v == null && !err && <div className="row"><span className="spinner" /> <span className="muted">Cargando…</span></div>}
       {v?.length === 0 && <p className="muted">Ninguna todavía: <code>make demo-seed</code>.</p>}
       <ul className="list">

@@ -9,6 +9,7 @@ import { draft, l5api } from "./api";
 import { counts, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
+import { Alert, GlassSelect } from "../ui/glass";
 import "./l5.css";
 
 /** Step 5 (L5 part): confirm the damage list in < 90 s.
@@ -69,7 +70,7 @@ export function DamageReview() {
   }, [state, element, id]);
 
   const c = useMemo(() => (state ? counts(state) : null), [state]);
-  if (error) return <section className="l5 glass card"><div className="banner alert alert--danger"><div><strong>No se pudo cargar</strong><p>{error}</p></div></div><Link className="btn btn--lg btn--block" to="/l5">Vídeos procesados</Link></section>;
+  if (error) return <section className="l5 glass card"><Alert type="danger" title="No se pudo cargar">{error}</Alert><Link className="btn btn--lg btn--block" to="/l5">Vídeos procesados</Link></section>;
   if (!state || !c) return <section className="l5 glass card row"><span className="spinner" /> Cargando…</section>;
 
   const act = (a: Action) => {
@@ -119,9 +120,9 @@ export function DamageReview() {
         {c.live} daños · {c.confirmed} confirmados · {c.pending} pendientes{c.rejected ? ` · ${c.rejected} descartados` : ""} ·
         vuelta {state.walk.direction === "CW" ? "horaria" : state.walk.direction === "CCW" ? "antihoraria" : "?"} · IZQ = lado conductor
       </p>
-      {apiNote && <p className="banner alert alert--warning">{apiNote}</p>}
+      {apiNote && <Alert type="warning">{apiNote}</Alert>}
       {state.damages.length === 0 && (
-        <p className="banner alert alert--info">Sin propuestas automáticas. Toca el punto dañado en un fotograma (o en el diagrama) y elige el tipo.</p>
+        <Alert type="info">Sin propuestas automáticas. Toca el punto dañado en un fotograma (o en el diagrama) y elige el tipo.</Alert>
       )}
 
       {keyframes.length > 0 && (
@@ -144,6 +145,7 @@ export function DamageReview() {
             <div>
               <div className="zone">
                 {d.zone_label_es || zoneLabel(d.part, d.side, d.position ?? "")}
+                <span className={`badge ${STATUS_BADGE[d.status][1]}`}>{STATUS_BADGE[d.status][0]}</span>
                 {d.group_id && <span className="group-tag">mismo golpe {d.group_id}</span>}
               </div>
               <div className="meta">
@@ -194,6 +196,13 @@ export function DamageReview() {
   );
 }
 
+/** Status is never shown by colour alone: pending = amber, confirmed = red, rejected = neutral. */
+const STATUS_BADGE: Record<DamageStatus, [string, string]> = {
+  PENDING: ["Pendiente", "badge--warning"],
+  CONFIRMED: ["Confirmado", "badge--danger"],
+  REJECTED: ["Descartado", ""],
+};
+
 /** Bottom sheet: zone pre-filled from the tap; one tap on a type chip adds it. */
 function AddSheet({ initial, where, onAdd, onCancel }: {
   initial: TapZone;
@@ -209,10 +218,9 @@ function AddSheet({ initial, where, onAdd, onCancel }: {
         <strong>{zoneLabel(zone.part, zone.side, zone.position)}</strong>
         <span className="muted">{where}</span>
       </div>
-      <select className="select" value={zone.part} onChange={(e) => setZone({ ...zone, part: e.target.value, position: "" })} aria-label="Pieza">
-        {zones.parts.map((p) => <option key={p.part} value={p.part}>{p.label_es}</option>)}
-      </select>
-      <div className="sides" style={{ marginTop: ".4rem" }}>
+      <GlassSelect label="Pieza" value={zone.part} onChange={(part) => setZone({ ...zone, part, position: "" })}
+        options={zones.parts.map((p) => ({ value: p.part, label: p.label_es }))} />
+      <div className="sides">
         {(["LEFT", "CENTER", "RIGHT"] as Side[]).filter((s) => sided || s === "CENTER" || s === zone.side).map((s) => (
           <button key={s} className="chip" aria-pressed={zone.side === s} onClick={() => setZone({ ...zone, side: s })}>{SIDE_ES[s]}</button>
         ))}

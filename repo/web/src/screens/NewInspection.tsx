@@ -77,7 +77,7 @@ export function NewInspection() {
         </div>
       </div>
       {error && (
-        <div style={{ marginTop: "var(--sp-4)" }}>
+        <div className="mt-4">
           <Alert type="danger" title={existing ? "No se pudo guardar la matrícula" : "No se pudo crear la recepción"}>{error}</Alert>
         </div>
       )}
