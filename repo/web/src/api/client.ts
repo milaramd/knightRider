@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import type { Compare } from "../l5/types";
 import { getReceptionist } from "../receptionist";
+import type { PlateReading } from "../plate";
 
 const BASE = "/api/v1";
 
@@ -111,6 +112,13 @@ export const api = {
    *  Throws ApiError with code NO_WALKAROUND / NO_CHECKIN_WALKAROUND / NO_CHECKIN / NOT_CHECKOUT. */
   compareInspection: (id: string) =>
     fetch(`${BASE}/inspections/${id}/compare`, { cache: "no-store" }).then(jsonCoded<Compare>),
+
+  /** Read the licence plate from one photo (worker OCR, nothing stored). */
+  readPlate: (photo: Blob, name = "plate.jpg") => {
+    const fd = new FormData();
+    fd.set("file", photo, name);
+    return fetch(`${BASE}/plate/read`, { method: "POST", body: fd }).then(json<PlateReading>);
+  },
 
   getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
 

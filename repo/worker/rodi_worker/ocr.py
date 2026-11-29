@@ -272,3 +272,38 @@ def read_sidewall(images: list[tuple[str, bytes]]) -> dict[str, Any]:
     tm["total"] = (time.perf_counter() - t_all) * 1000
     return {"lines": lines, "geometry": geometry, "timings_ms": {k: round(v, 1) for k, v in tm.items()},
             "warnings": sorted(set(warnings), key=warnings.index)}
+
+
+# ----------------------------------------------------------------------------- licence plate
+
+
+def read_plate(images: list[tuple[str, bytes]]) -> dict[str, Any]:
+    """Licence plate (new-inspection screen): flat, high-contrast, straight text, so one plain
+    gray pass at 0 deg, plus a flattened pass only when that finds nothing (shadow, glare).
+    The sidewall ensemble (5 kinds x 3 rotations + tiles) is ~20x the work for no gain here.
+    Same response shape as read_sidewall; Go applies the plate grammar (internal/plate)."""
+    t_all = time.perf_counter()
+    engine = _get_engine()
+    tm = {"load": (time.perf_counter() - t_all) * 1000, "decode": 0.0, "ocr": 0.0}
+    lines: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    for name, data in images:
+        t0 = time.perf_counter()
+        try:
+            img = P.decode_upright(data)
+        except ValueError:
+            warnings.append(f"UNDECODABLE_IMAGE:{name}")
+            continue
+        tm["decode"] += (time.perf_counter() - t0) * 1000
+        t0 = time.perf_counter()
+        for kind in ("gray", "flat"):
+            found = [ln for v in P.make_variants(img, (kind,), (0.0,)) for ln in ocr_variant(engine, v, name)]
+            lines += found
+            if found:
+                break
+        tm["ocr"] += (time.perf_counter() - t0) * 1000
+    if not lines:
+        warnings.append("NO_TEXT_DETECTED")
+    tm["total"] = (time.perf_counter() - t_all) * 1000
+    return {"lines": lines, "timings_ms": {k: round(v, 1) for k, v in tm.items()},
+            "warnings": sorted(set(warnings), key=warnings.index)}

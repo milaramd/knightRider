@@ -4,6 +4,7 @@
 //
 //	GET  /health                -> {"status":"ready"|"loading", "models":{...}, "device":"cuda|cpu"}
 //	POST /ocr/sidewall          multipart: images[]                 -> OCRResponse
+//	POST /ocr/plate             multipart: images[]                 -> OCRResponse (one fast pass, licence plate)
 //	POST /tread/measure         multipart: images[], meta (JSON)    -> TreadResponse
 //	POST /damage/detect         multipart: frames[], meta (JSON)    -> DamageResponse
 //	POST /embed                 multipart: images[]                 -> EmbedResponse (L5 YOLO proposer, optional)
@@ -15,6 +16,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -240,6 +242,23 @@ func (c *Client) OCRSidewall(ctx context.Context, images []media.Image) (*OCRRes
 	return &out, c.postFiles(ctx, "/ocr/sidewall", "images", images, nil, &out)
 }
 
+// OCRPlate reads the text on a licence plate photo: one fast OCR pass instead of the
+// sidewall ensemble (~3 s instead of ~30 s on CPU). It follows the OCR routing (hack-26
+// when RODI_HACK26_URL takes "ocr"), and falls back to /ocr/sidewall on a worker that
+// predates /ocr/plate.
+func (c *Client) OCRPlate(ctx context.Context, img media.Image) (*OCRResponse, error) {
+	if c.useAlt(CapOCR) {
+		return c.Alt.OCRSidewall(ctx, []media.Image{img})
+	}
+	var out OCRResponse
+	err := c.postFiles(ctx, "/ocr/plate", "images", []media.Image{img}, nil, &out)
+	var he *HTTPError
+	if errors.As(err, &he) && he.Code == http.StatusNotFound {
+		return c.OCRSidewall(ctx, []media.Image{img})
+	}
+	return &out, err
+}
+
 func (c *Client) TreadMeasure(ctx context.Context, images []media.Image, meta TreadMeta) (*TreadResponse, error) {
 	if c.useAlt(CapTread) {
 		return c.Alt.TreadMeasure(ctx, images, meta)
@@ -343,7 +362,18 @@ func (c *Client) do(req *http.Request, out any) error {
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("worker %s: HTTP %d: %s", req.URL.Path, resp.StatusCode, bytes.TrimSpace(b))
+		return &HTTPError{Path: req.URL.Path, Code: resp.StatusCode, Body: string(bytes.TrimSpace(b))}
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// HTTPError is a non-2xx worker answer.
+type HTTPError struct {
+	Path string
+	Code int
+	Body string
+}
+
+func (e *HTTPError) Error() string {
+	return fmt.Sprintf("worker %s: HTTP %d: %s", e.Path, e.Code, e.Body)
 }

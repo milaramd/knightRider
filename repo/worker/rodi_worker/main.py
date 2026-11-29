@@ -4,6 +4,7 @@ Contract mirrored by internal/infer/client.go (Go). Keep both in sync.
 
     GET  /health          -> {"status": "ready"|"loading", "device": "cuda"|"cpu", "models": {...}}
     POST /ocr/sidewall    multipart images[]            -> {"lines": [...], "timings_ms": {}, "warnings": []}
+    POST /ocr/plate       multipart images[]            -> same shape, one fast pass (licence plate)
     POST /tread/measure   multipart images[], meta JSON -> {"method": str, "zones": [...]}
     POST /damage/detect   multipart frames[], meta JSON -> {"detections": [...], "views": [...], "parts": [...]}
     POST /embed           multipart images[]            -> {"model": str, "dim": int, "vectors": [[...]]}  (L5 YOLO proposer)
@@ -68,6 +69,14 @@ def _meta(meta: str | None) -> dict[str, Any]:
 async def ocr_sidewall(images: list[UploadFile] = File(...)) -> dict[str, Any]:
     try:
         return ocr.read_sidewall(await _read(images))
+    except NotImplementedError as e:
+        raise HTTPException(501, f"ocr not implemented: {e}") from e
+
+
+@app.post("/ocr/plate")
+async def ocr_plate(images: list[UploadFile] = File(...)) -> dict[str, Any]:
+    try:
+        return ocr.read_plate(await _read(images))
     except NotImplementedError as e:
         raise HTTPException(501, f"ocr not implemented: {e}") from e
 
