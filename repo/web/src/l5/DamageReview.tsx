@@ -181,7 +181,7 @@ export function DamageReview() {
         <AddSheet
           initial={adding.zone}
           where={adding.kf ? `${VIEW_ES[adding.kf.view]} · ${adding.t.toFixed(1)} s` : "diagrama"}
-          onCancel={() => setAdding(null)}
+          onCancel={() => { setAdding(null); setIntro(false); }}
           onAdd={async (zone, type, file) => {
             // The photo/video is required. Inspections upload it; the /l5 demo has no inspection, so it stays a local blob URL.
             const media_url = id ? (await api.uploadMedia(id, file, { kind: "DAMAGE" })).url : URL.createObjectURL(file.blob);
