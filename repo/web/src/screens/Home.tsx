@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Icon, useLens } from "../ui/glass";
+import { UnfinishedInspections } from "./UnfinishedInspections";
 
 const STEPS = [
   { icon: "car", title: "Matrícula", text: "10 s" },
@@ -31,7 +32,9 @@ export function Home() {
         </Link>
       </section>
 
-      {/* Reports entry: unfinished-inspections section goes above this */}
+      <UnfinishedInspections />
+
+      {/* Reports entry */}
       <section className="glass card">
         <ul className="list">
           <li>

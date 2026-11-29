@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
+import { getReceptionist, setReceptionist } from "../receptionist";
 import { Alert, Icon } from "../ui/glass";
 
 /** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO.
@@ -76,6 +77,7 @@ export function NewInspection() {
           />
         </div>
       </div>
+      {!existing && <ReceptionistField />}
       {error && (
         <div className="mt-4">
           <Alert type="danger" title={existing ? "No se pudo guardar la matrícula" : "No se pudo crear la recepción"}>{error}</Alert>
@@ -91,3 +93,37 @@ export function NewInspection() {
 }
 
 const norm = (p: string) => p.trim().toUpperCase().split(/\s+/).join(" ");
+
+/** Who is doing the check-in (no accounts). Asked once per device, optional, saved as typed;
+ *  sent as created_by so Home can group unfinished inspections by person. */
+function ReceptionistField() {
+  const [name, setName] = useState(getReceptionist);
+  const [editing, setEditing] = useState(() => !getReceptionist());
+
+  if (!editing) {
+    return (
+      <p className="receptionist-line meta">
+        Recepcionista: <b>{name}</b>{" "}
+        <button type="button" className="btn btn--sm btn--plain receptionist-change" onClick={() => setEditing(true)}>
+          Cambiar
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="field mt-4">
+      <label className="label" htmlFor="receptionist">Tu nombre (opcional)</label>
+      <input
+        id="receptionist"
+        className="input"
+        value={name}
+        onChange={(e) => { setName(e.target.value); setReceptionist(e.target.value); }}
+        onBlur={() => name.trim() && setEditing(false)}
+        placeholder="Para encontrar tus recepciones sin terminar"
+        autoComplete="name"
+        enterKeyHint="next"
+        maxLength={40}
+      />
+    </div>
+  );
+}

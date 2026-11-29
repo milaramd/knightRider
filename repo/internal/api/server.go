@@ -60,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/decode/tyre", s.decodeTyre)
 
 	mux.HandleFunc("POST /api/v1/inspections", s.needDB(s.createInspection))
+	s.registerUnfinished(mux) // Home: unfinished inspections + dismiss (unfinished.go)
 	mux.HandleFunc("GET /api/v1/inspections/{id}", s.needDB(s.getInspection))
 	mux.HandleFunc("PATCH /api/v1/inspections/{id}", s.needDB(s.patchInspection))
 	mux.HandleFunc("POST /api/v1/inspections/{id}/media", s.needDB(s.uploadMedia))

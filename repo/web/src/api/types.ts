@@ -178,6 +178,19 @@ export interface FinalizeResult {
   intake_url?: string | null;
 }
 
+/** One row of GET /api/v1/inspections?unfinished=1 (Home "Recepciones sin terminar"). */
+export interface UnfinishedInspection {
+  id: string;
+  plate: string;
+  status: Exclude<Inspection["status"], "DONE">;
+  /** Receptionist name sent at creation; null when the device had none. */
+  created_by: string | null;
+  started_at: string;
+  /** Uploaded originals (photos + videos), a light progress hint. */
+  media_count: number;
+  has_walkaround: boolean;
+}
+
 /** One row of GET /api/v1/reports: latest finalized CUSTOMER report per inspection. */
 export interface ReportListItem {
   inspection_id: string;

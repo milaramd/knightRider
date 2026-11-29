@@ -394,3 +394,14 @@ a.list-item:hover { text-decoration: none; }
 .past-reports .list-item { min-height: 56px; gap: var(--sp-3); }
 .past-reports .tone-pill { flex: none; }
 .staff-report-back { margin-bottom: var(--sp-3); }
+
+/* Home: unfinished inspections grouped by receptionist. Row = link + red cross (sibling, so the
+ * cross never triggers navigation); both well over 44px. */
+.unfinished .unfinished-group + .unfinished-group { margin-top: var(--sp-4); }
+.unfinished .unfinished-user { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-secondary); }
+.unfinished-row { display: flex; align-items: center; gap: var(--sp-2); }
+.unfinished-row > .list-item { flex: 1; min-width: 0; min-height: 56px; }
+.unfinished-row .unfinished-x { flex: none; width: 48px; height: 48px; color: var(--danger); }
+.dialog-actions { justify-content: flex-end; --gap: var(--sp-3); }
+.receptionist-line { margin: var(--sp-3) 0 0; display: flex; align-items: center; gap: var(--sp-2); }
+.receptionist-change { min-height: 44px; }
