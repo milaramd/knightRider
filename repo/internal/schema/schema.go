@@ -236,6 +236,29 @@ type Recommendation struct {
 	Estimate bool   `json:"estimate,omitempty"`
 }
 
+// WearHistory is the tread change since the vehicle's previous visit (L4).
+type WearHistory struct {
+	PreviousDate string                 `json:"previous_date"` // YYYY-MM-DD of the earlier visit
+	Days         int                    `json:"days"`          // from previous_date to the current inspection day
+	TextES       string                 `json:"text_es"`
+	TextCA       string                 `json:"text_ca,omitempty"`
+	Wheels       map[WheelPos]WheelWear `json:"wheels"` // only wheels measured on both visits
+}
+
+// WheelWear is one wheel's change since the previous visit. The month
+// figures are estimates from the measured wear rate: [lo, hi] months.
+type WheelWear struct {
+	PreviousMM  float64  `json:"previous_mm"`
+	MinMM       float64  `json:"min_mm"`
+	DeltaMM     float64  `json:"delta_mm"`               // min_mm - previous_mm (negative = worn)
+	MMPerMonth  *float64 `json:"mm_per_month"`           // measured wear rate; null when not usable
+	MonthsTo3   *[2]int  `json:"months_to_3mm"`          // estimate; null when not computable
+	MonthsTo16  *[2]int  `json:"months_to_1_6mm"`        // estimate; null when not computable
+	TyreChanged bool     `json:"tyre_changed,omitempty"` // other tyre than at the previous visit (DOT differs or tread grew)
+	TextES      string   `json:"text_es"`
+	TextCA      string   `json:"text_ca,omitempty"`
+}
+
 // Report is rodi.report.v1.
 type Report struct {
 	Envelope
@@ -248,8 +271,11 @@ type Report struct {
 	OverallStatus   TreadStatus              `json:"overall_status"`
 	Recommendations []Recommendation         `json:"recommendations"`
 	SummaryES       string                   `json:"summary_es,omitempty"`
-	HTMLPath        *string                  `json:"html_path,omitempty"`
-	PDFPath         *string                  `json:"pdf_path,omitempty"`
+	// History compares with the same vehicle's previous finalized visit;
+	// absent when there is none (never invented).
+	History  *WearHistory `json:"history,omitempty"`
+	HTMLPath *string      `json:"html_path,omitempty"`
+	PDFPath  *string      `json:"pdf_path,omitempty"`
 }
 
 // ---------- L5 ----------

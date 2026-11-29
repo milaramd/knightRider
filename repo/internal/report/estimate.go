@@ -46,3 +46,15 @@ func (p EstimateParams) MonthsToTarget(minMM float64) (lo, hi int, ok bool) {
 	}
 	return lo, hi, true
 }
+
+// Measured returns params that apply one measured wear rate (mm per month,
+// from the vehicle's previous visit) instead of the assumed km/month range,
+// so MonthsToTarget stays the single months-to-change computation. lo and hi
+// then differ only by rounding. The cap is kept (default when unset).
+func (p EstimateParams) Measured(mmPerMonth, targetMM float64) EstimateParams {
+	capM := p.MaxMonthsShown
+	if capM <= 0 {
+		capM = DefaultEstimateParams().MaxMonthsShown
+	}
+	return EstimateParams{KmPerMonth: 1000, WearMinPer1000: mmPerMonth, WearMaxPer1000: mmPerMonth, TargetMM: targetMM, MaxMonthsShown: capM}
+}

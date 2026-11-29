@@ -35,6 +35,9 @@ func (c *checkoutStore) SaveReport(_ context.Context, id, kind string, data any)
 	c.saved[id] = append(c.saved[id], data)
 	return len(c.saved[id]), nil
 }
+func (c *checkoutStore) PreviousCustomerReport(context.Context, string, string, time.Time) (*store.PreviousReport, error) {
+	return nil, nil
+}
 func (c *checkoutStore) AppendEvent(context.Context, events.Event, string) (int64, error) {
 	return 1, nil
 }

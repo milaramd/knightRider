@@ -176,7 +176,40 @@ func (s *Server) buildFromAggregate(ctx context.Context, agg *store.Aggregate, l
 	if lang != "" {
 		in.Lang = lang
 	}
+	in.Previous = s.previousVisit(ctx, agg)
+	// The tread values are from the inspection's own day: the wear interval
+	// ends there, not on the (possibly later) day the report is built.
+	in.InspectedAt = agg.StartedAt.In(madrid)
 	return s.engine().Build(ctx, in)
+}
+
+// madrid: visit dates are shown as the workshop's calendar day.
+var madrid = func() *time.Location {
+	if l, err := time.LoadLocation("Europe/Madrid"); err == nil {
+		return l
+	}
+	return time.UTC
+}()
+
+// previousVisit finds the same car's last finalized visit with tread values
+// (wear history). A failed lookup never blocks the report: no history then.
+func (s *Server) previousVisit(ctx context.Context, agg *store.Aggregate) *report.PreviousVisit {
+	if strings.TrimSpace(agg.Plate) == "" {
+		return nil
+	}
+	before := agg.StartedAt.Add(-report.MinHistoryDays * 24 * time.Hour)
+	p, err := s.Store.PreviousCustomerReport(ctx, agg.Plate, agg.ID, before)
+	if err != nil || p == nil {
+		if err != nil && s.Log != nil {
+			s.Log.Warn("wear history lookup", "inspection", agg.ID, "err", err)
+		}
+		return nil
+	}
+	var prev schema.Report
+	if err := json.Unmarshal(p.Data, &prev); err != nil {
+		return nil
+	}
+	return report.PreviousFromReport(p.StartedAt.In(madrid), &prev)
 }
 
 func (s *Server) getPublic(w http.ResponseWriter, r *http.Request) {

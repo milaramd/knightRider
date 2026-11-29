@@ -122,6 +122,13 @@ type VehicleInspection struct {
 	Damages     DamageCounts `json:"damages"`
 }
 
+// PreviousReport is an earlier visit's frozen CUSTOMER report (rodi.report.v1 JSON).
+type PreviousReport struct {
+	InspectionID string
+	StartedAt    time.Time
+	Data         json.RawMessage
+}
+
 // DamageCounts by review status.
 type DamageCounts struct {
 	Total     int `json:"total"`
@@ -185,6 +192,11 @@ type Store interface {
 	ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspection, error)
 	// ListVehicleInspections returns a vehicle's inspections (plate normalized), newest first.
 	ListVehicleInspections(ctx context.Context, plate string) ([]VehicleInspection, error)
+	// PreviousCustomerReport returns the same vehicle's (plate normalized) most
+	// recent other inspection started at or before `before` whose latest frozen
+	// CUSTOMER report holds at least one tread value (L4 wear history).
+	// nil, nil when there is none.
+	PreviousCustomerReport(ctx context.Context, plate, excludeID string, before time.Time) (*PreviousReport, error)
 	// DismissInspection soft-hides an inspection from ListUnfinished (sets
 	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
 	DismissInspection(ctx context.Context, id string) error
@@ -541,6 +553,30 @@ func (s *PG) ListVehicleInspections(ctx context.Context, plate string) ([]Vehicl
 			&x.Damages.Total, &x.Damages.Pending, &x.Damages.Confirmed, &x.Damages.Rejected)
 		return x, err
 	})
+}
+
+func (s *PG) PreviousCustomerReport(ctx context.Context, plate, excludeID string, before time.Time) (*PreviousReport, error) {
+	var p PreviousReport
+	err := s.Pool.QueryRow(ctx, `
+		SELECT i.id::text, i.started_at, r.data
+		FROM inspections i
+		JOIN vehicles v ON v.id = i.vehicle_id
+		JOIN LATERAL (SELECT data FROM reports
+		              WHERE inspection_id = i.id AND kind = 'CUSTOMER'
+		              ORDER BY version DESC LIMIT 1) r ON true
+		WHERE v.plate = $1 AND i.id::text <> $2 AND i.started_at <= $3
+		  AND EXISTS (SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(r.data->'wheels') = 'object'
+		                                            THEN r.data->'wheels' ELSE '{}'::jsonb END) w
+		              WHERE jsonb_typeof(w.value->'min_mm') = 'number')
+		ORDER BY i.started_at DESC
+		LIMIT 1`, NormalizePlate(plate), excludeID, before).Scan(&p.InspectionID, &p.StartedAt, &p.Data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }
 
 func (s *PG) DismissInspection(ctx context.Context, id string) error {

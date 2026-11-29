@@ -74,6 +74,15 @@ type fakeStore struct {
 	events int
 	list   []store.ReportSummary
 	limit  int // last limit passed to ListReports
+	prev   *store.PreviousReport
+	prevQ  []string // plate, excludeID of PreviousCustomerReport calls
+	before time.Time
+}
+
+func (f *fakeStore) PreviousCustomerReport(_ context.Context, plate, excludeID string, before time.Time) (*store.PreviousReport, error) {
+	f.prevQ = append(f.prevQ, plate, excludeID)
+	f.before = before
+	return f.prev, nil
 }
 
 func (f *fakeStore) InspectionByToken(_ context.Context, tok string) (*store.Inspection, error) {
@@ -313,5 +322,121 @@ func TestListReports(t *testing.T) {
 	fs.list = nil
 	if _, body = get(t, ts.URL+"/api/v1/reports"); !strings.Contains(body, `"reports":[]`) {
 		t.Errorf("empty: %s", body)
+	}
+}
+
+// Finalize adds the wear since the car's previous finalized visit (same
+// plate, not this inspection, at least report.MinHistoryDays earlier), and
+// the frozen report keeps it. Without an earlier visit: no history key.
+func TestFinalizeWearHistory(t *testing.T) {
+	fs := newFake()
+	s := &Server{Store: fs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker()}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	finalize := func() map[string]json.RawMessage {
+		t.Helper()
+		resp, err := http.Post(ts.URL+"/api/v1/inspections/"+fs.agg.ID+"/finalize", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Report map[string]json.RawMessage `json:"report"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != 200 {
+			t.Fatalf("finalize: %d %v", resp.StatusCode, err)
+		}
+		return out.Report
+	}
+	if rep := finalize(); rep["history"] != nil {
+		t.Fatalf("history without a previous visit: %s", rep["history"])
+	}
+	if len(fs.prevQ) != 2 || fs.prevQ[0] != "6494 MGP" || fs.prevQ[1] != fs.agg.ID {
+		t.Errorf("lookup args %v", fs.prevQ)
+	}
+	if d := fs.agg.StartedAt.Sub(fs.before); d != 14*24*time.Hour {
+		t.Errorf("lookup gap %v", d)
+	}
+
+	prevMM := func(v float64) *float64 { return &v }
+	prev := schema.Report{Wheels: map[schema.WheelPos]schema.WheelReport{
+		schema.FL: {MinMM: prevMM(5.6)}, schema.RL: {MinMM: prevMM(3.9)}, schema.RR: {}}}
+	b, _ := json.Marshal(prev)
+	fs.prev = &store.PreviousReport{InspectionID: "old", StartedAt: time.Now().AddDate(0, -8, 0), Data: b}
+	var h schema.WearHistory
+	if err := json.Unmarshal(finalize()["history"], &h); err != nil {
+		t.Fatal(err)
+	}
+	fl, rl := h.Wheels[schema.FL], h.Wheels[schema.RL]
+	if len(h.Wheels) != 2 || fl.DeltaMM != -0.8 || rl.DeltaMM != -1.2 || rl.MMPerMonth == nil || rl.MonthsTo3 != nil || rl.MonthsTo16 == nil {
+		t.Fatalf("history: %+v", h)
+	}
+	// The public page and the document serve the frozen history.
+	_, body := get(t, ts.URL+"/api/v1/public/"+tok)
+	if !strings.Contains(body, `"history"`) || !strings.Contains(body, "desde la visita del") {
+		t.Errorf("public: %s", body)
+	}
+	if _, body = get(t, ts.URL+"/api/v1/public/"+tok+"/report.html"); !strings.Contains(body, "−1,2 mm desde la visita del") {
+		t.Error("html lacks the wear history")
+	}
+}
+
+// Regression (PR #24 review): the wear interval ends on the inspection's own
+// day, not on the day the report is finalized. Inspection taken 270 days ago,
+// previous visit 60 days before it, finalized today: days=60, ~0,6 mm/month
+// (measured to today it was days=330, "hace 10 meses", 0,11 mm/month).
+func TestFinalizeWearHistoryLateFinalize(t *testing.T) {
+	fs := newFake()
+	fs.agg.StartedAt = time.Now().AddDate(0, 0, -270)
+	s := &Server{Store: fs, Decoder: tyrecode.NewDecoder(), Broker: events.NewBroker()}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	mm := func(v float64) *float64 { return &v }
+	setPrev := func(daysBefore int) {
+		b, _ := json.Marshal(schema.Report{Wheels: map[schema.WheelPos]schema.WheelReport{
+			schema.FL: {MinMM: mm(5.6)}, schema.RL: {MinMM: mm(3.9)}}})
+		fs.prev = &store.PreviousReport{InspectionID: "old", StartedAt: fs.agg.StartedAt.AddDate(0, 0, -daysBefore), Data: b}
+	}
+	finalize := func() schema.WearHistory {
+		t.Helper()
+		resp, err := http.Post(ts.URL+"/api/v1/inspections/"+fs.agg.ID+"/finalize", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Report struct {
+				History *schema.WearHistory `json:"history"`
+			} `json:"report"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != 200 || out.Report.History == nil {
+			t.Fatalf("finalize: %d %v %+v", resp.StatusCode, err, out.Report.History)
+		}
+		return *out.Report.History
+	}
+
+	setPrev(60)
+	h := finalize()
+	if h.Days != 60 || !strings.Contains(h.TextES, "(hace 1 mes)") || !strings.Contains(h.TextCA, "(fa 1 mes)") {
+		t.Fatalf("interval: days=%d %q %q", h.Days, h.TextES, h.TextCA)
+	}
+	// 1,2 mm in 60 days = 1,97 months -> 0,61 mm/month; 2,7 mm reaches 1,6 mm in under 2 months.
+	rl := h.Wheels[schema.RL]
+	if rl.MMPerMonth == nil || *rl.MMPerMonth != 0.61 || rl.MonthsTo16 == nil || rl.MonthsTo16[1] > 2 {
+		t.Fatalf("RL rate: %+v %v", rl, rl.MonthsTo16)
+	}
+	if !strings.Contains(rl.TextES, "0,61 mm al mes") || strings.Contains(rl.TextES, "10 meses") {
+		t.Fatalf("RL text: %q", rl.TextES)
+	}
+	if fl := h.Wheels[schema.FL]; fl.MMPerMonth == nil || *fl.MMPerMonth != 0.41 {
+		t.Fatalf("FL rate: %+v", fl)
+	}
+
+	// The 60-day rate guard counts to the inspection day too: a visit 20 days
+	// before the inspection gives no rate however late the report is built.
+	setPrev(20)
+	h = finalize()
+	if h.Days != 20 || h.Wheels[schema.RL].MMPerMonth != nil || !strings.Contains(h.TextES, "hace 20 días") {
+		t.Fatalf("20-day gap: %+v", h)
 	}
 }

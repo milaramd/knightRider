@@ -13,7 +13,7 @@
 //	RODI_NO_DB=1      run without Postgres (health, SPA, L1 decode only)
 //	RODI_GOTENBERG_URL  Gotenberg for report PDFs (fallback: local Chrome/Chromium, RODI_CHROME)
 //	RODI_PUBLIC_URL     base URL of the customer link in the QR (e.g. https://x.trycloudflare.com)
-//	RODI_DEMO_DIR       serve rodi.report-input.v1 files as /r/demo-<name> (e.g. testdata/l4/inputs)
+//	RODI_DEMO_DIR       serve rodi.report-input.v1 files as /r/demo-<name> (e.g. testdata/l4/inputs; testdata/l4/history shows the wear history)
 //	RODI_CALIB_DIR      calibration bench captures (default ./data/calib; /calibracion, /api/v1/calib/*)
 //	RODI_LLM_URL        optional OpenAI-compatible endpoint for the guarded rephrase (RODI_LLM_MODEL, RODI_LLM_KEY)
 package main

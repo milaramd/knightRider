@@ -167,6 +167,11 @@ func (e engine) Build(ctx context.Context, in Input) (*schema.Report, error) {
 		}
 	}
 	addAgeRecs(r, add)
+	inspected := in.InspectedAt
+	if inspected.IsZero() {
+		inspected = ref
+	}
+	r.History = e.history(in.Previous, inspected, r.Wheels)
 
 	// ---- per axle ----
 	for _, a := range axleDefs {
@@ -192,7 +197,10 @@ func (e engine) Build(ctx context.Context, in Input) (*schema.Report, error) {
 		case "PLAN":
 			es := fmt.Sprintf("Planificar el cambio del %s: mínimo medido %s. Aún es legal, pero conviene cambiarlos antes de bajar de 3 mm.", a.es, mmES(minAxle))
 			ca := fmt.Sprintf("Planificar el canvi de l'%s: mínim mesurat %s. Encara és legal, però convé canviar-los abans de baixar de 3 mm.", a.ca, mmES(minAxle))
-			estES, estCA, isEst := e.estimateText(minAxle)
+			estES, estCA, isEst := e.measuredPlanText(r.History, a, minAxle)
+			if !isEst {
+				estES, estCA, isEst = e.estimateText(minAxle)
+			}
 			add("AXLE_"+AX+"_PLAN", prioAdvice, a.scope, es+estES, ca+estCA)
 			recs[len(recs)-1].Estimate = isEst
 		}

@@ -106,6 +106,9 @@ type wheelView struct {
 	Pattern            string
 	Tyre               []kv
 	Bars               []zoneBar
+	Delta              string  // change since the previous visit ("" = no history column)
+	Hist               string  // wear-history sentence for the detail card
+	HistEst            bool    // Hist contains an estimate (badge)
 	ChipX, ChipY       float64 // top-view diagram
 	LabelX, LabelY     float64
 	Anchor             string
@@ -129,6 +132,8 @@ type view struct {
 	Overall     string
 	OverallText string
 	Wheels      []wheelView
+	HistHead    string // "" = no previous visit: no history column / lines
+	Legend      []legendItem
 	Front, Rear axleView
 	Recs        []recView // page 1
 	MoreRecs    []recView // continuation page, only when page 1 would overflow
@@ -141,6 +146,10 @@ type view struct {
 }
 
 type axleView struct{ Status, Text, Diff string }
+
+// legendItem is one traffic-light colour on page 2: the same status word as
+// the table and the pills, its depth range and what to do.
+type legendItem struct{ Class, Name, Range, Desc string }
 
 var statusText = map[string]map[schema.TreadStatus]string{
 	"es": {schema.OK: "Bien", schema.Plan: "Planificar cambio", schema.Change: "Cambiar", schema.Illegal: "Ilegal · no circular", schema.Unknown: "Sin medir"},
@@ -178,6 +187,7 @@ var labels = map[string]map[string]string{
 		"d_ok": "Sin acción.", "d_plan": "Legal. Conviene planificar el cambio.", "d_change": "Legal, pero la frenada en mojado empeora. Cambiar.", "d_illegal": "Por debajo del mínimo legal. No circular.",
 		"note": "Las cifras indican el dibujo restante en cada zona de la banda de rodadura. El estado de cada rueda lo decide su zona más gastada. Los valores medidos por IA indican su nivel de confianza; los dudosos se confirman con profundímetro.",
 		"none": "Sin recomendaciones.", "cont": "continuación", "more": "Continúa en la página siguiente.", "notyre": "Datos del flanco no leídos.", "zones": "Int. = lado interior (hacia el motor), Ext. = lado exterior (visible).",
+		"change": "Cambio", "changenote": "Cambio = diferencia del mínimo con la visita anterior.",
 	},
 	"ca": {
 		"title": "Informe d'estat dels pneumàtics", "subtitle": "Revisió de pneumàtics a l'entrada al taller",
@@ -197,6 +207,7 @@ var labels = map[string]map[string]string{
 		"d_ok": "Cap acció.", "d_plan": "Legal. Convé planificar el canvi.", "d_change": "Legal, però la frenada en mullat empitjora. Canviar.", "d_illegal": "Per sota del mínim legal. No circular.",
 		"note": "Les xifres indiquen el dibuix restant a cada zona de la banda de rodolament. L'estat de cada roda el decideix la zona més gastada. Els valors mesurats per IA indiquen el seu nivell de confiança; els dubtosos es confirmen amb profundímetre.",
 		"none": "Sense recomanacions.", "cont": "continuació", "more": "Continua a la pàgina següent.", "notyre": "Dades del flanc no llegides.", "zones": "Int. = costat interior (cap al motor), Ext. = costat exterior (visible).",
+		"change": "Canvi", "changenote": "Canvi = diferència del mínim amb la visita anterior.",
 	},
 }
 
@@ -315,6 +326,19 @@ func newView(r *schema.Report) *view {
 		if pos == schema.FR || pos == schema.RR {
 			wv.Anchor = "start"
 		}
+		if h := r.History; h != nil {
+			wv.Delta = "—"
+			if ww, ok := h.Wheels[pos]; ok {
+				wv.Delta = signedMM(ww.DeltaMM)
+				if ww.TyreChanged {
+					wv.Delta = map[string]string{"es": "otro neum.", "ca": "altre pneum."}[lang]
+				}
+				wv.Hist, wv.HistEst = ww.TextES, ww.MMPerMonth != nil
+				if lang == "ca" && ww.TextCA != "" {
+					wv.Hist = ww.TextCA
+				}
+			}
+		}
 		// Bars: inner, centre, outer. Vehicle-left wheels have the outer zone on
 		// the diagram's left; we keep a fixed Int/Centro/Ext order for reading.
 		for _, z := range []struct {
@@ -368,6 +392,12 @@ func newView(r *schema.Report) *view {
 		}
 		return av
 	}
+	if h := r.History; h != nil {
+		v.HistHead = h.TextES
+		if lang == "ca" && h.TextCA != "" {
+			v.HistHead = h.TextCA
+		}
+	}
 	v.Front, v.Rear = ax("front"), ax("rear")
 	for _, rc := range r.Recommendations {
 		text := rc.TextES
@@ -377,7 +407,17 @@ func newView(r *schema.Report) *view {
 		v.HasAction = v.HasAction || rc.Priority == "URGENT" || rc.Priority == "ACTION"
 		v.Recs = append(v.Recs, recView{Prio: strings.ToLower(rc.Priority), PrioText: prioText[lang][rc.Priority], Scope: rc.Scope, Text: text, Code: rc.Code, Estimate: rc.Estimate})
 	}
-	v.Recs, v.MoreRecs = splitRecs(v.Recs, page1RecBudgetMM)
+	for _, l := range []struct {
+		st  schema.TreadStatus
+		key string
+	}{{schema.OK, "ok"}, {schema.Plan, "plan"}, {schema.Change, "change"}, {schema.Illegal, "illegal"}} {
+		v.Legend = append(v.Legend, legendItem{Class: l.key, Name: statusText[lang][l.st], Range: T["l_"+l.key], Desc: T["d_"+l.key]})
+	}
+	budget := page1RecBudgetMM
+	if v.HistHead != "" {
+		budget -= page1HistNoteMM
+	}
+	v.Recs, v.MoreRecs = splitRecs(v.Recs, budget)
 	v.PageDetail, v.PageSign = 2, 3
 	if len(v.MoreRecs) > 0 {
 		v.PageDetail, v.PageSign = 3, 4
@@ -389,6 +429,9 @@ func newView(r *schema.Report) *view {
 // (A4 minus header, vehicle table, summary/diagram block and footer). Measured
 // on rendered samples; conservative so a rec never runs under the footer.
 const page1RecBudgetMM = 50.0
+
+// page1HistNoteMM: the history column note adds up to two lines under the table.
+const page1HistNoteMM = 9.0
 
 // splitRecs keeps recs on page 1 while their estimated height fits; the rest
 // go to a continuation page. Estimate: ~100 chars per line in the 140 mm text

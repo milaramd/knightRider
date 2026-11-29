@@ -26,6 +26,28 @@ type Input struct {
 	Wheels  map[schema.WheelPos]WheelInput
 	RefDate time.Time
 	Lang    string // "es" (default) | "ca"
+	// Previous is the same vehicle's last finalized report, if any: the
+	// engine then adds Report.History (wear since that visit). nil => none.
+	Previous *PreviousVisit
+	// InspectedAt is the day the current tread values were measured (the
+	// inspection's start). The wear interval runs from Previous.Date to it,
+	// not to RefDate: a report finalized or viewed later than the visit must
+	// not stretch the interval. Zero => RefDate.
+	InspectedAt time.Time
+}
+
+// PreviousVisit is what the wear history needs from an earlier visit.
+type PreviousVisit struct {
+	Date   time.Time // day of the earlier visit
+	Wheels map[schema.WheelPos]PreviousWheel
+}
+
+// PreviousWheel is one wheel's tread minimum (and tyre DOT, to notice a
+// tyre that was changed in between) at the earlier visit.
+type PreviousWheel struct {
+	MinMM   float64
+	DOTWeek *int
+	DOTYear *int
 }
 
 // Engine is L4 content: rules -> rodi.report.v1. Must be pure and unit-tested.

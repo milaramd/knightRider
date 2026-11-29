@@ -22,6 +22,27 @@
           "tyre": {"type": ["object", "string", "null"]}
         }
       }
+    },
+    "previous": {
+      "type": ["object", "null"],
+      "description": "Optional earlier visit of the same vehicle: the report then carries 'history' (wear since that visit). Omit when there was none.",
+      "required": ["date", "wheels"],
+      "properties": {
+        "date": {"type": "string", "format": "date"},
+        "wheels": {
+          "type": "object",
+          "propertyNames": {"enum": ["FL", "FR", "RL", "RR"]},
+          "additionalProperties": {
+            "type": "object",
+            "required": ["min_mm"],
+            "properties": {
+              "min_mm": {"type": "number"},
+              "dot_week": {"type": ["integer", "null"]},
+              "dot_year": {"type": ["integer", "null"]}
+            }
+          }
+        }
+      }
     }
   }
 }
