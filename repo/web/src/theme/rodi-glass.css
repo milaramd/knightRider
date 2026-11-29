@@ -165,6 +165,8 @@
 .page-head p { margin: var(--sp-2) 0 0; color: var(--text-secondary); }
 .empty { text-align: center; }
 .deliver > h2 { text-align: center; } /* Deliver error state: title without a .page-head */
+.unfinished .card-head { justify-content: center; } /* card titles are centred too (title + count badge) */
+dialog.sheet h3 { text-align: center; }
 .empty .btn { margin-top: var(--sp-4); }
 
 /* Big touch targets: the receptionist works one-handed, untrained, < 3 min. */

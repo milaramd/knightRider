@@ -2,7 +2,7 @@
    Pending = warning (amber), confirmed = danger (red), rejected = neutral. Always with a label. */
 .l5 { display: flex; flex-direction: column; gap: var(--sp-4); }
 .l5 h2 { margin: 0; }
-.l5 h3 { font-size: var(--fs-sm); color: var(--text-secondary); margin: var(--sp-2) 0; }
+.l5 h3 { font-size: var(--fs-sm); color: var(--text-secondary); margin: var(--sp-2) 0; text-align: center; }
 .l5 .bar { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: space-between; }
 .l5 .bar.cmp-bar { align-items: flex-end; }
 .l5 .cmp-bar .field { min-width: 10rem; }
@@ -73,6 +73,7 @@
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
 /* it covers the footer actions and the tab bar: denser than plain thick glass so nothing reads through */
 .sheet-modal { --_fill-top: color-mix(in srgb, var(--glass-fill-thick), var(--bg-elevated) 55%); --_fill-bottom: var(--_fill-top); }
+.sheet-modal > p:first-child { text-align: center; } /* intro sheet title */
 .sheet-modal .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
 .sheet-modal .chips .btn { padding: 0 var(--sp-2); font-size: var(--fs-sm); height: 48px; }
 .sheet-modal .sides { display: flex; gap: var(--sp-2); }
