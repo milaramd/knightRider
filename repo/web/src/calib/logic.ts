@@ -11,7 +11,6 @@ export interface L3Summary {
   photos: number;
   labelled_zones: number;
   timed_passes: number;
-  next_tyre: string;
   last_at?: string;
   last?: L3Photo;
   methods: L3MethodStats[];
@@ -19,8 +18,35 @@ export interface L3Summary {
   operators: string[];
 }
 export interface L2Sidewall { element: string; size: string; load_speed: string; dot: string; notes?: string; files: string[]; at: string }
-export interface L2Summary { elements: number; photos: number; next_element: string; last_at?: string; items: L2Sidewall[] }
+export interface L2Summary { elements: number; photos: number; last_at?: string; items: L2Sidewall[] }
 export interface CalibSummary { l3: L3Summary; l2: L2Summary }
+
+/**
+ * Several requests return a summary (the 15 s poll, every upload). A poll sent before an upload
+ * can answer after it with older data; `accept(stamp)` lets only the newest through. Stamp a
+ * poll with the time it was SENT and an upload's summary with the time it ARRIVED: a poll sent
+ * after that arrival was computed after the save, an earlier one may not have been.
+ */
+export function summaryGate() {
+  let last = -Infinity;
+  return {
+    accept(stamp: number): boolean {
+      if (stamp < last) return false;
+      last = stamp;
+      return true;
+    },
+  };
+}
+
+/** File extension to upload a photo with: the real one (HEIC stays HEIC, never named .jpg). */
+export function photoExt(f: { mime: string; name: string }): "jpg" | "png" | "webp" | "heic" {
+  const m = f.mime.toLowerCase();
+  const n = f.name.toLowerCase();
+  if (/hei[cf]/.test(m) || /\.hei[cf]$/.test(n)) return "heic";
+  if (/png$/.test(m) || (!m && n.endsWith(".png"))) return "png";
+  if (/webp$/.test(m) || (!m && n.endsWith(".webp"))) return "webp";
+  return "jpg";
+}
 
 /** Gauge reading typed with the numeric keypad: "4,2" or "4.2" -> 4.2 (one decimal).
  *  null = empty or not a plausible depth (0..20 mm). */
@@ -34,14 +60,16 @@ export function parseGauge(s: string): number | null {
 /** "4.2" -> "4,2" (Spanish decimal comma). */
 export const mm = (v: number) => v.toFixed(1).replace(".", ",");
 
-/** Same folder name the server derives (internal/calib.Slug), to match sessions to the operator. */
+/** Same folder name the server derives (internal/calib.Slug), to match sessions to the operator:
+ *  lower case, "l·l" -> "ll", Unicode NFD with every combining mark dropped, spaces -> "_",
+ *  anything but [a-z0-9_-] dropped, max 32. */
 export function slug(name: string): string {
   return name
     .trim()
     .toLowerCase()
     .replace(/l·l/g, "ll")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .replace(/ /g, "_")
     .replace(/[^a-z0-9_-]+/g, "")
     .replace(/^[_-]+|[_-]+$/g, "")

@@ -4,7 +4,7 @@ import { Alert, Icon, Segmented } from "../ui/glass";
 import { calibApi, L2_ZIP, L3_ZIP } from "./api";
 import { CalibL2 } from "./CalibL2";
 import { CalibL3 } from "./CalibL3";
-import { ago, median, mm, type CalibSummary } from "./logic";
+import { ago, median, mm, summaryGate, type CalibSummary } from "./logic";
 
 type Tab = "l3" | "l2";
 const TAB_KEY = "rodi:calib-tab";
@@ -22,9 +22,21 @@ export function Calibration() {
   const [summary, setSummary] = useState<CalibSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  // A poll answering after an upload must not put back the older progress (see summaryGate).
+  const [gate] = useState(summaryGate);
   const refresh = useCallback(() => {
-    calibApi.summary().then((s) => { setSummary(s); setErr(null); }, (e: Error) => setErr(e.message));
-  }, []);
+    const sent = performance.now();
+    calibApi.summary().then(
+      (s) => {
+        if (gate.accept(sent)) setSummary(s);
+        setErr(null);
+      },
+      (e: Error) => setErr(e.message),
+    );
+  }, [gate]);
+  const onSummary = useCallback((s: CalibSummary) => {
+    if (gate.accept(performance.now())) setSummary(s);
+  }, [gate]);
   // Several phones can capture at once: keep the progress fresh.
   useEffect(() => {
     refresh();
@@ -55,7 +67,7 @@ export function Calibration() {
       />
       {err && <Alert type="danger" title="Servidor">{err}</Alert>}
 
-      {tab === "l3" ? <CalibL3 summary={summary} onSummary={setSummary} /> : <CalibL2 summary={summary} onSummary={setSummary} />}
+      {tab === "l3" ? <CalibL3 summary={summary} onSummary={onSummary} /> : <CalibL2 summary={summary} onSummary={onSummary} />}
 
       <section className="glass card card--sm calib-progress" aria-label="Progreso">
         <h3 className="mt-0">Progreso</h3>

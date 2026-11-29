@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -161,7 +162,7 @@ func TestL3ZipReadByBenchLoaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum.Photos != 6 || sum.NextTyre != "t03" || sum.Labelled != 3 || sum.Timed != 1 {
+	if sum.Photos != 6 || len(sum.Tyres) != 2 || sum.Labelled != 3 || sum.Timed != 1 {
 		t.Errorf("summary %+v", sum)
 	}
 	for _, m := range sum.Methods {
@@ -206,14 +207,14 @@ func TestL3Validation(t *testing.T) {
 func TestL2ZipReadByBenchLoaders(t *testing.T) {
 	s := newStore(t)
 	up := func(shot string) L2Upload { return L2Upload{Shot: shot, Name: "IMG_1.JPG", R: jpeg(shot)} }
-	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "205/55 r16", LoadSpeed: "91v", DOT: "3423"}, []L2Upload{up("size"), up("dot")}); err != nil {
+	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "205/55 r16", LoadSpeed: "91v", DOT: "3423"}, []L2Upload{up("size"), up("dot")}, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SaveL2(L2Sidewall{Element: "s02", Size: "195/65 R15", LoadSpeed: "?", DOT: "-", Notes: "DOT, not in frame"}, []L2Upload{up("size")}); err != nil {
+	if _, err := s.SaveL2(L2Sidewall{Element: "s02", Size: "195/65 R15", LoadSpeed: "?", DOT: "-", Notes: "DOT, not in frame"}, []L2Upload{up("size")}, false); err != nil {
 		t.Fatal(err)
 	}
-	// Re-saving s01 replaces its photos and label.
-	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "205/55 R16", LoadSpeed: "94V", DOT: "3423"}, []L2Upload{up("whole")}); err != nil {
+	// Re-saving s01 replaces its photos and label (explicit replace).
+	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "205/55 R16", LoadSpeed: "94V", DOT: "3423"}, []L2Upload{up("whole")}, true); err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
@@ -247,14 +248,124 @@ func TestL2ZipReadByBenchLoaders(t *testing.T) {
 		t.Errorf("s02 label %+v", l)
 	}
 	sum, err := s.L2Summary()
-	if err != nil || sum.Elements != 2 || sum.Photos != 2 || sum.NextElement != "s03" {
+	if err != nil || sum.Elements != 2 || sum.Photos != 2 {
 		t.Errorf("summary %+v %v", sum, err)
 	}
 }
 
+// Two phones both on s01: the second save must not delete the first one's photos.
+func TestL2SaveOntoExistingNeedsReplace(t *testing.T) {
+	s := newStore(t)
+	up := func(shot string) L2Upload { return L2Upload{Shot: shot, Name: "a.jpg", R: jpeg(shot)} }
+	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "205/55 R16"}, []L2Upload{up("size"), up("dot")}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "195/65 R15"}, []L2Upload{up("size")}, false); !errors.Is(err, ErrExists) {
+		t.Fatalf("second save onto s01: err %v, want ErrExists", err)
+	}
+	sum, _ := s.L2Summary()
+	if sum.Elements != 1 || sum.Photos != 2 || sum.Items[0].Size != "205/55 R16" {
+		t.Errorf("first sidewall was touched: %+v", sum)
+	}
+	if _, err := s.SaveL2(L2Sidewall{Element: "s01", Size: "195/65 R15"}, []L2Upload{up("size")}, true); err != nil {
+		t.Fatal(err)
+	}
+	if sum, _ = s.L2Summary(); sum.Photos != 1 || sum.Items[0].Size != "195/65 R15" {
+		t.Errorf("replace: %+v", sum)
+	}
+}
+
+func TestIDReservation(t *testing.T) {
+	s := newStore(t)
+	// Two phones asking at once get different ids, and ids already used are skipped.
+	mustL3(t, s, L3Photo{Tyre: "t03", Method: "stick", Operator: "a", Pass: 1, Zone: "INNER", GaugeMM: ptr(5)}, "x.jpg")
+	ids := map[string]bool{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			id, err := s.NewL3Tyre()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			mu.Lock()
+			ids[id] = true
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	if len(ids) != 8 || !ids["t04"] || !ids["t11"] || ids["t03"] {
+		t.Errorf("tyre ids %v", ids)
+	}
+	// A reserved id is never handed out again, even if no photo was taken with it (restart too).
+	s2, _ := New(s.Dir)
+	if id, _ := s2.NewL3Tyre(); id != "t12" {
+		t.Errorf("after restart: %s", id)
+	}
+
+	a, _ := s.NewL2Element()
+	b, _ := s.NewL2Element()
+	if a != "s01" || b != "s02" {
+		t.Errorf("element ids %s %s", a, b)
+	}
+	if _, err := s.SaveL2(L2Sidewall{Element: "s07"}, []L2Upload{{Shot: "size", Name: "a.jpg", R: jpeg("")}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := s.NewL2Element(); c != "s08" {
+		t.Errorf("after a typed s07: %s", c)
+	}
+}
+
+// Retaking a tread photo without typing the reading again keeps the reading of that groove.
+func TestL3RetakeKeepsReading(t *testing.T) {
+	s := newStore(t)
+	p := L3Photo{Tyre: "t01", Method: "stick", Operator: "Anna", Pass: 1, Zone: "INNER", GaugeMM: ptr(4.2), Size: "205/55 R16"}
+	mustL3(t, s, p, "a.jpg")
+	retake := p
+	retake.GaugeMM, retake.Size = nil, ""
+	mustL3(t, s, retake, "b.png") // another extension, too
+	sum, err := s.L3Summary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum.Photos != 1 || sum.Labelled != 1 || len(sum.Tyres) != 1 || sum.Tyres[0].Size != "205/55 R16" {
+		t.Fatalf("summary after retake %+v", sum)
+	}
+	if g := sum.Tyres[0].Gauge["INNER"]; len(g) != 1 || g[0] != 4.2 {
+		t.Errorf("INNER readings %v", g)
+	}
+	photos, _, _ := s.l3State()
+	var buf bytes.Buffer
+	if err := WriteLabelsCSV(&buf, photos); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "t01,INNER,4.2,") {
+		t.Errorf("labels.csv lost the reading:\n%s", buf.String())
+	}
+	// A second retake (still no reading) keeps it too; a retake WITH a reading corrects it.
+	mustL3(t, s, retake, "c.jpg")
+	fix := retake
+	fix.GaugeMM = ptr(4.4)
+	mustL3(t, s, fix, "d.jpg")
+	if sum, _ = s.L3Summary(); len(sum.Tyres[0].Gauge["INNER"]) != 1 || sum.Tyres[0].Gauge["INNER"][0] != 4.4 {
+		t.Errorf("corrected reading %v", sum.Tyres[0].Gauge)
+	}
+}
+
 func TestSlugAndNextID(t *testing.T) {
-	if g := Slug(" Anna Pérez-Núñez "); g != "anna_perez-nunez" {
-		t.Errorf("slug %q", g)
+	for in, want := range map[string]string{
+		" Anna Pérez-Núñez ": "anna_perez-nunez",
+		"Zoë":                "zoe",
+		"Jörg Ångström":      "jorg_angstrom",
+		"Paral·lel":          "parallel",
+		"Ça va":              "ca_va",
+	} {
+		if g := Slug(in); g != want {
+			t.Errorf("Slug(%q) = %q, want %q", in, g, want)
+		}
 	}
 	if g := NextID("t", []string{"t01", "t09", "x99", "T10b"}); g != "t10" {
 		t.Errorf("next %q", g)

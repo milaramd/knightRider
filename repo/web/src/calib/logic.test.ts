@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { currentPass, gaugeRequired, median, mm, nextZone, parseGauge, slug, zonesDone, type L3Tyre } from "./logic";
+import {
+  currentPass, gaugeRequired, median, mm, nextZone, parseGauge, photoExt, slug, summaryGate, zonesDone, type L3Tyre,
+} from "./logic";
 
 const tyre: L3Tyre = {
   id: "t03",
@@ -24,8 +26,30 @@ describe("calibration bench logic", () => {
   });
 
   it("derives the operator folder like the server", () => {
+    // Same cases as TestSlugAndNextID in internal/calib/calib_test.go.
     expect(slug(" Anna Pérez-Núñez ")).toBe("anna_perez-nunez");
+    expect(slug("Zoë")).toBe("zoe");
+    expect(slug("Jörg Ångström")).toBe("jorg_angstrom");
+    expect(slug("Paral·lel")).toBe("parallel");
+    expect(slug("Ça va")).toBe("ca_va");
     expect(slug("  ")).toBe("");
+  });
+
+  it("lets only the newest summary through", () => {
+    const g = summaryGate();
+    expect(g.accept(100)).toBe(true); // poll sent at 100
+    expect(g.accept(250)).toBe(true); // upload answered at 250
+    expect(g.accept(200)).toBe(false); // poll sent at 200 answers late: older than the upload
+    expect(g.accept(300)).toBe(true); // next poll
+  });
+
+  it("keeps the real photo extension", () => {
+    expect(photoExt({ mime: "image/jpeg", name: "x" })).toBe("jpg");
+    expect(photoExt({ mime: "image/heic", name: "IMG_1.HEIC" })).toBe("heic");
+    expect(photoExt({ mime: "", name: "IMG_1.HEIC" })).toBe("heic");
+    expect(photoExt({ mime: "image/heif", name: "a" })).toBe("heic");
+    expect(photoExt({ mime: "image/png", name: "a" })).toBe("png");
+    expect(photoExt({ mime: "", name: "a.webp" })).toBe("webp");
   });
 
   it("resumes the last pass of the tyre, method and operator", () => {

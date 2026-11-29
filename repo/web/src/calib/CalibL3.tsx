@@ -10,13 +10,12 @@ import { Alert, Icon, Segmented, toast } from "../ui/glass";
 import { useHideTabBar } from "../ui/scrollHide";
 import { calibApi } from "./api";
 import {
-  currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, sessionsOf, setOperator, slug, zonesDone,
+  currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, photoExt, sessionsOf, setOperator, slug, zonesDone,
   type CalibSummary,
 } from "./logic";
 import { usePreview } from "./usePreview";
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
-const ext = (f: CapturedFile) => (/png$/i.test(f.mime) ? "png" : /webp$/i.test(f.mime) ? "webp" : "jpg");
 
 /**
  * L3 bench capture (staff only). Per tyre, method and operator, one pass = the 3 grooves
@@ -42,11 +41,8 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   const video = useRef<HTMLVideoElement>(null);
   const gaugeInput = useRef<HTMLInputElement>(null);
 
-  // First summary: start on the next free tyre id.
-  useEffect(() => {
-    if (summary && !tyre) setTyre(summary.l3.next_tyre);
-  }, [summary, tyre]);
-
+  // No tyre is pre-filled: a new tyre gets its id reserved by the server ("Neumático nuevo"),
+  // so two phones never shoot different tyres under the same id; an existing one is chosen.
   const l3 = summary?.l3;
   const tyreObj = l3?.tyres.find((t) => t.id === tyre);
   const op = slug(operator);
@@ -93,7 +89,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
     if (!zone) return;
     setBusy(true);
     setErr(null);
-    file.name = `p${pass}_${zone.toLowerCase()}.${ext(file)}`;
+    file.name = `p${pass}_${zone.toLowerCase()}.${photoExt(file)}`;
     try {
       const res = await calibApi.l3Photo({ tyre, method, operator, pass, zone, gauge_mm: reading, tyre_size: size.trim() }, file);
       setOperator(operator);
@@ -157,10 +153,19 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
     clearPending();
   }
 
-  function nextTyre() {
-    setTyre(l3?.next_tyre ?? "");
-    setSize("");
-    newPass(1);
+  async function newTyre() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const id = await calibApi.newL3Tyre();
+      setTyre(id);
+      setSize("");
+      newPass(1);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   const passes = sessionsOf(tyreObj, method, operator);
@@ -174,7 +179,10 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
           <div className="field">
             <label className="label" htmlFor="cl3-tyre">Neumático</label>
             <input id="cl3-tyre" className="input input--lg" value={tyre} autoComplete="off" autoCapitalize="none" spellCheck={false}
-              onChange={(e) => setTyre(e.target.value.trim())} placeholder="t01" />
+              list="cl3-tyres" onChange={(e) => setTyre(e.target.value.trim())} placeholder="Elige o crea uno" />
+            <datalist id="cl3-tyres">
+              {[...(l3?.tyres ?? [])].reverse().map((t) => <option key={t.id} value={t.id}>{t.tyre_size ?? ""}</option>)}
+            </datalist>
           </div>
           <div className="field">
             <label className="label" htmlFor="cl3-size">Medida (opcional)</label>
@@ -182,6 +190,16 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
               onChange={(e) => setSize(e.target.value.toUpperCase())} placeholder="205/55 R16" />
           </div>
         </div>
+        <button type="button" className="btn btn--lg btn--block" disabled={busy} onClick={() => void newTyre()}>
+          <Icon name="plus" /> Neumático nuevo
+        </button>
+        <span className="hint">
+          {tyreObj
+            ? `${tyre} ya tiene fotos: sigues con ese neumático.`
+            : tyre
+              ? `${tyre}: sin fotos todavía.`
+              : "Pulsa «Neumático nuevo» (el servidor le da un número libre) o elige uno de la lista para seguir con él."}
+        </span>
         <div className="field">
           <label className="label" htmlFor="cl3-op">Operador</label>
           <input id="cl3-op" className="input input--lg" value={operator} autoComplete="name"
@@ -194,7 +212,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
           value={method}
           onChange={(m) => { setMethod(m); clearPending(); void enableGravity(); }}
         />
-        {!ready && <Alert type="warning">Escribe el neumático (letras, cifras, - o _) y tu nombre.</Alert>}
+        {!ready && <Alert type="warning">Elige un neumático (o crea uno nuevo) y escribe tu nombre.</Alert>}
       </section>
 
       <div className="calib-pass row">
@@ -226,8 +244,8 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
           <Alert type="success" title={`Pasada ${pass} completa`}>
             {tyre}: 3 surcos con {NAME[method]}. Toca un surco para repetir su foto.
           </Alert>
-          <button className="btn btn--filled btn--xl btn--block" onClick={nextTyre}>
-            Siguiente neumático ({l3?.next_tyre ?? "…"}) <Icon name="chevron" />
+          <button className="btn btn--filled btn--xl btn--block" disabled={busy} onClick={() => void newTyre()}>
+            Siguiente neumático <Icon name="chevron" />
           </button>
           <button className="btn btn--lg btn--block" onClick={() => newPass(lastPass + 1)}>
             <Icon name="plus" /> Otra pasada de {tyre} con {NAME[method]}
@@ -320,7 +338,9 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
                 ? "Escribe los mm con un decimal, por ejemplo 4,2."
                 : required
                   ? "Obligatoria: primera lectura de este surco. Escríbela antes o después de la foto."
-                  : `Lecturas guardadas: ${readings(zone).map(mm).join(" · ")} mm. Otra es opcional.`}
+                  : retake
+                    ? "Repetición: la foto nueva conserva la lectura ya guardada. Escribe otra solo para corregirla."
+                    : `Lecturas guardadas: ${readings(zone).map(mm).join(" · ")} mm. Otra es opcional.`}
             </span>
           </form>
           {camera && (

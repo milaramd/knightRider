@@ -7,7 +7,10 @@ package api
 //	GET  /api/v1/calib/summary      progress (rodi.calib summary: l3 + l2)
 //	POST /api/v1/calib/l3/photo     multipart: tyre, method, operator, pass, zone, [gauge_mm], [tyre_size], file
 //	POST /api/v1/calib/l3/timing    {tyre, method, operator, pass, seconds, retakes}
-//	POST /api/v1/calib/l2           multipart: element, size, load_speed, dot, [notes], file x1..8 (shot = file stem)
+//	POST /api/v1/calib/l3/tyre      -> {id}: reserves the next free tyre id (t01, t02, ...)
+//	POST /api/v1/calib/l2/element   -> {id}: reserves the next free sidewall id (s01, s02, ...)
+//	POST /api/v1/calib/l2           multipart: element, size, load_speed, dot, [notes], [replace=1], file x1..8
+//	                                (shot = file stem); 409 if the element was saved before and replace is not 1
 //	GET  /api/v1/calib/l3.zip       calib-data/ for rodi-l3-calib / make l3-calib
 //	GET  /api/v1/calib/l2.zip       l2-photos/ for rodi-l2bench run
 
@@ -39,6 +42,8 @@ func (s *Server) registerCalib(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/calib/summary", need(s.calibSummary))
 	mux.HandleFunc("POST /api/v1/calib/l3/photo", need(s.calibL3Photo))
 	mux.HandleFunc("POST /api/v1/calib/l3/timing", need(s.calibL3Timing))
+	mux.HandleFunc("POST /api/v1/calib/l3/tyre", need(s.calibNewID(func() (string, error) { return s.Calib.NewL3Tyre() })))
+	mux.HandleFunc("POST /api/v1/calib/l2/element", need(s.calibNewID(func() (string, error) { return s.Calib.NewL2Element() })))
 	mux.HandleFunc("POST /api/v1/calib/l2", need(s.calibL2))
 	mux.HandleFunc("GET /api/v1/calib/l3.zip", need(s.calibZip("l3", s.calibL3Zip)))
 	mux.HandleFunc("GET /api/v1/calib/l2.zip", need(s.calibZip("l2", s.calibL2Zip)))
@@ -75,11 +80,26 @@ func (s *Server) calibSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func calibErr(w http.ResponseWriter, err error) {
-	if errors.Is(err, calib.ErrInvalid) {
+	switch {
+	case errors.Is(err, calib.ErrInvalid):
 		writeErr(w, 400, err)
-		return
+	case errors.Is(err, calib.ErrExists):
+		writeErr(w, http.StatusConflict, err)
+	default:
+		writeErr(w, 500, err)
 	}
-	writeErr(w, 500, err)
+}
+
+// calibNewID reserves a fresh tyre / sidewall id: two phones never get the same one.
+func (s *Server) calibNewID(next func() (string, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := next()
+		if err != nil {
+			calibErr(w, err)
+			return
+		}
+		writeJSON(w, 201, map[string]string{"id": id})
+	}
 }
 
 // parseGauge accepts "4.2" and "4,2"; "" means no reading.
@@ -164,7 +184,7 @@ func (s *Server) calibL2(w http.ResponseWriter, r *http.Request) {
 	l, err := s.Calib.SaveL2(calib.L2Sidewall{
 		Element: r.FormValue("element"), Size: r.FormValue("size"), LoadSpeed: r.FormValue("load_speed"),
 		DOT: r.FormValue("dot"), Notes: r.FormValue("notes"),
-	}, ups)
+	}, ups, r.FormValue("replace") == "1")
 	if err != nil {
 		calibErr(w, err)
 		return

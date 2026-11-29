@@ -40,9 +40,31 @@ func cleanCell(v string) (string, error) {
 	return v, nil
 }
 
-// SaveL2 stores the photos under <element>/ (replacing any earlier photos of that element)
-// and appends the label record.
-func (s *Store) SaveL2(l L2Sidewall, ups []L2Upload) (L2Sidewall, error) {
+// NewL2Element hands out the next free sidewall id ("s01", "s02", ...), never the same one
+// twice, so two phones starting a new sidewall at once get different ids.
+func (s *Store) NewL2Element() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	recs, err := readJSONL[L2Sidewall](filepath.Join(s.l2(), "labels.jsonl"))
+	if err != nil {
+		return "", err
+	}
+	var ids []string
+	for _, r := range recs {
+		ids = append(ids, r.Element)
+	}
+	if des, err := os.ReadDir(filepath.Join(s.l2(), "photos")); err == nil {
+		for _, d := range des {
+			ids = append(ids, d.Name())
+		}
+	}
+	return s.reserveID(filepath.Join(s.l2(), "elements.jsonl"), "s", ids)
+}
+
+// SaveL2 stores the photos under <element>/ and appends the label record. An element that
+// was already saved is only replaced (photos and label) with replace set; otherwise ErrExists,
+// so two phones on the same id never silently overwrite each other's sidewall.
+func (s *Store) SaveL2(l L2Sidewall, ups []L2Upload, replace bool) (L2Sidewall, error) {
 	l.Element = strings.TrimSpace(l.Element)
 	if err := checkID("element", l.Element); err != nil {
 		return l, err
@@ -66,6 +88,11 @@ func (s *Store) SaveL2(l L2Sidewall, ups []L2Upload) (L2Sidewall, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	dir := filepath.Join(s.l2(), "photos", l.Element)
+	if !replace {
+		if _, err := os.Stat(dir); err == nil {
+			return l, fmt.Errorf("%w: element %s", ErrExists, l.Element)
+		}
+	}
 	tmp := dir + ".new"
 	_ = os.RemoveAll(tmp)
 	l.Files = nil
@@ -123,11 +150,10 @@ func WriteL2LabelsCSV(w io.Writer, ls []L2Sidewall) error {
 }
 
 type L2Summary struct {
-	Elements    int          `json:"elements"`
-	Photos      int          `json:"photos"`
-	NextElement string       `json:"next_element"`
-	LastAt      string       `json:"last_at,omitempty"`
-	Items       []L2Sidewall `json:"items"`
+	Elements int          `json:"elements"`
+	Photos   int          `json:"photos"`
+	LastAt   string       `json:"last_at,omitempty"`
+	Items    []L2Sidewall `json:"items"`
 }
 
 func (s *Store) L2Summary() (*L2Summary, error) {
@@ -138,15 +164,12 @@ func (s *Store) L2Summary() (*L2Summary, error) {
 		return nil, err
 	}
 	sum := &L2Summary{Elements: len(ls), Items: []L2Sidewall{}}
-	var ids []string
 	for _, l := range ls {
 		sum.Photos += len(l.Files)
-		ids = append(ids, l.Element)
 		if l.At > sum.LastAt {
 			sum.LastAt = l.At
 		}
 		sum.Items = append(sum.Items, l)
 	}
-	sum.NextElement = NextID("s", ids)
 	return sum, nil
 }

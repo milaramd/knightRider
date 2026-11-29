@@ -107,11 +107,11 @@ Behaviour:
 A staff-only screen for the bench session with RODI's tyres and depth gauge. It is outside the check-in flow: open **`/calibracion`** (link "Calibración (equipo)" at the bottom of Home). Nothing it captures enters an inspection; files go to `RODI_CALIB_DIR` (default `./data/calib`, git-ignored, works with `RODI_NO_DB=1`).
 
 **Capture, L3 (Banda):**
-1. Tyre id (auto `t01`, `t02`…; chalk it on the tyre), optional size (gives the radius), operator name (remembered on the phone), reference (Pal / Moneda / Tarjeta, default = first of `VITE_L3_ORDER`).
+1. Tyre id: "Neumático nuevo" has the server hand out the next free id (`t01`, `t02`…, never the same one to two phones; chalk it on the tyre), or pick an existing tyre from the list to continue it. Then optional size (gives the radius), operator name (remembered on the phone), reference (Pal / Moneda / Tarjeta, default = first of `VITE_L3_ORDER`).
 2. For each groove (interior, centro, exterior), take the photo with the same guide, overlay, angle bar and gravity tag as the receptionist screen, and type the gauge reading in mm (numeric keypad, `4,2`). The first photo of each groove needs a reading; later photos (other methods, more passes) may add one, and all readings become `gauge1_mm…gaugeN_mm` (the tool takes the median).
-3. "Otra pasada" repeats the tyre with the same method (`p2_*.jpg`); tap a done groove to retake it (replaces the photo and its reading). A pass done in one go is timed (minus typing time) into `timing.csv`.
+3. "Otra pasada" repeats the tyre with the same method (`p2_*.jpg`); tap a done groove to retake it (replaces the photo; its gauge reading is kept unless a new one is typed). A pass done in one go is timed (minus typing time) into `timing.csv`.
 
-**Capture, L2 (Flanco):** MEDIDA and DOT photos (or one whole-wheel photo) of one tyre, then the code a person reads **in those photos**: size, load/speed, DOT. Empty = not scored, `-` = not in the photo, `?` = in the photo but illegible (the `rodi-l2bench` label semantics).
+**Capture, L2 (Flanco):** MEDIDA and DOT photos (or one whole-wheel photo) of one tyre, then the code a person reads **in those photos**: size, load/speed, DOT. Empty = not scored, `-` = not in the photo, `?` = in the photo but illegible (the `rodi-l2bench` label semantics). The id (`s01`, `s02`…) is handed out by the server on save (or with "Flanco nuevo"); saving onto an id that already exists asks first ("Guardar como flanco nuevo" or "Sustituir"), so two phones never overwrite each other.
 
 **Download and run** (buttons at the bottom of the screen; `GET /api/v1/calib/l3.zip`, `/api/v1/calib/l2.zip`; `GET /api/v1/calib/summary` gives the counts):
 

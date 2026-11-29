@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { CapturedFile } from "../capture/CaptureProvider";
 import { SourcePrompt } from "../capture/SourcePrompt";
 import { SIDEWALL_SHOTS, SidewallOverlay } from "../capture/sidewallGuide";
 import { Alert, Icon, toast } from "../ui/glass";
 import { useHideTabBar } from "../ui/scrollHide";
-import { calibApi } from "./api";
+import { CalibError, calibApi } from "./api";
 import type { CalibSummary } from "./logic";
 import { usePreview } from "./usePreview";
 
@@ -28,11 +28,9 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** Id the server refused (409): already saved, maybe from another phone. */
+  const [conflict, setConflict] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
-
-  useEffect(() => {
-    if (summary && !element) setElement(summary.l2.next_element);
-  }, [summary, element]);
 
   const idx = photos.length;
   const shot = SIDEWALL_SHOTS[idx];
@@ -75,7 +73,7 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
     add(await cap.pickFiles("image/*", true));
   }
 
-  function reset(next: string) {
+  function reset() {
     photos.forEach((p) => URL.revokeObjectURL(p.url));
     setPhotos([]);
     setShotsDone(false);
@@ -83,29 +81,48 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
     setLs("");
     setDot("");
     setNotes("");
-    setElement(next);
+    setElement("");
+    setConflict(null);
   }
 
-  async function save() {
+  function editId(v: string) {
+    setElement(v);
+    setConflict(null);
+  }
+
+  /** Reserves a free id on the server (s01, s02, ...): two phones never get the same one. */
+  async function reserve(): Promise<string> {
+    const id = await calibApi.newL2Element();
+    editId(id);
+    return id;
+  }
+
+  /** Saves under the typed id, or a freshly reserved one when empty / `fresh`. An id that was
+   *  saved before answers 409 and asks the operator; only `replace` overwrites it. */
+  async function save(opts: { replace?: boolean; fresh?: boolean } = {}) {
     setBusy(true);
     setErr(null);
+    let id = element;
     try {
+      if (opts.fresh || !id) id = await reserve();
       const res = await calibApi.l2(
-        { element, size, load_speed: ls, dot, notes },
+        { element: id, size, load_speed: ls, dot, notes },
         photos.map((p) => ({ shot: p.shot, file: p.file })),
+        !!opts.replace,
       );
       onSummary(res.summary);
-      toast(`Flanco ${element} guardado`, { type: "success" });
-      reset(res.summary.l2.next_element);
+      toast(`Flanco ${id} guardado`, { type: "success" });
+      reset();
     } catch (e) {
-      setErr((e as Error).message);
+      if (e instanceof CalibError && e.status === 409) setConflict(id);
+      else setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
   const exists = summary?.l2.items.some((i) => i.element === element);
-  const canSave = ID_RE.test(element) && photos.length > 0 && !busy;
+  const canSave = (element === "" || ID_RE.test(element)) && photos.length > 0 && !busy;
 
   return (
     <div className="calib-l2 stack">
@@ -113,9 +130,17 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
         <div className="field">
           <label className="label" htmlFor="cl2-id">Flanco (id)</label>
           <input id="cl2-id" className="input input--lg" value={element} autoComplete="off" autoCapitalize="none" spellCheck={false}
-            onChange={(e) => setElement(e.target.value.trim())} placeholder="s01" />
-          {exists && <span className="hint hint--error">Ya existe: guardar lo sustituye (fotos y código).</span>}
+            onChange={(e) => editId(e.target.value.trim())} placeholder="nuevo (se asigna al guardar)" />
+          <span className={`hint ${exists ? "hint--error" : ""}`}>
+            {exists
+              ? "Ya existe: al guardar se pedirá confirmación antes de sustituirlo."
+              : "Vacío = flanco nuevo: el servidor le da un número libre al guardar. Escribe un id solo para corregir uno."}
+          </span>
         </div>
+        <button type="button" className="btn btn--lg btn--block" disabled={busy}
+          onClick={() => { setBusy(true); setErr(null); reserve().catch((e: Error) => setErr(e.message)).finally(() => setBusy(false)); }}>
+          <Icon name="plus" /> Flanco nuevo
+        </button>
       </section>
 
       {shooting && !camera && (
@@ -181,7 +206,7 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
         className="glass card card--sm stack calib-code"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSave) void save();
+          if (canSave && !conflict) void save();
         }}
       >
         <p className="small muted mb-0">
@@ -209,9 +234,26 @@ export function CalibL2({ summary, onSummary }: { summary: CalibSummary | null; 
           <input id="cl2-notes" className="input input--lg" value={notes} onChange={(e) => setNotes(e.target.value)}
             placeholder="p. ej. DOT gastado, foto con reflejo" autoComplete="off" />
         </div>
-        <button className={`btn btn--filled btn--xl btn--block ${busy ? "is-loading" : ""}`} type="submit" disabled={!canSave}>
-          <Icon name="check" /> Guardar flanco {element}
-        </button>
+        {conflict ? (
+          <>
+            <Alert type="warning" title={`El flanco ${conflict} ya existe`}>
+              Ya está guardado (quizá desde otro móvil). Guarda estas fotos como un flanco nuevo, o sustituye {conflict} solo si
+              es el mismo neumático.
+            </Alert>
+            <button type="button" className="btn btn--filled btn--xl btn--block" disabled={!canSave}
+              onClick={() => void save({ fresh: true })}>
+              <Icon name="plus" /> Guardar como flanco nuevo
+            </button>
+            <button type="button" className="btn btn--lg btn--block" disabled={!canSave}
+              onClick={() => void save({ replace: true })}>
+              Sustituir {conflict}
+            </button>
+          </>
+        ) : (
+          <button className={`btn btn--filled btn--xl btn--block ${busy ? "is-loading" : ""}`} type="submit" disabled={!canSave}>
+            <Icon name="check" /> Guardar flanco {element || "nuevo"}
+          </button>
+        )}
       </form>
       {camErr && <Alert type="danger" title="Cámara">{camErr}</Alert>}
       {err && <Alert type="danger" title="No se pudo guardar">{err}</Alert>}

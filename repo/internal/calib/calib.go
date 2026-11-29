@@ -11,9 +11,12 @@
 //	l3/photos/<tyre>/<method>/<operator>/p<pass>_<zone>.<ext>   the bench layout itself
 //	l3/captures.jsonl   one line per uploaded photo (gauge reading, tyre size); a retake appends
 //	                    a new line and the latest line per photo wins
+//	                    (a retake without a reading keeps the reading of the line it replaces)
 //	l3/timing.jsonl     one line per finished pass (seconds, retakes)
+//	l3/tyres.jsonl      one line per tyre id handed out by NewL3Tyre (never handed out twice)
 //	l2/photos/<element>/<files>
 //	l2/labels.jsonl     one line per saved sidewall; the latest per element wins
+//	l2/elements.jsonl   one line per element id handed out by NewL2Element
 //
 // Append-only JSON lines keep every typed value; nothing needs a database.
 package calib
@@ -32,6 +35,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Store is a directory of calibration captures. Safe for concurrent use in one process.
@@ -51,10 +57,8 @@ func New(dir string) (*Store, error) {
 }
 
 var (
-	idRe       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
-	slugBadRe  = regexp.MustCompile(`[^a-z0-9_-]+`)
-	accentRepl = strings.NewReplacer("á", "a", "à", "a", "é", "e", "è", "e", "í", "i", "ï", "i", "ó", "o", "ò", "o",
-		"ú", "u", "ü", "u", "ñ", "n", "ç", "c", "l·l", "ll", " ", "_")
+	idRe      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
+	slugBadRe = regexp.MustCompile(`[^a-z0-9_-]+`)
 )
 
 // Methods are the bench reference objects (folder labels read by tread.MethodFromLabel).
@@ -66,13 +70,27 @@ var Zones = []string{"INNER", "CENTER", "OUTER"}
 // ErrInvalid wraps every validation error (HTTP 400).
 var ErrInvalid = errors.New("invalid")
 
+// ErrExists: saving onto an element that already has a saved label, without replace (HTTP 409).
+var ErrExists = errors.New("exists")
+
 func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }
 
-// Slug turns an operator name into a folder name: "Anna Pérez" -> "anna_perez".
+// Slug turns an operator name into a folder name: "Anna Pérez" -> "anna_perez", "Jörg" -> "jorg".
+// Same rule as slug() in web/src/calib/logic.ts: lower case, "l·l" -> "ll", Unicode NFD with
+// the combining marks dropped, spaces -> "_", anything but [a-z0-9_-] dropped, max 32.
 func Slug(s string) string {
-	s = accentRepl.Replace(strings.ToLower(strings.TrimSpace(s)))
+	s = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "l·l", "ll")
+	s = strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.M, r) {
+			return -1
+		}
+		if r == ' ' {
+			return '_'
+		}
+		return r
+	}, norm.NFD.String(s))
 	s = strings.Trim(slugBadRe.ReplaceAllString(s, ""), "_-")
 	if len(s) > 32 {
 		s = s[:32]
@@ -109,13 +127,35 @@ func normMethod(m string) string {
 	return ""
 }
 
-// imageExt keeps the upload's extension when the bench reads it, else .jpg.
+// imageExt keeps the upload's extension when the bench reads it, else .jpg (.heif -> .heic,
+// the same container, which tread.IsBenchImage reads).
 func imageExt(name string) string {
 	switch e := strings.ToLower(filepath.Ext(name)); e {
 	case ".jpg", ".jpeg", ".png", ".webp", ".heic":
 		return e
+	case ".heif":
+		return ".heic"
 	}
 	return ".jpg"
+}
+
+// idRecord is one id handed out by NewL3Tyre / NewL2Element.
+type idRecord struct {
+	ID string `json:"id"`
+	At string `json:"at"`
+}
+
+// reserveID appends prefix + (highest id in use or handed out + 1) to path. Caller holds s.mu.
+func (s *Store) reserveID(path, prefix string, inUse []string) (string, error) {
+	recs, err := readJSONL[idRecord](path)
+	if err != nil {
+		return "", err
+	}
+	for _, r := range recs {
+		inUse = append(inUse, r.ID)
+	}
+	id := NextID(prefix, inUse)
+	return id, appendJSONL(path, idRecord{ID: id, At: s.now().UTC().Format(time.RFC3339)})
 }
 
 // ---------- JSON lines ----------

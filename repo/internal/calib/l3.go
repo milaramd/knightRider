@@ -122,7 +122,26 @@ func (s *Store) SaveL3Timing(t L3Timing) (L3Timing, error) {
 	return t, appendJSONL(filepath.Join(s.l3(), "timing.jsonl"), t)
 }
 
+// NewL3Tyre hands out the next free tyre id ("t01", "t02", ...), never the same one twice, so
+// two phones starting a new tyre at once get different ids.
+func (s *Store) NewL3Tyre() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	recs, err := readJSONL[L3Photo](filepath.Join(s.l3(), "captures.jsonl"))
+	if err != nil {
+		return "", err
+	}
+	var ids []string
+	for _, r := range recs {
+		ids = append(ids, r.Tyre)
+	}
+	return s.reserveID(filepath.Join(s.l3(), "tyres.jsonl"), "t", ids)
+}
+
 // l3State: the latest record per photo (whose file still exists) and the latest timing per pass.
+// A retake uploaded without a gauge reading (or tyre size) keeps the one of the line it
+// replaces: the reading belongs to the groove, not to the picture, and a blurry photo retaken
+// must not drop it from labels.csv. A retake WITH a reading replaces it (a corrected typo).
 func (s *Store) l3State() ([]L3Photo, []L3Timing, error) {
 	recs, err := readJSONL[L3Photo](filepath.Join(s.l3(), "captures.jsonl"))
 	if err != nil {
@@ -130,6 +149,14 @@ func (s *Store) l3State() ([]L3Photo, []L3Timing, error) {
 	}
 	latest := map[string]int{}
 	for i, r := range recs {
+		if j, ok := latest[r.key()]; ok {
+			if recs[i].GaugeMM == nil {
+				recs[i].GaugeMM = recs[j].GaugeMM
+			}
+			if recs[i].Size == "" {
+				recs[i].Size = recs[j].Size
+			}
+		}
 		latest[r.key()] = i
 	}
 	var photos []L3Photo
@@ -265,7 +292,6 @@ type L3Summary struct {
 	Photos    int             `json:"photos"`
 	Labelled  int             `json:"labelled_zones"` // tyre x zone rows in labels.csv
 	Timed     int             `json:"timed_passes"`
-	NextTyre  string          `json:"next_tyre"`
 	LastAt    string          `json:"last_at,omitempty"`
 	Last      *L3Photo        `json:"last,omitempty"`
 	Methods   []L3MethodStats `json:"methods"`
@@ -340,10 +366,8 @@ func (s *Store) L3Summary() (*L3Summary, error) {
 	for _, m := range Methods {
 		stats[m] = &L3MethodStats{Method: m, Zones: map[string]int{"INNER": 0, "CENTER": 0, "OUTER": 0}}
 	}
-	var ids []string
 	for _, id := range sortedKeys(tyres) {
 		t := tyres[id]
-		ids = append(ids, id)
 		anyM, fullM := map[string]bool{}, map[string]bool{}
 		for _, k := range sortedKeys(sessions[id]) {
 			ss := sessions[id][k]
@@ -371,7 +395,6 @@ func (s *Store) L3Summary() (*L3Summary, error) {
 		sum.Methods = append(sum.Methods, *stats[m])
 	}
 	sum.Operators = sortedKeys(ops)
-	sum.NextTyre = NextID("t", ids)
 	return sum, nil
 }
 

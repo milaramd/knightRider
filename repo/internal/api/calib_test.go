@@ -70,7 +70,7 @@ func TestCalibRoutes(t *testing.T) {
 	}
 	_ = json.NewDecoder(res.Body).Decode(&up)
 	res.Body.Close()
-	if up.Summary.L3 == nil || up.Summary.L3.Photos != 1 || up.Summary.L3.NextTyre != "t02" {
+	if up.Summary.L3 == nil || up.Summary.L3.Photos != 1 || up.Summary.L3.Labelled != 1 {
 		t.Fatalf("summary %+v", up.Summary.L3)
 	}
 	if res = postMultipart(t, ts.URL+"/api/v1/calib/l3/photo", map[string]string{"tyre": "t01", "method": "laser", "operator": "x", "pass": "1", "zone": "INNER"}, "p.jpg"); res.StatusCode != 400 {
@@ -88,6 +88,21 @@ func TestCalibRoutes(t *testing.T) {
 		t.Errorf("l2: %d", res.StatusCode)
 	}
 	res.Body.Close()
+	// Another phone saving onto s01: 409 unless it asks to replace.
+	res = postMultipart(t, ts.URL+"/api/v1/calib/l2", map[string]string{"element": "s01", "size": "195/65 R15"}, "size.jpg")
+	if res.StatusCode != http.StatusConflict {
+		t.Errorf("l2 onto existing: %d, want 409", res.StatusCode)
+	}
+	res.Body.Close()
+	for _, c := range []struct{ path, want string }{{"/api/v1/calib/l3/tyre", "t02"}, {"/api/v1/calib/l3/tyre", "t03"}, {"/api/v1/calib/l2/element", "s02"}} {
+		res, _ = http.Post(ts.URL+c.path, "application/json", nil)
+		var id struct{ ID string }
+		_ = json.NewDecoder(res.Body).Decode(&id)
+		res.Body.Close()
+		if res.StatusCode != 201 || id.ID != c.want {
+			t.Errorf("%s: %d %q, want %s", c.path, res.StatusCode, id.ID, c.want)
+		}
+	}
 
 	res, _ = http.Get(ts.URL + "/api/v1/calib/l3.zip")
 	if ct := res.Header.Get("Content-Type"); ct != "application/zip" {
