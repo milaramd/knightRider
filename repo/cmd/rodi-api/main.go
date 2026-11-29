@@ -27,11 +27,13 @@ import (
 
 	"github.com/marcel/rodi-vision/internal/api"
 	"github.com/marcel/rodi-vision/internal/events"
+	"github.com/marcel/rodi-vision/internal/intake"
 	"github.com/marcel/rodi-vision/internal/jobs"
 	"github.com/marcel/rodi-vision/internal/media"
 	"github.com/marcel/rodi-vision/internal/report"
 	"github.com/marcel/rodi-vision/internal/report/explain"
 	"github.com/marcel/rodi-vision/internal/store"
+	"github.com/marcel/rodi-vision/internal/tread"
 	"github.com/marcel/rodi-vision/internal/tyrecode"
 )
 
@@ -87,8 +89,11 @@ func main() {
 
 		// Job runners. Handlers are registered by the level packages as they land
 		// (see LEVEL-BRIEFS.md). One runner for GPU-bound kinds => no parallel CUDA.
-		cpu := &jobs.Runner{Q: q, Name: "cpu-1", Log: log, Handlers: map[jobs.Kind]jobs.Handler{}}
-		gpu := &jobs.Runner{Q: q, Name: "gpu-1", Log: log, Handlers: map[jobs.Kind]jobs.Handler{}}
+		// Light = L2/L3 photos, heavy = L5 walk-around video, so a video never delays the tyres.
+		srv.Pipeline = newPipeline(log, srv.Decoder)
+		light, heavy := srv.JobHandlers()
+		cpu := &jobs.Runner{Q: q, Name: "cpu-1", Log: log, Handlers: light}
+		gpu := &jobs.Runner{Q: q, Name: "gpu-1", Log: log, Handlers: heavy}
 		for _, r := range []*jobs.Runner{cpu, gpu} {
 			if len(r.Handlers) > 0 {
 				go func(r *jobs.Runner) { _ = r.Run(ctx) }(r)
@@ -112,5 +117,23 @@ func main() {
 	if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Error("listen", "err", err)
 		os.Exit(1)
+	}
+}
+
+// newPipeline wires the same level code rodi-grade uses, against the worker at
+// RODI_WORKER_URL (and hack-26 when RODI_HACK26_URL is set, see internal/infer).
+func newPipeline(log *slog.Logger, dec tyrecode.Decoder) api.Pipeline {
+	worker := env("RODI_WORKER_URL", "http://127.0.0.1:8090")
+	calPath := env("RODI_L3_CALIB", tread.DefaultCalibPath)
+	cal, err := tread.LoadCalibration(calPath)
+	if err != nil {
+		log.Warn("L3 calibration not loaded: values are uncalibrated", "path", calPath, "err", err)
+	}
+	return api.Pipeline{
+		Sidewall: tyrecode.NewSidewallReader(worker, dec),
+		Tread:    tread.NewMeasurer(worker, cal),
+		Intake:   intake.NewAnalyzer(worker),
+		L5Out:    env("RODI_L5_OUT", "out/l5"),
+		UseCloud: os.Getenv("RODI_USE_CLOUD") == "1",
 	}
 }

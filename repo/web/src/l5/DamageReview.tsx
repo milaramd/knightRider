@@ -52,15 +52,20 @@ export function DamageReview() {
       if (saved) dispatch({ kind: "reset", intake: saved });
       else l5api.intake(element).then((i) => dispatch({ kind: "reset", intake: i }), (e: Error) => setError(e.message));
     } else if (id) {
-      // Edits are kept on this device (the damage PATCH routes are still 501), so going
-      // back and forth with the flow arrows never loses the review.
+      // Edits are also kept on this device, so going back and forth with the flow
+      // arrows never loses the review; status changes are PATCHed to the server.
       const saved = draft.load(id);
       api.getInspection(id).then(
-        (agg) =>
+        (agg) => {
+          // The walk-around analysis stores its full intake (keyframes, sectors, direction);
+          // its damages are replaced by the server rows, which carry the ids the PATCH needs.
+          const analysed = agg.reports?.INTAKE as Intake | undefined;
           dispatch({
             kind: "reset",
             intake: saved
               ? withNewDamages({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages)
+              : analysed
+              ? { ...analysed, element: id, vehicle: { ...analysed.vehicle, plate: agg.plate }, damages: agg.damages }
               : {
                   schema: "rodi.intake.v1", level: 5, element: id, ok: true, elapsed_ms: 0,
                   side_convention: "VEHICLE_DRIVER_SEAT",
@@ -68,7 +73,8 @@ export function DamageReview() {
                   video: { file: "", duration_s: null, fps: null, width: null, height: null },
                   walk: { direction: "UNKNOWN" }, damages: agg.damages, no_damage_parts: [],
                 },
-          }),
+          });
+        },
         (e: Error) => (saved ? dispatch({ kind: "reset", intake: saved }) : setError(e.message)),
       );
     }

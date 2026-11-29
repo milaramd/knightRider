@@ -135,6 +135,8 @@ type Store interface {
 	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
 	DismissInspection(ctx context.Context, id string) error
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
+	// DeleteAIDamages drops PENDING AI proposals before a walk-around is re-analysed.
+	DeleteAIDamages(ctx context.Context, inspectionID string) error
 	AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error)
 	EventsSince(ctx context.Context, inspectionID string, afterID int64) ([]events.Event, error)
 	Begin(ctx context.Context) (pgx.Tx, error)
@@ -331,7 +333,12 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		agg.Reports[kind] = data
 	}
 	rows.Close()
-	// Damages and jobs: filled by the L5 work package.
+	if agg.Damages, err = s.damagesOf(ctx, id); err != nil {
+		return nil, err
+	}
+	if agg.Jobs, err = s.jobsOf(ctx, id); err != nil {
+		return nil, err
+	}
 	return agg, nil
 }
 
@@ -356,18 +363,6 @@ func nullJSON(b json.RawMessage) any {
 		return nil
 	}
 	return string(b)
-}
-
-func (s *PG) UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) error {
-	return schema.ErrNotImplemented
-}
-
-func (s *PG) UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) error {
-	return schema.ErrNotImplemented
-}
-
-func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
-	return "", schema.ErrNotImplemented
 }
 
 func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any) (int, error) {
@@ -458,10 +453,6 @@ func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error
 			&x.OverallStatus, &x.SummaryES, &x.CreatedBy)
 		return x, err
 	})
-}
-
-func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {
-	return schema.ErrNotImplemented
 }
 
 func (s *PG) AppendEvent(ctx context.Context, e events.Event, actor string) (int64, error) {
