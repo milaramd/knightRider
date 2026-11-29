@@ -4,7 +4,7 @@ import { routes } from "./routes";
 import { confirmLeave, flowTargets, STAGE_OF, STAGES } from "./flow";
 import { SideLegend } from "./components/SideLegend";
 import { Icon, useLens } from "./ui/glass";
-import { useHideOnScroll } from "./ui/scrollHide";
+import { useHideOnScroll, useTabBarForcedHidden } from "./ui/scrollHide";
 import { ensureDraft, getDraft, patchDraft, pruneDrafts } from "./drafts";
 
 const TARGET_S = 180;
@@ -91,31 +91,48 @@ const TABS = [
   { to: "/l5", icon: "video", label: "Vueltas", match: (p: string) => p.startsWith("/l5") },
 ];
 
-/** Bottom tab bar on every staff screen. Slides away while scrolling down, back on scroll up. */
+/** Bottom tab bar on every staff screen. Slides away while scrolling down, back on scroll up,
+ *  and stays away while a capture screen has a live camera (see useHideTabBar). */
 function TabBar() {
   const { pathname } = useLocation();
   const ref = useLens<HTMLElement>();
-  const [hidden, show] = useHideOnScroll(pathname);
+  const [scrolledAway, show] = useHideOnScroll(pathname);
+  const forced = useTabBarForcedHidden();
+  const hidden = scrolledAway || forced;
   return (
     <nav
       ref={ref}
       className={`tabbar glass glass--lens glass--float app-tabbar${hidden ? " is-hidden" : ""}`}
       aria-label="Secciones"
+      aria-hidden={forced || undefined}
       onFocus={show}
     >
-      {TABS.map((t) => (
-        <Link
-          key={t.to}
-          to={t.to}
-          className={t.match(pathname) ? "is-active" : ""}
-          aria-current={t.match(pathname) ? "page" : undefined}
-          // Same leave guard as the top-bar arrows (e.g. a video being recorded).
-          onClick={(e) => !confirmLeave() && e.preventDefault()}
-        >
-          <Icon name={t.icon} />
-          {t.label}
-        </Link>
-      ))}
+      {TABS.map((t) => {
+        const active = t.match(pathname);
+        return (
+          <Link
+            key={t.to}
+            to={t.to}
+            className={active ? "is-active" : ""}
+            aria-current={active ? "page" : undefined}
+            tabIndex={forced ? -1 : undefined}
+            onClick={(e) => {
+              // Already here (e.g. "Nueva" inside /i/:id/…): don't reset the flow or drop ?i=,
+              // just scroll to the top like a native tab bar.
+              if (active) {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                return;
+              }
+              // Same leave guard as the top-bar arrows (e.g. a video being recorded).
+              if (!confirmLeave()) e.preventDefault();
+            }}
+          >
+            <Icon name={t.icon} />
+            {t.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextScrollHide, type ScrollHideState } from "./scrollHide";
+import { createScrollHide, nextScrollHide, type ScrollHideState } from "./scrollHide";
 
 const run = (ys: number[], max = 2000): ScrollHideState =>
   ys.reduce((s, y) => nextScrollHide(s, y, max), { y: 0, hidden: false } as ScrollHideState);
@@ -26,5 +26,15 @@ describe("nextScrollHide", () => {
   });
   it("clamps negative overscroll at the top", () => {
     expect(run([-40], 2000)).toEqual({ y: 0, hidden: false });
+  });
+});
+
+describe("createScrollHide", () => {
+  it("hides again on the next downward scroll after an on-demand show", () => {
+    const t = createScrollHide(0);
+    expect(t.scroll(300, 2000)).toBe(true);
+    t.show(300); // e.g. Tab into the bar
+    expect(t.hidden).toBe(false);
+    expect(t.scroll(320, 2000)).toBe(true);
   });
 });

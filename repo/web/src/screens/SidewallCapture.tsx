@@ -7,6 +7,7 @@ import { assessQuality } from "../capture/quality";
 import { SourcePrompt } from "../capture/SourcePrompt";
 import { getDraft, patchWheel } from "../drafts";
 import { Alert, Icon } from "../ui/glass";
+import { useHideTabBar } from "../ui/scrollHide";
 
 /**
  * Step 2 (x4), L2 capture protocol (review: option A's two close-ups; a whole-wheel photo also
@@ -51,6 +52,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   // Camera only opens once the receptionist picks it in the source prompt.
   const [camera, setCamera] = useState(false);
   const live = camera && shot < SHOTS.length;
+  useHideTabBar(live);
 
   useEffect(() => {
     if (!live || !video.current) return;

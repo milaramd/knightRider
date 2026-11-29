@@ -5,6 +5,7 @@ import { useCapture, type CapturedFile, type PreviewHandle, type VideoRecording 
 import { Alert, Icon } from "../ui/glass";
 import { useLeaveGuard } from "../flow";
 import { SourcePrompt } from "../capture/SourcePrompt";
+import { useHideTabBar } from "../ui/scrollHide";
 
 /**
  * Step 4: one 360° walk-around video (L5).
@@ -74,6 +75,8 @@ export function Walkaround() {
 
   // Camera only opens once the receptionist picks it in the source prompt.
   const [camera, setCamera] = useState(false);
+  // The capture stage (and its record/stop shutter) is on screen whenever camera is on.
+  useHideTabBar(camera);
   useEffect(() => {
     if (!camera || !video.current) return;
     let cancelled = false;

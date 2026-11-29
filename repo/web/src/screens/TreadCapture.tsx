@@ -7,6 +7,7 @@ import { Alert, Icon, Segmented, Stepper, toast } from "../ui/glass";
 import { markDone } from "./WheelMap";
 import { getDraft, patchWheel } from "../drafts";
 import { SourcePrompt } from "../capture/SourcePrompt";
+import { useHideTabBar } from "../ui/scrollHide";
 
 /**
  * Step 3 (x4): L3 tread capture, merged (docs/03-levels/L3/REVIEW.md).
@@ -155,6 +156,7 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
   // Camera only opens once the receptionist picks it in the source prompt.
   const [camera, setCamera] = useState(false);
   const live = camera && !!next;
+  useHideTabBar(live);
 
   useEffect(() => {
     if (!live || !video.current) return;
