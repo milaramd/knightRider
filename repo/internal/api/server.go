@@ -76,12 +76,9 @@ func (s *Server) Handler() http.Handler {
 	// L5 review (damages.go): hand-added damages and every edit are stored on the server.
 	mux.HandleFunc("POST /api/v1/inspections/{id}/damages", s.needDB(s.addDamage))
 	mux.HandleFunc("PATCH /api/v1/inspections/{id}/damages/{did}", s.needDB(s.patchDamage))
-	for _, p := range []string{
-		"GET /api/v1/inspections/{id}/compare",     // rodi.compare.v1
-		"GET /api/v1/vehicles/{plate}/inspections", // check-out lookup
-	} {
-		mux.HandleFunc(p, notImplemented)
-	}
+	// Check-out (checkout.go): a vehicle's inspections and the stored check-in vs check-out compare.
+	mux.HandleFunc("GET /api/v1/vehicles/{plate}/inspections", s.needDB(s.vehicleInspections))
+	mux.HandleFunc("GET /api/v1/inspections/{id}/compare", s.needDB(s.compareInspection))
 
 	s.registerReport(mux) // L4: report JSON/HTML/PDF + /r/{token}
 
@@ -226,6 +223,10 @@ func (s *Server) createInspection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	insp, err := s.Store.CreateInspection(r.Context(), in)
+	if errors.Is(err, store.ErrInvalid) {
+		writeErr(w, 422, err)
+		return
+	}
 	if err != nil {
 		writeErr(w, 400, err)
 		return

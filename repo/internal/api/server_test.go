@@ -38,7 +38,7 @@ func TestHealthSPAAndStubs(t *testing.T) {
 		{"GET", "/api/v1/zones", 200, "BUMPER_FRONT"},
 		{"GET", "/api/v1/schemas/tread.v1", 200, "rodi.tread.v1"},
 		{"POST", "/api/v1/inspections", 503, "database"},
-		{"GET", "/api/v1/inspections/x/compare", 501, "not implemented"},
+		{"GET", "/api/v1/inspections/x/compare", 503, "database"},
 		{"GET", "/api/v1/nope", 404, "no such endpoint"},
 	}
 	for _, c := range cases {

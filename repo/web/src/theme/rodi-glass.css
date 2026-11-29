@@ -430,6 +430,18 @@ button.list-item:disabled { opacity: .6; cursor: default; }
 
 /* Past reports log (/informes): read-only rows, targets well over 44px. */
 .past-reports .list-item { min-height: 56px; gap: var(--sp-3); }
+/* Report row: the link fills the glass card, "Salida" (start the check-out) sits inside its right
+ * edge behind a hairline, like the unfinished rows' cross. DOM siblings: the button never navigates. */
+.report-row { display: flex; align-items: stretch; padding: 0; overflow: hidden; }
+.report-row > .list-item { flex: 1; min-width: 0; border-radius: 0; transition: background var(--dur-fast); }
+.report-row .report-out {
+  flex: none; min-width: 88px; min-height: 56px; height: auto; border-radius: 0; gap: var(--sp-1);
+  box-shadow: inset 1px 0 0 var(--glass-edge);
+}
+@media (hover: hover) { .report-row > .list-item:hover { background: var(--glass-inset-hover); } }
+.report-row .report-out:active { transform: none; }
+.report-row > :focus-visible { outline: 2px solid rgb(var(--accent-rgb)); outline-offset: -2px; }
+.report-row > .list-item:focus-visible { box-shadow: none; }
 .past-reports .tone-pill { flex: none; }
 .staff-report-back { margin-bottom: var(--sp-3); }
 

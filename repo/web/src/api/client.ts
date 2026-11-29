@@ -11,8 +11,10 @@ import type {
   SSEEventType,
   TyreResult,
   UnfinishedInspection,
+  VehicleInspection,
   WheelPos,
 } from "./types";
+import type { Compare } from "../l5/types";
 import { getReceptionist } from "../receptionist";
 
 const BASE = "/api/v1";
@@ -21,6 +23,21 @@ async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error(body.error ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** An API error with its HTTP status and machine code (e.g. compare: NO_WALKAROUND). */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+  }
+}
+
+async function jsonCoded<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(body.error ?? `HTTP ${res.status}`, res.status, body.code);
   }
   return res.json() as Promise<T>;
 }
@@ -83,6 +100,17 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ damage_video: video }),
     }).then(json<Inspection>),
+
+  /** Check-out lookup: the car's inspections, newest first. */
+  listVehicleInspections: (plate: string) =>
+    fetch(`${BASE}/vehicles/${encodeURIComponent(plate)}/inspections`, { cache: "no-store" })
+      .then(json<{ plate: string; inspections: VehicleInspection[] }>)
+      .then((d) => d.inspections),
+
+  /** Check-out {id} vs its check-in, computed and stored by the server (rodi.compare.v1).
+   *  Throws ApiError with code NO_WALKAROUND / NO_CHECKIN_WALKAROUND / NO_CHECKIN / NOT_CHECKOUT. */
+  compareInspection: (id: string) =>
+    fetch(`${BASE}/inspections/${id}/compare`, { cache: "no-store" }).then(jsonCoded<Compare>),
 
   getInspection: (id: string) => fetch(`${BASE}/inspections/${id}`).then(json<InspectionAggregate>),
 

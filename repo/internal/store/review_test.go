@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/marcel/rodi-vision/internal/schema"
 )
@@ -95,5 +97,62 @@ func TestReviewEditsRoundTrip(t *testing.T) {
 	}
 	if agg, _ = pg.GetAggregate(ctx, in.ID); agg.DamageVideo != nil {
 		t.Error("damage video not removed")
+	}
+}
+
+// Integration test: a check-out points at a check-in of the same car, the
+// vehicle lookup lists both with their counts, and storing COMPARE ends it.
+func TestCheckoutLookup(t *testing.T) {
+	pg := testPG(t)
+	ctx := context.Background()
+	plate := "co " + time.Now().Format("150405.000000")
+	ci, err := pg.CreateInspection(ctx, NewInspection{Plate: plate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.AddDamage(ctx, ci.ID, schema.Damage{Part: "ROOF", Source: "MANUAL", Status: schema.Confirmed}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.SaveReport(ctx, ci.ID, "ANALYSIS", map[string]any{"x": 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []NewInspection{
+		{Plate: plate, Kind: "CHECKOUT"},
+		{Plate: plate, Kind: "CHECKOUT", CheckinID: schema.Ptr("00000000-0000-0000-0000-000000000000")},
+		{Plate: plate, Kind: "CHECKIN", CheckinID: &ci.ID},
+	} {
+		if _, err := pg.CreateInspection(ctx, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v, want ErrInvalid", bad, err)
+		}
+	}
+	co, err := pg.CreateInspection(ctx, NewInspection{Kind: "CHECKOUT", CheckinID: &ci.ID}) // plate from the check-in
+	if err != nil {
+		t.Fatal(err)
+	}
+	if co.Plate != NormalizePlate(plate) || co.Kind != "CHECKOUT" || co.CheckinID == nil || *co.CheckinID != ci.ID {
+		t.Errorf("check-out: %+v", co)
+	}
+	if _, err := pg.CreateInspection(ctx, NewInspection{Plate: plate, Kind: "CHECKOUT", CheckinID: &co.ID}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("check-out of a check-out: %v", err)
+	}
+	rows, err := pg.ListVehicleInspections(ctx, " "+plate+" ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || rows[0].ID != co.ID || rows[1].ID != ci.ID {
+		t.Fatalf("rows %+v", rows)
+	}
+	if r := rows[1]; r.Kind != "CHECKIN" || !r.HasAnalysis || r.HasIntake || r.Damages.Total != 1 || r.Damages.Confirmed != 1 {
+		t.Errorf("check-in row %+v", r)
+	}
+	if _, err := pg.SaveReport(ctx, co.ID, "COMPARE", map[string]any{"schema": "rodi.compare.v1"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ = pg.ListVehicleInspections(ctx, plate)
+	if rows[0].Status != "DONE" || !rows[0].HasCompare || rows[0].FinishedAt == nil {
+		t.Errorf("check-out after compare: %+v", rows[0])
+	}
+	if none, err := pg.ListVehicleInspections(ctx, "no such plate"); err != nil || len(none) != 0 {
+		t.Errorf("unknown plate: %v %v", none, err)
 	}
 }

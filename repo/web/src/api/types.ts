@@ -203,6 +203,8 @@ export interface FinalizeResult {
 /** One row of GET /api/v1/inspections?unfinished=1 (Home "Recepciones sin terminar"). */
 export interface UnfinishedInspection {
   id: string;
+  /** CHECKOUT rows resume at the walk-around / comparison, not the wheel map. */
+  kind?: Inspection["kind"];
   plate: string;
   status: Exclude<Inspection["status"], "DONE">;
   /** Receptionist name sent at creation; null when the device had none. */
@@ -216,6 +218,7 @@ export interface UnfinishedInspection {
 /** One row of GET /api/v1/reports: latest finalized CUSTOMER report per inspection. */
 export interface ReportListItem {
   inspection_id: string;
+  kind?: Inspection["kind"];
   plate: string;
   version: number;
   created_at: string;
@@ -225,4 +228,20 @@ export interface ReportListItem {
   overall_status: TreadStatus | "";
   summary_es: string;
   created_by: string | null;
+}
+
+/** One row of GET /api/v1/vehicles/{plate}/inspections (newest first). */
+export interface VehicleInspection {
+  id: string;
+  kind: Inspection["kind"];
+  checkin_id: string | null;
+  status: Inspection["status"];
+  created_by: string | null;
+  started_at: string;
+  finished_at: string | null;
+  public_token: string;
+  has_analysis: boolean;
+  has_intake: boolean;
+  has_compare: boolean;
+  damages: { total: number; pending: number; confirmed: number; rejected: number };
 }

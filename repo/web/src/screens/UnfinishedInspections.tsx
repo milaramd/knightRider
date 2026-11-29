@@ -6,6 +6,7 @@ import { getDraft, removeDraft } from "../drafts";
 import { stagePath } from "../flow";
 import { getReceptionist, samePerson } from "../receptionist";
 import { Icon, toast } from "../ui/glass";
+import { checkoutPath } from "../checkout";
 
 const STATUS_ES: Record<UnfinishedInspection["status"], string> = {
   CAPTURING: "En captura",
@@ -19,6 +20,7 @@ export function resumePath(x: UnfinishedInspection): string {
   // Same device: go back to the exact page the receptionist left (drafts cache).
   const last = getDraft(x.id)?.path;
   if (last && last.includes(x.id)) return last;
+  if (x.kind === "CHECKOUT") return checkoutPath(x);
   if (x.status === "REVIEW" || x.status === "PROCESSING" || x.has_walkaround) return stagePath(3, x.id);
   return stagePath(1, x.id); // plate is set at creation, so capture resumes at the wheel map
 }
@@ -101,6 +103,7 @@ export function UnfinishedInspections() {
                   <span className="grow">
                     <b>{x.plate}</b>
                     <span className="meta">
+                      {x.kind === "CHECKOUT" && "Salida · "}
                       <time dateTime={x.started_at}>{ago(x.started_at)}</time>
                       {" · "}{STATUS_ES[x.status] ?? x.status}
                       {x.media_count > 0 && ` · ${x.media_count} ${x.media_count === 1 ? "archivo" : "archivos"}`}
