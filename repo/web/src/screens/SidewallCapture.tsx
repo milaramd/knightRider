@@ -5,6 +5,7 @@ import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
 import { SourcePrompt } from "../capture/SourcePrompt";
+import { SIDEWALL_SHOTS, SidewallOverlay } from "../capture/sidewallGuide";
 import { getDraft, patchWheel } from "../drafts";
 import { Alert, Icon } from "../ui/glass";
 import { useHideTabBar } from "../ui/scrollHide";
@@ -19,10 +20,7 @@ import { useHideTabBar } from "../ui/scrollHide";
  * at 30–45° (embossed black-on-black text only shows as edge shading).
  * The decoded preview paints fields below 0.5 confidence amber for a 5 s manual fix.
  */
-const SHOTS = [
-  { key: "size", label: "MEDIDA", hint: "Encuadra 205/55 R16 91V dentro del recuadro" },
-  { key: "dot", label: "DOT", hint: "Encuadra el código DOT (4 cifras en el óvalo)" },
-] as const;
+const SHOTS = SIDEWALL_SHOTS;
 /** Which shot this wheel is on, kept in the draft so the flow arrows don't restart the wheel. */
 function readShot(id: string, pos: string): number {
   return Math.min(SHOTS.length, Math.max(0, Number(getDraft(id)?.wheels[pos as WheelPos]?.sidewallShot) || 0));
@@ -235,9 +233,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
           </ol>
           <div className="capture-stage">
             <video ref={video} playsInline muted autoPlay />
-            <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <rect x="8" y="38" width="84" height="24" rx="2" className="ov-guide" strokeWidth="2" strokeDasharray="8 5" vectorEffect="non-scaling-stroke" />
-            </svg>
+            <SidewallOverlay />
             <div className="capture-top">
               <span className="pill-clear">Foto {shot + 1} de {SHOTS.length} · {SHOTS[shot].label}</span>
               <button

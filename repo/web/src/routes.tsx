@@ -12,6 +12,7 @@ import { CustomerReport } from "./screens/CustomerReport";
 import { Compare } from "./screens/Compare";
 import { PastReports, StaffReport } from "./screens/PastReports";
 import { L5Index } from "./l5/L5Index";
+import { Calibration } from "./calib/Calibration";
 
 export interface RouteDef {
   path: string;
@@ -42,4 +43,6 @@ export const routes: RouteDef[] = [
   { path: "/l5", title: "Vueltas 360° procesadas", component: L5Index },
   { path: "/l5/comparar", title: "Entrada vs salida", component: Compare },
   { path: "/l5/:element", title: "Revisión de daños", component: Review },
+  // Staff bench session (real tyres + depth gauge): L3/L2 calibration data, outside inspections.
+  { path: "/calibracion", title: "Calibración", component: Calibration },
 ];
