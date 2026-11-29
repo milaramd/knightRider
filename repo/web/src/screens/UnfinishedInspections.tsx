@@ -96,8 +96,8 @@ export function UnfinishedInspections() {
           </h4>
           <ul className="list">
             {g.rows.map((x) => (
-              <li key={x.id} className="unfinished-row">
-                <Link className="list-item glass-inset" to={resumePath(x)}>
+              <li key={x.id} className="unfinished-row glass-inset">
+                <Link className="list-item" to={resumePath(x)}>
                   <span className="grow">
                     <b>{x.plate}</b>
                     <span className="meta">
@@ -110,7 +110,7 @@ export function UnfinishedInspections() {
                 </Link>
                 <button
                   type="button"
-                  className="btn btn--icon btn--destructive unfinished-x"
+                  className="btn btn--icon btn--plain unfinished-x"
                   aria-label="Descartar"
                   title="Descartar"
                   onClick={() => setAsking(x)}
