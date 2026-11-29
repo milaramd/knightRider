@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { UnfinishedInspection } from "../api/types";
+import { getDraft, removeDraft } from "../drafts";
 import { stagePath } from "../flow";
 import { getReceptionist, samePerson } from "../receptionist";
 import { Icon, toast } from "../ui/glass";
@@ -15,6 +16,9 @@ const STATUS_ES: Record<UnfinishedInspection["status"], string> = {
 /** Where tapping an unfinished inspection takes the receptionist. Kept in one place so it can
  *  later prefer a client-side draft's last path (feat/draft-cache) when one exists. */
 export function resumePath(x: UnfinishedInspection): string {
+  // Same device: go back to the exact page the receptionist left (drafts cache).
+  const last = getDraft(x.id)?.path;
+  if (last && last.includes(x.id)) return last;
   if (x.status === "REVIEW" || x.status === "PROCESSING" || x.has_walkaround) return stagePath(3, x.id);
   return stagePath(1, x.id); // plate is set at creation, so capture resumes at the wheel map
 }
@@ -69,6 +73,7 @@ export function UnfinishedInspections() {
     setRows((rs) => rs.filter((r) => r.id !== x.id)); // optimistic
     try {
       await api.dismissInspection(x.id);
+      removeDraft(x.id);
     } catch (e) {
       setRows((rs) => (rs.some((r) => r.id === x.id) ? rs : [...rs, x].sort(
         (a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))));

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { getReceptionist, setReceptionist } from "../receptionist";
 import { Alert, Icon } from "../ui/glass";
-import { getDraft, NEW_INSPECTION, patchDraft, removeDraft, setDraftField, useDraftField } from "../drafts";
+import { NEW_INSPECTION, patchDraft, removeDraft, setDraftField, useDraftField } from "../drafts";
 
 /** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO.
  *  `?i=<id>` (back arrow from a later step): edit that inspection's plate instead of starting a new one. */
@@ -45,9 +45,9 @@ export function NewInspection() {
         return;
       }
       const insp = await api.createInspection(plate.trim());
-      const pending = getDraft(NEW_INSPECTION);
       removeDraft(NEW_INSPECTION);
-      patchDraft(insp.id, { plate: plate.trim(), ...(pending?.createdBy ? { createdBy: pending.createdBy } : {}) });
+      const who = getReceptionist();
+      patchDraft(insp.id, { plate: plate.trim(), ...(who ? { createdBy: who } : {}) });
       nav(`/i/${insp.id}/ruedas`);
     } catch (err) {
       setError((err as Error).message);
