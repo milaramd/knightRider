@@ -5,7 +5,8 @@
 //	rodi-l3-calib --data calib-data --worker http://127.0.0.1:8090 --out calib/l3.json
 //	rodi-l3-calib --data calib-data --raw calib-data/raw.csv --out calib/l3.json   # no worker
 //
-// Layout (docs/03-levels/L3/A.md §Bake-off):
+// Layout (docs/03-levels/L3/A.md §Bake-off; walked by tread.BenchSessions, and exactly what
+// GET /api/v1/calib/l3.zip from the app's Calibración screen unpacks to):
 //
 //	calib-data/labels.csv
 //	calib-data/<tyre_id>/<method>/<operator>/<pass>_<zone>.jpg   e.g. t07/card/marcel/p1_inner.jpg
@@ -30,7 +31,6 @@ import (
 	"strings"
 
 	"github.com/marcel/rodi-vision/internal/infer"
-	"github.com/marcel/rodi-vision/internal/media"
 	"github.com/marcel/rodi-vision/internal/schema"
 	"github.com/marcel/rodi-vision/internal/tread"
 )
@@ -47,14 +47,6 @@ func radiusFromSize(s string) float64 {
 	a, _ := strconv.ParseFloat(m[2], 64)
 	r, _ := strconv.ParseFloat(m[3], 64)
 	return r*25.4/2 + w*a/100
-}
-
-func isImage(name string) bool {
-	switch strings.ToLower(filepath.Ext(name)) {
-	case ".jpg", ".jpeg", ".png", ".webp", ".heic":
-		return true
-	}
-	return false
 }
 
 func main() {
@@ -157,66 +149,39 @@ func measureAll(root, workerURL string, sizes map[string]string, labels []tread.
 	}
 	cl := infer.New(workerURL)
 	var rows []tread.RawRow
-	tyres, err := os.ReadDir(root)
+	sessions, err := tread.BenchSessions(root)
 	die(err)
-	for _, t := range tyres {
-		if !t.IsDir() {
+	for _, s := range sessions {
+		var names []string
+		hints := map[string]tread.Hint{}
+		meth := tread.MethodFromLabel(s.Method)
+		expected[meth] += nLab[s.Tyre]
+		wm := meth
+		if wm != tread.MethodCard && wm != tread.MethodStick && wm != tread.MethodCoin {
+			wm = "auto"
+		}
+		meta := infer.TreadMeta{Method: wm, Debug: false, TyreRadiusMM: radiusFromSize(sizes[s.Tyre])}
+		for _, im := range s.Images {
+			names = append(names, im.Name)
+			hints[im.Name] = tread.HintOf(im)
+			meta.Zones = append(meta.Zones, im.ZoneHint)
+		}
+		resp, err := cl.TreadMeasure(context.Background(), s.Images, meta)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", s.Dir, err)
 			continue
 		}
-		mdirs, _ := os.ReadDir(filepath.Join(root, t.Name()))
-		for _, md := range mdirs {
-			if !md.IsDir() {
+		asm := tread.Assemble(resp, names, hints)
+		for _, w := range asm.Warnings {
+			fmt.Fprintf(os.Stderr, "%s: %s\n", s.Dir, w)
+		}
+		for _, z := range []schema.Zone{schema.ZoneInner, schema.ZoneCenter, schema.ZoneOuter} {
+			zr, ok := asm.Zones[z]
+			if !ok {
 				continue
 			}
-			odirs, _ := os.ReadDir(filepath.Join(root, t.Name(), md.Name()))
-			for _, od := range odirs {
-				if !od.IsDir() {
-					continue
-				}
-				dir := filepath.Join(root, t.Name(), md.Name(), od.Name())
-				files, _ := os.ReadDir(dir)
-				var imgs []media.Image
-				var names []string
-				hints := map[string]tread.Hint{}
-				meth := tread.MethodFromLabel(md.Name())
-				expected[meth] += nLab[t.Name()]
-				wm := meth
-				if wm != tread.MethodCard && wm != tread.MethodStick && wm != tread.MethodCoin {
-					wm = "auto"
-				}
-				meta := infer.TreadMeta{Method: wm, Debug: false, TyreRadiusMM: radiusFromSize(sizes[t.Name()])}
-				for _, f := range files {
-					if f.IsDir() || !isImage(f.Name()) {
-						continue
-					}
-					z := tread.ZoneFromFilename(f.Name())
-					im := media.Image{Path: filepath.Join(dir, f.Name()), Name: f.Name(), ZoneHint: string(z)}
-					imgs = append(imgs, im)
-					names = append(names, f.Name())
-					hints[f.Name()] = tread.HintOf(im)
-					meta.Zones = append(meta.Zones, string(z))
-				}
-				if len(imgs) == 0 {
-					continue
-				}
-				resp, err := cl.TreadMeasure(context.Background(), imgs, meta)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "%s: %v\n", dir, err)
-					continue
-				}
-				asm := tread.Assemble(resp, names, hints)
-				for _, w := range asm.Warnings {
-					fmt.Fprintf(os.Stderr, "%s: %s\n", dir, w)
-				}
-				for _, z := range []schema.Zone{schema.ZoneInner, schema.ZoneCenter, schema.ZoneOuter} {
-					zr, ok := asm.Zones[z]
-					if !ok {
-						continue
-					}
-					rows = append(rows, tread.RawRow{Tyre: t.Name(), Zone: z, Method: zr.Method, Operator: od.Name(),
-						RawMM: zr.MM, Confidence: zr.Confidence, N: zr.N, Images: strings.Join(zr.Images, ";")})
-				}
-			}
+			rows = append(rows, tread.RawRow{Tyre: s.Tyre, Zone: z, Method: zr.Method, Operator: s.Operator,
+				RawMM: zr.MM, Confidence: zr.Confidence, N: zr.N, Images: strings.Join(zr.Images, ";")})
 		}
 	}
 	return rows

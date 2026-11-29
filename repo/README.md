@@ -36,6 +36,7 @@ cmd/rodi-l2bench/    Go: L2 bench run | score | probe (labels.csv)
 internal/tyrecode    L1 decoder + L2 sidewall vote / VLM fallback (one grammar)
 internal/l2eval      L2 scoring (exact fields, confident-wrong, invention CI)
 internal/tread       L3 zones, repeats, calibration, rounding, traffic light
+internal/calib       calibration bench captures (/calibracion) -> zips for rodi-l3-calib / rodi-l2bench
 internal/report      L4 rule engine, estimate, HTML/PDF renderer (+ explain/: guarded rephrase)
 internal/intake      L5 views/sectors, keyframes, VLM + YOLO proposers, dedup, sheet, compare, eval
 internal/vlm         shared VLM client (Anthropic / OpenAI-compatible / record-replay), owned by L2
@@ -101,6 +102,29 @@ Behaviour:
 - The exit code is 0 when the run completes and 2 on usage errors.
 - `--ref-date` fixes the tyre age so the output is reproducible.
 
+## Sesión de calibración (real tyres + depth gauge)
+
+A staff-only screen for the bench session with RODI's tyres and depth gauge. It is outside the check-in flow: open **`/calibracion`** (link "Calibración (equipo)" at the bottom of Home). Nothing it captures enters an inspection; files go to `RODI_CALIB_DIR` (default `./data/calib`, git-ignored, works with `RODI_NO_DB=1`).
+
+**Capture, L3 (Banda):**
+1. Tyre id: "Neumático nuevo" has the server hand out the next free id (`t01`, `t02`…, never the same one to two phones; chalk it on the tyre), or pick an existing tyre from the list to continue it. Then optional size (gives the radius), operator name (remembered on the phone), reference (Pal / Moneda / Tarjeta, default = first of `VITE_L3_ORDER`).
+2. For each groove (interior, centro, exterior), take the photo with the same guide, overlay, angle bar and gravity tag as the receptionist screen, and type the gauge reading in mm (numeric keypad, `4,2`). The first photo of each groove needs a reading; later photos (other methods, more passes) may add one, and all readings become `gauge1_mm…gaugeN_mm` (the tool takes the median).
+3. "Otra pasada" repeats the tyre with the same method (`p2_*.jpg`); tap a done groove to retake it (replaces the photo; its gauge reading is kept unless a new one is typed). A pass done in one go is timed (minus typing time) into `timing.csv`.
+
+**Capture, L2 (Flanco):** MEDIDA and DOT photos (or one whole-wheel photo) of one tyre, then the code a person reads **in those photos**: size, load/speed, DOT. Empty = not scored, `-` = not in the photo, `?` = in the photo but illegible (the `rodi-l2bench` label semantics). The id (`s01`, `s02`…) is handed out by the server on save (or with "Flanco nuevo"); saving onto an id that already exists asks first ("Guardar como flanco nuevo" or "Sustituir"), so two phones never overwrite each other.
+
+**Download and run** (buttons at the bottom of the screen; `GET /api/v1/calib/l3.zip`, `/api/v1/calib/l2.zip`; `GET /api/v1/calib/summary` gives the counts):
+
+```bash
+cd repo && unzip rodi-calib-l3-*.zip          # -> calib-data/labels.csv, timing.csv, <tyre>/<method>/<operator>/p<pass>_<zone>.jpg
+make worker &                                  # :8090
+make l3-calib                                  # = rodi-l3-calib --data calib-data --out calib/l3.json (+ calib/l3.report.json, bake-off decision)
+unzip rodi-calib-l2-*.zip                      # -> l2-photos/labels.csv, l2-photos/<id>/*.jpg
+make l2-bench IN=l2-photos                     # = rodi-l2bench run --in l2-photos --out out/l2bench
+```
+
+`calib-data/`, `l2-photos/` and the zips are git-ignored: real photos never enter git.
+
 ## Services and models used (declared as the FAQ requires)
 
 | Service / model | Where | Licence | Required? |
@@ -143,6 +167,7 @@ Measured 2026-11-29: mask mAP50 0.908 / mAP50-95 0.744 on the Carparts val split
 | `RODI_NO_DB` | – | `1`: run the API without Postgres |
 | `RODI_ADDR` | `127.0.0.1:8080` | API listen address |
 | `RODI_DATA` | `./data/media` | content-addressed media store |
+| `RODI_CALIB_DIR` | `./data/calib` | calibration bench captures (`/calibracion`, `/api/v1/calib/*`); see «Sesión de calibración» |
 | `RODI_STATIC` | `./web/dist` | built SPA served by the API |
 | `RODI_WORKER_URL` | `http://127.0.0.1:8090` | Python worker (Makefile; `--worker` flag in the CLIs) |
 | `RODI_HACK26_URL` | – | hack-26 backend root (e.g. `http://127.0.0.1:8000`); unset = our worker only |

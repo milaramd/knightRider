@@ -14,6 +14,7 @@
 //	RODI_GOTENBERG_URL  Gotenberg for report PDFs (fallback: local Chrome/Chromium, RODI_CHROME)
 //	RODI_PUBLIC_URL     base URL of the customer link in the QR (e.g. https://x.trycloudflare.com)
 //	RODI_DEMO_DIR       serve rodi.report-input.v1 files as /r/demo-<name> (e.g. testdata/l4/inputs)
+//	RODI_CALIB_DIR      calibration bench captures (default ./data/calib; /calibracion, /api/v1/calib/*)
 //	RODI_LLM_URL        optional OpenAI-compatible endpoint for the guarded rephrase (RODI_LLM_MODEL, RODI_LLM_KEY)
 package main
 
@@ -28,6 +29,7 @@ import (
 	"time"
 
 	"github.com/marcel/rodi-vision/internal/api"
+	"github.com/marcel/rodi-vision/internal/calib"
 	"github.com/marcel/rodi-vision/internal/events"
 	"github.com/marcel/rodi-vision/internal/infer"
 	"github.com/marcel/rodi-vision/internal/intake"
@@ -76,6 +78,13 @@ func main() {
 		Version:        version,
 		// Plate OCR on the new-inspection screen: same worker OCR as L2 (hack-26 routing included).
 		PlateOCR: infer.New(env("RODI_WORKER_URL", "http://127.0.0.1:8090")),
+	}
+
+	// Bench calibration captures: plain files, no DB needed (works with RODI_NO_DB=1 too).
+	if cs, err := calib.New(env("RODI_CALIB_DIR", "./data/calib")); err != nil {
+		log.Warn("calibration store disabled", "err", err)
+	} else {
+		srv.Calib = cs
 	}
 
 	if os.Getenv("RODI_NO_DB") != "1" {

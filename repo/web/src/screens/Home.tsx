@@ -64,6 +64,11 @@ export function Home() {
           </li>
         </ul>
       </section>
+
+      {/* Staff only: bench calibration session (real tyres + depth gauge), outside the check-in flow. */}
+      <Link className="btn btn--plain btn--block home-calib" to="/calibracion">
+        <Icon name="tyre" /> Calibración (equipo)
+      </Link>
     </>
   );
 }
