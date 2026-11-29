@@ -107,7 +107,7 @@ interface CaptureProvider {
     - Without a body and without stored damages, no intake is created. The server never invents an empty "sin daños" sheet.
   - `GET /inspections/{id}/report(.html|.pdf)`.
   - `GET /inspections/{id}/intake(.html|.pdf)`: staff only, 404 until finalize has frozen an intake. The PDF needs Gotenberg (503 otherwise; use the HTML + browser print).
-  - `GET /inspections/{id}/compare`: compares this inspection with the check-in of the same vehicle (check-out flow).
+  - `GET /inspections/{id}/compare`: only for an inspection of kind CHECKOUT with a linked check-in; otherwise 422 (`NOT_CHECKOUT`, `NO_CHECKIN`, `NO_WALKAROUND` when the check-out has no analysed walk-around yet, `NO_CHECKIN_WALKAROUND` when the check-in has none). 404 `NOT_FOUND` for an unknown id.
   - L5 no-DB helpers: `GET /l5/videos`, `GET /l5/files/{path}`, `POST /l5/finalize`, `POST /l5/sheet`, `POST /l5/compare` (see `src/l5/api.ts`).
   - `POST /report/render?format=json|html|pdf`: stateless L4 render of a `rodi.report-input.v1` body.
   - `GET /public/{token}/report.html|.pdf`: the RODI-style printable document behind the customer page.
@@ -123,10 +123,10 @@ interface CaptureProvider {
 The reviewers listed these as remaining backend work. Until it lands, build the UI against the contracts and use the demo paths below.
 - Upload → job → SSE runs end to end (`internal/api/pipeline.go`): `l2.sidewall` emits `tyre.decoded`, `l3.tread` emits `tread.measured`, and a WALKAROUND upload stores AI damage proposals (status PENDING, `damage.proposed` events, then `intake.ready`). A level only runs when its implementation is configured; otherwise the manual entry path is the fallback.
 - The no-DB `/l5/*` demo routes still work on pre-processed videos (`make demo-seed` / `rodi-grade l5`).
-- The L5 intake sheet is frozen by finalize **only when the reviewed intake is posted** (`api.finalize(id, intake)`); `Deliver.tsx` sends the stored review draft. The manual and damage routes (`PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare`, `GET /vehicles/{plate}/inspections`) are implemented and no longer return 501.
+- The L5 intake sheet is frozen by finalize from the damage review stored in the DB (the normal case: no body needed). `Deliver.tsx` sends its local review draft only when the device holds unsynced edits or damages without an id (`draftToSend` in `web/src/l5/sync.ts`); the server then reconciles that draft with the DB. The manual and damage routes (`PUT …/tyres/{pos}`, `PUT …/tread/{pos}`, `POST/PATCH …/damages`, `GET …/compare`, `GET /vehicles/{plate}/inspections`) are implemented and no longer return 501.
 - L4 has two gaps:
-  - The Deliver screen calls finalize on every load, which creates a new report version each time. Guard it in the UI, e.g. finalize only via a button.
   - Vehicle fields are blank on the PDF.
+  - (Not a gap any more: `Deliver.tsx` finalizes once per inspection, re-reads the frozen report by token on reload, and re-finalizes only when the data fingerprint changes or on "Regenerar".)
 - `RODI_DEMO_DIR=testdata/l4` lets `/r/demo-01-brief-example` render without a DB.
 - **Manual entry is a first-class path, not an error path.** The brief allows manual input when a level fails ("Introduïu les dades a mà i seguiu"). Every capture screen must have a fast "Introducir a mano".
 

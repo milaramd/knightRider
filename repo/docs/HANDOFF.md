@@ -87,7 +87,7 @@ ARCHITECTURE §5 and INTEGRATION §6 were written assuming Friday-night prep and
 ## 8. Biggest open backend gaps (INTEGRATION §5–6)
 - Resolved since this was written: the upload jobs (`l2.sidewall`, `l3.tread`, the walk-around job) run via `internal/api/pipeline.go`, and `PUT /tyres/{pos}`, `PUT /tread/{pos}`, `POST/PATCH /damages`, `GET /compare` and `GET /vehicles/{plate}/inspections` are implemented. The `/l5/*` demo routes still work without a DB.
 - The intake PDF needs Gotenberg: there is no Chrome fallback yet (0.5 h).
-- The Deliver screen now passes the reviewed intake to `api.finalize(id, intake)`.
+- The Deliver screen calls `api.finalize(id, intake?)`: finalize builds the intake sheet from the stored damage review, and Deliver sends the device draft only when it holds unsynced edits (`draftToSend`, `web/src/l5/sync.ts`).
 - `rodi-grade l5` writes sidecar JSONs into `--out`; move them to `--out/debug` before grading (0.3 h).
 
 ## 9. Run it (Arch)
