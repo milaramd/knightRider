@@ -175,3 +175,24 @@ func TestAimedGrooveMustBeNearAxis(t *testing.T) {
 		t.Fatalf("warnings: %v", a.Warnings)
 	}
 }
+
+func TestAssembleHack26OwnMethodNoStickCalibration(t *testing.T) {
+	// hack-26 readings (infer.Hack26): a marker-scaled one is metric (no 0.3 cap)
+	// but never gets our stick calibration; an unscaled one is capped.
+	h := func(img, ref, method string, mm float64) infer.TreadZone {
+		return infer.TreadZone{Image: img, MM: p(mm), Confidence: 0.8, Reference: ref, Method: method}
+	}
+	resp := &infer.TreadResponse{Zones: []infer.TreadZone{
+		h("a.jpg", "ARUCO_GAUGE", "hack26_aruco", 5.0), h("b.jpg", "NONE", "hack26_cross_section_geometry", 4.0)}}
+	order := []string{"a.jpg", "b.jpg"}
+	cal := map[string]Calibration{MethodStick: {Method: MethodStick, Gain: 2, Bias: 1}}
+	a := Assemble(resp, order, hz(map[string]schema.Zone{"a.jpg": schema.ZoneInner, "b.jpg": schema.ZoneOuter}))
+	in, out := a.Zones[schema.ZoneInner], a.Zones[schema.ZoneOuter]
+	if in.Method != "hack26_aruco" || in.Confidence != 0.8 || out.Confidence != NoRefConfidenceCap {
+		t.Fatalf("inner %+v outer %+v", in, out)
+	}
+	r := a.Result("t6", cal, Options{})
+	if *r.InnerMM != 5.0 || *r.OuterMM != 4.0 {
+		t.Fatalf("stick calibration applied to hack-26: %v %v", *r.InnerMM, *r.OuterMM)
+	}
+}

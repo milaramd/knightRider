@@ -155,3 +155,19 @@ func TestEvaluateOnGT(t *testing.T) {
 		t.Errorf("angel mixed: %+v", m)
 	}
 }
+
+func TestReplayPathKeyedByBackend(t *testing.T) {
+	t.Setenv("RODI_HACK26_URL", "")
+	p := NewYOLOProposer("http://worker")
+	p.ReplayDir = "r"
+	if got := p.replayPath("/v/car1.mp4"); got != filepath.Join("r", "car1.l5b.4fps.json") {
+		t.Errorf("worker path %s", got)
+	}
+	t.Setenv("RODI_HACK26_URL", "http://hack26")
+	t.Setenv("RODI_HACK26_CAPS", "damage")
+	p = NewYOLOProposer("http://worker")
+	p.ReplayDir = "r"
+	if got := p.replayPath("/v/car1.mp4"); got != filepath.Join("r", "car1.l5b.4fps.hack26.json") {
+		t.Errorf("hack26 path %s", got)
+	}
+}
