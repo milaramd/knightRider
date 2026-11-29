@@ -4,6 +4,7 @@ import { api, subscribe } from "../api/client";
 import type { TyreResult, WheelPos } from "../api/types";
 import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/CaptureProvider";
 import { assessQuality } from "../capture/quality";
+import { SourcePrompt } from "../capture/SourcePrompt";
 import { getDraft, patchWheel } from "../drafts";
 import { Alert, Icon } from "../ui/glass";
 
@@ -47,18 +48,29 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<TyreResult | null>(null);
   const [manual, setManual] = useState(() => getDraft(id)?.wheels[pos as WheelPos]?.tyreCode ?? "");
+  // Camera only opens once the receptionist picks it in the source prompt.
+  const [camera, setCamera] = useState(false);
+  const live = camera && shot < SHOTS.length;
 
   useEffect(() => {
+    if (!live || !video.current) return;
+    let cancelled = false;
     let h: PreviewHandle | null = null;
-    if (video.current) {
-      cap.startPreview(video.current).then(async (p) => {
-        h = p;
-        setPreview(p);
-        setTorch(await p.setTorch(true)); // raking light is the whole trick
-      }).catch((e) => setWarn(String(e)));
-    }
-    return () => h?.stop();
-  }, [cap]);
+    cap.startPreview(video.current).then(async (p) => {
+      // Switched to files or left while the camera was starting: release it at once.
+      if (cancelled) return p.stop();
+      h = p;
+      setPreview(p);
+      const on = await p.setTorch(true); // raking light is the whole trick
+      if (!cancelled) setTorch(on);
+    }).catch((e) => !cancelled && setWarn(String(e)));
+    return () => {
+      cancelled = true;
+      h?.stop();
+      setPreview(null);
+      setTorch(false);
+    };
+  }, [cap, live]);
 
   // Already read earlier (back/forward arrows): show the stored result, re-shooting stays possible.
   useEffect(() => {
@@ -103,10 +115,8 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
     }
   }
 
-  async function take() {
-    if (!preview) return;
-    const f = await cap.takePhoto(preview);
-    f.name = `${pos}-${SHOTS[shot].key}.jpg`;
+  /** Same blur gate for camera and gallery photos: below BLUR_MIN, wait for "Usar igualmente" or a retake. */
+  async function gateAndUpload(f: CapturedFile) {
     f.quality = await assessQuality(f.blob);
     if ((f.quality.blurVar ?? 999) < BLUR_MIN) {
       setPending(f);
@@ -114,6 +124,23 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
       return;
     }
     await upload(f);
+  }
+
+  async function take() {
+    if (!preview) return;
+    const f = await cap.takePhoto(preview);
+    f.name = `${pos}-${SHOTS[shot].key}.jpg`;
+    await gateAndUpload(f);
+  }
+
+  /** One existing photo per visit, so MEDIDA and DOT close-ups can come from separate picks. */
+  async function pickFile() {
+    const [f] = await cap.pickFiles("image/*", false);
+    if (!f) return;
+    setPending(null);
+    setWarn(null);
+    f.name = `${pos}-${SHOTS[shot].key}-${f.name}`;
+    await gateAndUpload(f);
   }
 
   async function saveManual() {
@@ -146,7 +173,31 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
         <span className="eyebrow">Flanco · {pos}</span>
         <h2>Rueda {WHEEL_ES[pos] ?? pos}</h2>
       </div>
-      {shot < SHOTS.length ? (
+      {shot < SHOTS.length && !camera ? (
+        <>
+          <SourcePrompt
+            what={shot === 0 ? "las fotos del flanco" : "la foto DOT"}
+            filesLabel={shot === 0 ? "Subir foto" : "Añadir foto DOT"}
+            filesHint={shot === 0 ? "Primero la medida (o la rueda entera); el DOT después" : "El código DOT (4 cifras en el óvalo)"}
+            busy={busy}
+            onCamera={() => { setPending(null); setWarn(null); setCamera(true); }}
+            onFiles={pickFile}
+          />
+          {warn && <Alert type={pending ? "warning" : "danger"}>{warn}</Alert>}
+          {pending && (
+            <button className="btn btn--lg btn--block" onClick={() => upload({ ...pending, quality: { ...pending.quality, forced: true } })}>
+              Usar igualmente
+            </button>
+          )}
+          {shot > 0 ? (
+            <button className="btn btn--plain btn--block" disabled={busy} onClick={() => setShot(SHOTS.length)}>
+              Listo: la foto muestra la rueda entera
+            </button>
+          ) : (
+            <button className="btn btn--plain btn--block" onClick={() => setShot(SHOTS.length)}>Saltar</button>
+          )}
+        </>
+      ) : shot < SHOTS.length ? (
         <>
           <ol className="guide glass card card--sm">
             <li><b>{SHOTS[shot].label}</b>: {SHOTS[shot].hint}.</li>
@@ -183,6 +234,9 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
             </button>
           )}
           <button className="btn btn--plain btn--block" onClick={() => setShot(SHOTS.length)}>Saltar</button>
+          <button className="btn btn--plain btn--sm btn--block" onClick={() => { setPending(null); setWarn(null); setCamera(false); }}>
+            <Icon name="upload" /> Subir archivos en su lugar
+          </button>
         </>
       ) : (
         <>
@@ -237,7 +291,7 @@ function SidewallWheel({ id, pos }: { id: string; pos: string }) {
           <button className="btn btn--filled btn--xl btn--block" onClick={() => nav(`/i/${id}/rueda/${pos}/banda`)}>
             <Icon name="check" /> Correcto
           </button>
-          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setShot(0); }}>
+          <button className="btn btn--plain btn--block" onClick={() => { setResult(null); setShot(0); setCamera(false); }}>
             Repetir fotos
           </button>
         </>

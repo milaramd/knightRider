@@ -355,6 +355,11 @@ a.list-item:hover { text-decoration: none; }
 .list-item .grow b { display: block; font-weight: var(--fw-semibold); }
 .list-item > svg:last-child { width: 18px; height: 18px; color: var(--text-tertiary); flex: none; }
 .btn svg { pointer-events: none; }
+
+/* ===== Capture source prompt (camera or upload, before the camera opens) ===== */
+.source-prompt { display: flex; flex-direction: column; gap: var(--sp-3); }
+button.list-item { width: 100%; min-height: 44px; border: 0; font: inherit; text-align: left; color: var(--text); cursor: pointer; }
+button.list-item:disabled { opacity: .6; cursor: default; }
 .capture-stage .capture-top .level-on { margin-right: 22px; } /* clear of the level bar */
 
 /* ===== Audit A: capture flow ===== */

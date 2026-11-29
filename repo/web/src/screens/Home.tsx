@@ -53,16 +53,6 @@ export function Home() {
       <section className="glass card">
         <ul className="list">
           <li>
-            <Link className="list-item glass-inset" to="/subir">
-              <span className="icon-tile"><Icon name="upload" /></span>
-              <span className="grow">
-                <b>Subir fotos o vídeo</b>
-                <span className="meta">Archivos ya hechos con otro móvil o cámara</span>
-              </span>
-              <Icon name="chevron" />
-            </Link>
-          </li>
-          <li>
             <Link className="list-item glass-inset" to="/l5">
               <span className="icon-tile"><Icon name="video" /></span>
               <span className="grow">

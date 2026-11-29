@@ -86,7 +86,6 @@ function FlowBar({ step, id, seconds }: { step: number; id?: string; seconds: nu
 const TABS = [
   { to: "/", icon: "home", label: "Inicio", match: (p: string) => p === "/" },
   { to: "/recepcion/nueva", icon: "plus", label: "Nueva", match: (p: string) => p.startsWith("/recepcion") },
-  { to: "/subir", icon: "upload", label: "Subir", match: (p: string) => p.startsWith("/subir") },
   { to: "/l5", icon: "video", label: "Vueltas", match: (p: string) => p.startsWith("/l5") },
 ];
 

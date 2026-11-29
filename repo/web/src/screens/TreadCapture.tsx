@@ -6,6 +6,7 @@ import { useCapture, type CapturedFile, type PreviewHandle } from "../capture/Ca
 import { Alert, Icon, Segmented, Stepper, toast } from "../ui/glass";
 import { markDone } from "./WheelMap";
 import { getDraft, patchWheel } from "../drafts";
+import { SourcePrompt } from "../capture/SourcePrompt";
 
 /**
  * Step 3 (x4): L3 tread capture, merged (docs/03-levels/L3/REVIEW.md).
@@ -151,18 +152,58 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
   const elev = lookDown(gravity);
   const levelOK = elev != null && elev >= guide.elev[0] && elev <= guide.elev[1];
   const fallback = order.filter((m) => m !== method && !(pos.startsWith("R") && m === "card"))[0];
+  // Camera only opens once the receptionist picks it in the source prompt.
+  const [camera, setCamera] = useState(false);
+  const live = camera && !!next;
 
   useEffect(() => {
+    if (!live || !video.current) return;
+    let cancelled = false;
     let h: PreviewHandle | null = null;
-    if (video.current)
-      cap.startPreview(video.current).then((p) => {
-        h = p;
-        setPreview(p);
-      }, (e: Error) => setErr(e.message));
-    return () => h?.stop();
-  }, [cap]);
+    cap.startPreview(video.current).then((p) => {
+      // Switched to files or left while the camera was starting: release it at once.
+      if (cancelled) return p.stop();
+      h = p;
+      setPreview(p);
+    }, (e: Error) => !cancelled && setErr(e.message));
+    return () => {
+      cancelled = true;
+      h?.stop();
+      setPreview(null);
+    };
+  }, [cap, live]);
+
+  // Bumped on every method change: uploads that finish later belong to the old
+  // reference method and must not be counted as shots of the new one.
+  const epoch = useRef(0);
+
+  /** Existing photos fill the remaining zones in the order they were picked (interior, centro, exterior). */
+  async function uploadFiles() {
+    const todo = plan.slice(shots.filter((s) => s.ok).length);
+    const files = (await cap.pickFiles("image/*", true)).slice(0, todo.length);
+    if (!files.length) return;
+    const mine = epoch.current;
+    setBusy(true);
+    try {
+      for (const [k, f] of files.entries()) {
+        const step = todo[k];
+        f.name = `${pos}_${method}_p${step.pass}_${step.zone.toLowerCase()}_${f.name}`;
+        try {
+          await api.uploadMedia(id, f, { kind: "TREAD", wheel_pos: pos as WheelPos, zone_hint: step.zone });
+          if (epoch.current !== mine) return;
+          setShots((s) => [...s, { ...step, ok: true }]);
+        } catch (e) {
+          if (epoch.current === mine) setShots((s) => [...s, { ...step, ok: false, err: (e as Error).message }]);
+          return;
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function pick(m: Method) {
+    epoch.current++;
     setMethod(m);
     setShots([]);
     void enableGravity();
@@ -170,15 +211,16 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
 
   async function shoot() {
     if (!preview || !next) return;
+    const mine = epoch.current;
     setBusy(true);
     try {
       let f = await cap.takePhoto(preview);
       f = await withCapture(f, gravity);
       f.name = `${pos}_${method}_p${next.pass}_${next.zone.toLowerCase()}.jpg`;
       await api.uploadMedia(id, f, { kind: "TREAD", wheel_pos: pos as WheelPos, zone_hint: next.zone });
-      setShots((s) => [...s, { ...next, ok: true }]);
+      if (epoch.current === mine) setShots((s) => [...s, { ...next, ok: true }]);
     } catch (e) {
-      setShots((s) => [...s, { ...next, ok: false, err: (e as Error).message }]);
+      if (epoch.current === mine) setShots((s) => [...s, { ...next, ok: false, err: (e as Error).message }]);
     } finally {
       setBusy(false);
     }
@@ -223,6 +265,16 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
         ))}
       </ol>
 
+      {next && !camera ? (
+        <SourcePrompt
+          what="las fotos de la banda"
+          filesLabel="Subir fotos"
+          filesHint="Una por surco, en orden: interior, centro, exterior"
+          busy={busy}
+          onCamera={() => { setCamera(true); void enableGravity(); }}
+          onFiles={uploadFiles}
+        />
+      ) : (
       <div className="capture-stage">
         <video ref={video} muted autoPlay playsInline />
         <svg className="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -264,6 +316,12 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
           )}
         </div>
       </div>
+      )}
+      {next && camera && (
+        <button className="btn btn--plain btn--sm btn--block" onClick={() => setCamera(false)}>
+          <Icon name="upload" /> Subir archivos en su lugar
+        </button>
+      )}
 
       <ul className="zone-track">
         {ZONES.map((z) => {
@@ -284,13 +342,13 @@ function TreadWheel({ id, pos }: { id: string; pos: string }) {
       {done && (
         <Alert type="success" title="Fotos completas">
           Medida en curso. Puedes seguir con la siguiente rueda.{" "}
-          <button className="btn btn--plain btn--sm btn--accent" onClick={() => setShots([])}>Repetir fotos</button>
+          <button className="btn btn--plain btn--sm btn--accent" onClick={() => { setShots([]); setCamera(false); }}>Repetir fotos</button>
         </Alert>
       )}
       {fallback && !done && (
         <p className="row small muted mb-0 fallback-hint">
           ¿No detecta la referencia?
-          <button className="btn btn--plain btn--accent" onClick={() => pick(fallback)}>Probar con {NAME[fallback]}</button>
+          <button className="btn btn--plain btn--accent" disabled={busy} onClick={() => pick(fallback)}>Probar con {NAME[fallback]}</button>
         </p>
       )}
       {err && <Alert type="danger">{err}</Alert>}
