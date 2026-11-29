@@ -1,0 +1,12 @@
+{
+  "name": "rodi-demo-backup",
+  "private": true,
+  "type": "module",
+  "description": "Records the backup video of the live demo (see README: Vídeo de respaldo de la demo)",
+  "scripts": {
+    "record": "node record.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

@@ -71,6 +71,26 @@ Other ways to run:
   - `RODI_DEMO_DIR=testdata/l4/inputs` serves `/r/demo-01-brief-example`.
   - `make demo-seed REPLAY=1` processes the 5 sample videos into `out/l5` (needs `../_input/videos-360` and `ffmpeg`). Then open `/l5`.
 
+## Vídeo de respaldo de la demo
+
+The brief asks for a backup in case the live demo fails. `make demo-backup` drives the phone web app end to end with Playwright (Chromium, 390×844, dark theme, Spanish UI) and records it. The flow: Inicio → Nueva recepción (plate read from a synthetic plate photo) → wheel map → FL sidewall (2 synthetic photos, OCR), FR sidewall typed by hand → tread for all 4 wheels with the manual gauge entry → walk-around video upload → analysis → damage review (confirm one proposal, reject one, add one by hand with a photo) → Entregar (QR) → customer report `/r/:token` + printable sheet (PDF saved) → Informes → Salida → check-out walk-around → Entrada vs salida.
+
+```bash
+make demo-backup                       # ~10 min: builds, records, cleans up
+DEMO_PACE=1.5 make demo-backup         # slower pauses between actions
+```
+
+It starts a throwaway stack only: a fresh `web/dist` build, `rodi-api` on `DEMO_PORT` (8196) with a scratch database (`DEMO_DB=rodi_demo` in the `DEMO_PG_CONTAINER=deploy-db-1` Postgres, dropped at the end) and media under a temp dir. It only reads the inference worker (`DEMO_WORKER_URL`, default `http://127.0.0.1:8091`) and the hack-26 backend for damage boxes (`DEMO_HACK26_URL`, default `http://127.0.0.1:8000`, `""` = none); it never starts or restarts them. The walk-around is `DEMO_VIDEO` (default `_input/videos-360/elisenda.mp4` next to the main checkout, RODI data: referenced by path, never copied). Chromium is Playwright's (`~/.cache/ms-playwright`); the API uses it for the PDF too. Other knobs: `DEMO_VIDEO_OUT` (check-out video), `DEMO_FAST` (speed-up of the analysis waits in the edited video, default 8, 0 = real time), `DEMO_HEADED=1`, `DEMO_PY` (Python with Pillow + OpenCV, default `worker/.venv/bin/python`).
+
+Files land in `data/demo/` (git-ignored: they show RODI footage):
+- `backup.mp4`: the edited video (analysis waits sped up, captioned), `raw.webm`: real time
+- `shots/NN-<screen>.png`: one screenshot per screen (without captions), for slides
+- `timing.json`: seconds per stage, with the check-in stages flagged (the < 3 min goal), also printed at the end
+- `glitches.txt`: anything odd seen while driving the app (HTTP errors, console errors, fallbacks taken)
+- `report.pdf`, `api.log`, `media/` (the synthetic stills)
+
+Scripts: `tools/demo/` (`run.sh` stack + cleanup, `record.mjs` the Playwright flow, `make_media.py` synthetic plate and damage photos; sidewall photos from `worker/tools/synth_sidewall.py`). It has its own `package.json`, so the web build is unaffected.
+
 ## Correction script (graded L1–L3; L4/L5 provided too)
 
 ```bash
