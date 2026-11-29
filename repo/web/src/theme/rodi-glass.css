@@ -181,12 +181,12 @@
 .hero p { color: var(--text-secondary); margin: 0 0 var(--sp-6); max-width: 34ch; }
 .hero .orb { pointer-events: none; }
 .hero > *:not(.orb) { position: relative; }
-.steps-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); margin: 0 0 var(--sp-6); padding: 0; list-style: none; }
+.steps-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); margin: 0 0 var(--sp-6); padding: 0; list-style: none; }
 .steps-preview li { position: relative; padding: var(--sp-3) var(--sp-2); text-align: center; font-size: var(--fs-xs); color: var(--text-secondary); border-radius: var(--r-md); }
 /* Small yellow chevron in the gap between steps, pointing to the next one */
-.steps-preview li:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: calc(var(--sp-3) / -2 - 3px);
-  width: 6px; height: 6px; border-top: 2px solid rgb(var(--accent-rgb)); border-right: 2px solid rgb(var(--accent-rgb));
-  transform: translate(-1px, -50%) rotate(45deg); pointer-events: none; }
+.steps-preview li:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: calc(var(--sp-2) / -2 - 2.5px);
+  width: 5px; height: 5px; border-top: 2px solid rgb(var(--accent-rgb)); border-right: 2px solid rgb(var(--accent-rgb));
+  transform: translate(-1.75px, -50%) rotate(45deg); pointer-events: none; }
 .steps-preview svg { width: 22px; height: 22px; margin: 0 auto var(--sp-1); color: rgb(var(--accent-rgb)); }
 .steps-preview b { display: block; color: var(--text); font-size: var(--fs-sm); }
 
