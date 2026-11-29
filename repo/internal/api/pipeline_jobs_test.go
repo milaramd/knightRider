@@ -347,3 +347,46 @@ func TestIntakeForFinalizeFromRows(t *testing.T) {
 		t.Errorf("damages %+v (rejected must be left out)", fresh.Damages)
 	}
 }
+
+// A device draft saved before a re-analysis: its deleted proposals (dead ids)
+// and old walk must not reach the frozen sheet; hand-added damages stay and
+// stored proposals the draft never saw are added.
+func TestIntakeForFinalizeReconcilesReviewed(t *testing.T) {
+	fs := newFake()
+	an := schema.NewIntake(fs.agg.ID, "second.mp4")
+	an.Walk.Direction = "CCW"
+	b, _ := json.Marshal(an)
+	fs.agg.Reports["ANALYSIS"] = b
+	for _, d := range []schema.Damage{
+		{ID: "kept", Part: "HOOD", Status: schema.Confirmed}, {ID: "new1", Part: "ROOF", Status: schema.Pending},
+		{ID: "rej", Part: "TRUNK", Status: schema.Rejected}} {
+		raw, _ := json.Marshal(d)
+		fs.agg.Damages = append(fs.agg.Damages, raw)
+	}
+	g := "G1"
+	rev := schema.NewIntake(fs.agg.ID, "first.mp4")
+	rev.Walk.Direction = "CW"
+	rev.Damages = []schema.Damage{
+		{ID: "old1", Part: "DOOR_FRONT", Status: schema.Pending, GroupID: &g},
+		{ID: "kept", Part: "HOOD", Status: schema.Confirmed, GroupID: &g, DescriptionES: "edited"},
+		{ID: "old2", Part: "BUMPER_REAR", Status: schema.Pending},
+		{Part: "MIRROR", Status: schema.Confirmed, Source: "MANUAL"},
+	}
+	fresh, _, err := intakeForFinalize(fs.agg, rev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range fresh.Damages {
+		got = append(got, d.ID+":"+d.Part)
+	}
+	if want := "kept:HOOD :MIRROR new1:ROOF"; strings.Join(got, " ") != want {
+		t.Errorf("damages %v, want %s", got, want)
+	}
+	if fresh.Damages[0].DescriptionES != "edited" || fresh.Damages[0].GroupID != nil {
+		t.Errorf("draft copy of a surviving row must win, lone group cleared: %+v", fresh.Damages[0])
+	}
+	if fresh.Walk.Direction != "CCW" || fresh.Video.File != "second.mp4" {
+		t.Errorf("walk/video not from the latest analysis: %+v %+v", fresh.Walk, fresh.Video)
+	}
+}

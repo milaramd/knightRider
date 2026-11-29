@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Damage } from "../api/types";
-import { missingEvidence, reduce } from "./review";
+import { missingEvidence, reconcile, reduce } from "./review";
 import type { Intake } from "./types";
 
 const dmg = (n: number, extra: Partial<Damage> = {}): Damage => ({
@@ -60,5 +60,47 @@ describe("reduce media", () => {
   it("ignores an unknown damage", () => {
     const s = intake([dmg(1)]);
     expect(reduce(s, { kind: "media", n: 9, media_url: "/m/x.jpg" })).toBe(s);
+  });
+});
+
+describe("reconcile", () => {
+  const walk = (dir: "CW" | "CCW", file: string) => ({
+    walk: { direction: dir, keyframes: [{ t_s: 1, view: "FRONT", path: `${file}/kf1.jpg` }] },
+    video: { file, duration_s: 10, fps: 30, width: 1920, height: 1080 },
+  }) as Pick<Intake, "walk" | "video">;
+
+  it("drops proposals a re-analysis deleted, keeps hand-added ones and adds the new rows", () => {
+    const saved = {
+      ...intake([
+        dmg(1, { id: "old1", source: "AI", group_id: "G1" }),
+        dmg(2, { id: "kept", source: "AI", status: "CONFIRMED", group_id: "G1", zone_label_es: "editada" }),
+        dmg(3, { id: "old2", source: "AI" }),
+        dmg(4, { part: "ROOF" }),
+      ]),
+      ...walk("CW", "first.mp4"),
+    };
+    const server = [
+      dmg(1, { id: "kept", source: "AI", status: "CONFIRMED" }),
+      dmg(2, { id: "new1", source: "AI", part: "HOOD" }),
+      dmg(3, { id: "new2", source: "AI", part: "TRUNK" }),
+    ];
+    const next = reconcile(saved, server, walk("CCW", "second.mp4"));
+    expect(next.damages.map((d) => [d.n, d.id ?? d.part])).toEqual([[1, "kept"], [2, "ROOF"], [3, "new1"], [4, "new2"]]);
+    expect(next.damages[0].zone_label_es).toBe("editada");
+    expect(next.damages[0].group_id).toBeNull();
+    expect(next.walk.direction).toBe("CCW");
+    expect(next.video.file).toBe("second.mp4");
+  });
+
+  it("keeps the draft as is when nothing changed on the server", () => {
+    const saved = { ...intake([dmg(1, { id: "a", status: "REJECTED" }), dmg(2)]), ...walk("CW", "v.mp4") };
+    const next = reconcile(saved, [dmg(1, { id: "a" })], walk("CW", "v.mp4"));
+    expect(next.damages).toEqual(saved.damages);
+    expect(next.walk).toEqual(saved.walk);
+  });
+
+  it("keeps the draft's walk when there is no analysis yet", () => {
+    const saved = { ...intake([]), ...walk("CW", "v.mp4") };
+    expect(reconcile(saved, []).walk.direction).toBe("CW");
   });
 });

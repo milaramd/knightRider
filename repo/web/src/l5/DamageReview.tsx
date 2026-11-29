@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { CarDiagram } from "../components/CarDiagram";
 import { SectorStrip } from "../components/SectorStrip";
 import { draft, l5api } from "./api";
-import { counts, missingEvidence, reduce, type Action } from "./review";
+import { counts, missingEvidence, reconcile, reduce, type Action } from "./review";
 import { SIDE_ES, TYPE_CHIPS, VIEW_ES, type Intake, type Keyframe } from "./types";
 import { zoneFromDiagram, zoneFromTap, zoneLabel, type TapZone } from "./zonemap";
 import { Alert, GlassSelect, Icon, toast } from "../ui/glass";
@@ -62,15 +62,12 @@ export function DamageReview() {
           // The walk-around job stores its raw analysis (keyframes, sectors, direction) as ANALYSIS;
           // its damages are replaced by the server rows, which carry the ids the PATCH needs.
           const analysed = agg.reports?.ANALYSIS as Intake | undefined;
-          // A draft saved before the analysis finished has no keyframes: take walk/video from the
-          // analysis, keep the draft's damages.
-          const base = saved && analysed && !saved.walk?.keyframes?.length
-            ? { ...saved, walk: analysed.walk, video: analysed.video }
-            : saved;
+          // A saved draft is reconciled with the server: a re-analysis (another walk-around)
+          // replaced the pending proposals and the keyframes, so stale ids and the old walk go.
           dispatch({
             kind: "reset",
-            intake: base
-              ? withNewDamages({ ...base, vehicle: { ...base.vehicle, plate: agg.plate } }, agg.damages)
+            intake: saved
+              ? reconcile({ ...saved, vehicle: { ...saved.vehicle, plate: agg.plate } }, agg.damages, analysed)
               : analysed
               ? { ...analysed, element: id, vehicle: { ...analysed.vehicle, plate: agg.plate }, damages: agg.damages }
               : {
@@ -376,12 +373,4 @@ function AddSheet({ initial, where, covered, onAdd, onCancel }: {
       <button className="btn btn--plain btn--block" onClick={onCancel} disabled={busy}>Cancelar</button>
     </div>
   );
-}
-
-/** Saved review + AI proposals that arrived after it was saved (matched by server id). */
-function withNewDamages(saved: Intake, server: Intake["damages"]): Intake {
-  const known = new Set(saved.damages.map((d) => d.id).filter(Boolean));
-  let n = saved.damages.reduce((m, d) => Math.max(m, d.n), 0);
-  const fresh = server.filter((d) => d.id && !known.has(d.id)).map((d) => ({ ...d, n: ++n }));
-  return fresh.length ? { ...saved, damages: [...saved.damages, ...fresh] } : saved;
 }
