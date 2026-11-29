@@ -4,7 +4,7 @@ import { api } from "../api/client";
 import { getReceptionist, setReceptionist } from "../receptionist";
 import { Alert, Icon, toast } from "../ui/glass";
 import { useCapture } from "../capture/CaptureProvider";
-import { plateChoices, shrinkPhoto } from "../plate";
+import { PlateReadGate, plateChoices, shrinkPhoto } from "../plate";
 import { NEW_INSPECTION, patchDraft, removeDraft, setDraftField, useDraftField } from "../drafts";
 
 /** Step 0: plate. If the plate has an open check-in, offer check-out (L5 extra) — TODO.
@@ -37,6 +37,7 @@ export function NewInspection() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    read.cancel();
     setError(null);
     setBusy(true);
     try {
@@ -122,34 +123,36 @@ function usePlateReader(setPlate: (p: string) => void) {
   const capture = useCapture();
   const [busy, setBusy] = useState(false);
   const [others, setOthers] = useState<string[]>([]);
-  const seq = useRef(0);
-  const typedSince = useRef(false);
+  const gate = useRef(new PlateReadGate()).current;
+  // Leaving the screen drops a read in flight: setPlate writes to the draft store even after
+  // unmount, and would resurrect a draft that submit just removed.
+  useEffect(() => () => gate.cancel(), [gate]);
 
   async function start() {
     const shot = await capture.systemCamera("photo").catch(() => null);
     if (!shot) return; // backed out of the camera
-    const mine = ++seq.current;
-    typedSince.current = false;
+    const mine = gate.begin();
     setBusy(true);
     setOthers([]);
     try {
       const r = await api.readPlate(await shrinkPhoto(shot.blob), shot.name || "plate.jpg");
-      if (mine !== seq.current) return;
+      const outcome = gate.outcome(mine);
+      if (outcome === "stale") return;
       const { best, others } = plateChoices(r);
       if (!best) {
         toast("No se ha podido leer la matrícula. Escríbela a mano.", { type: "warning" });
         return;
       }
-      if (typedSince.current) {
+      if (outcome === "chips") {
         setOthers([best, ...others]);
       } else {
         setPlate(best);
         setOthers(others);
       }
     } catch {
-      if (mine === seq.current) toast("No se pudo leer la matrícula. Escríbela a mano.", { type: "warning" });
+      if (gate.isCurrent(mine)) toast("No se pudo leer la matrícula. Escríbela a mano.", { type: "warning" });
     } finally {
-      if (mine === seq.current) setBusy(false);
+      if (gate.isCurrent(mine)) setBusy(false);
     }
   }
 
@@ -157,11 +160,18 @@ function usePlateReader(setPlate: (p: string) => void) {
     busy,
     others,
     start,
-    typed: () => { typedSince.current = true; },
-    /** Chip tapped: it goes in the field, what was there becomes a chip. */
+    typed: () => gate.userEdited(),
+    /** Chip tapped: it goes in the field, what was there becomes a chip. A read still
+     *  running then only adds chips, it never replaces the plate just chosen. */
     pick: (p: string, current: string) => {
+      gate.userEdited();
       setPlate(p);
       setOthers((o) => o.map((x) => (x === p ? current : x)).filter((x) => x.trim()));
+    },
+    /** Form submitted: whatever is still reading must not touch the field or the draft. */
+    cancel: () => {
+      gate.cancel();
+      setBusy(false);
     },
   };
 }

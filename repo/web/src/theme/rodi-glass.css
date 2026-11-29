@@ -215,7 +215,9 @@ dialog.sheet h3 { text-align: center; }
 .plate-eu::before { content: "★"; color: var(--yellow); font-size: 12px; margin-bottom: auto; margin-top: 6px; }
 /* "Leer matrícula": camera button inside the plate, right edge (52px, above the 44px minimum) */
 .plate-field .plate-input { padding-right: calc(var(--control-h-lg) + var(--sp-4)); }
-.plate-read { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+/* Centred without transform: the vendored `.btn:active { transform: scale(.96) }` would replace a
+   translateY(-50%) while pressed, and the button would slide out from under the finger. */
+.plate-read { position: absolute; right: 16px; top: calc(50% - var(--control-h-lg) / 2); }
 .plate-read svg { width: 22px; height: 22px; }
 /* Alternatives when the reading is unsure: chips raised to touch size */
 .plate-alts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }

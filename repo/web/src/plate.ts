@@ -44,3 +44,38 @@ export async function shrinkPhoto(blob: Blob, maxSide = 2560): Promise<Blob> {
     return blob;
   }
 }
+
+/** Decides what a plate reading may still do when it comes back, since the receptionist keeps
+ *  working while it runs. Only the latest read counts. If they typed or tapped a chip since it
+ *  started, it must not overwrite the field and only offers chips. Once the form is submitted or
+ *  the screen is left, it is dropped: a late write would land in a draft that is already gone. */
+export class PlateReadGate {
+  private seq = 0;
+  private userChose = false;
+
+  /** A new read starts; returns its ticket. */
+  begin(): number {
+    this.userChose = false;
+    return ++this.seq;
+  }
+
+  /** The receptionist typed or picked a chip: the field is theirs now. */
+  userEdited(): void {
+    this.userChose = true;
+  }
+
+  /** Submitted or left the screen: any read in flight is discarded. */
+  cancel(): void {
+    this.seq++;
+  }
+
+  isCurrent(ticket: number): boolean {
+    return ticket === this.seq;
+  }
+
+  /** What to do with the result of `ticket`: fill the field, only offer chips, or ignore it. */
+  outcome(ticket: number): "fill" | "chips" | "stale" {
+    if (!this.isCurrent(ticket)) return "stale";
+    return this.userChose ? "chips" : "fill";
+  }
+}
