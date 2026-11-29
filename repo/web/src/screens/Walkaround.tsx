@@ -63,12 +63,19 @@ export function Walkaround() {
   const cov = useCoverage(phase === "recording");
   // Coming back with the arrows: a walk-around already uploaded is kept, not asked for again.
   const [hasVideo, setHasVideo] = useState(false);
+  // A check-out records only this walk-around: once analysed it goes to the comparison with its check-in.
+  const [checkout, setCheckout] = useState(false);
+  const after = checkout ? `/i/${id}/comparar` : `/i/${id}/revision`;
   // The SSE stream replays the inspection's whole history (older videos, tyre jobs):
   // only events of the job this upload queued count.
   const jobId = useRef<number | null>(null);
   useEffect(() => {
     let live = true;
-    api.getInspection(id).then((a) => live && setHasVideo(a.media.some((m) => m.kind === "WALKAROUND")), () => {});
+    api.getInspection(id).then((a) => {
+      if (!live) return;
+      setHasVideo(a.media.some((m) => m.kind === "WALKAROUND"));
+      setCheckout(a.kind === "CHECKOUT");
+    }, () => {});
     return () => { live = false; };
   }, [id]);
   useLeaveGuard(
@@ -116,14 +123,14 @@ export function Walkaround() {
         const p = (d as { progress?: number }).progress;
         if (typeof p === "number") setJobPct(Math.round(p * (p <= 1 ? 100 : 1)));
       },
-      "intake.ready": (d) => mine(d) && nav(`/i/${id}/revision`),
+      "intake.ready": (d) => mine(d) && nav(after),
       "job.failed": (d) => {
         if (!mine(d)) return;
         setErr((d as { error?: string }).error ?? "El análisis del vídeo ha fallado.");
         setPhase("error");
       },
     });
-  }, [phase, id, nav]);
+  }, [phase, id, nav, after]);
 
   async function start() {
     if (!preview) return;
@@ -233,8 +240,8 @@ export function Walkaround() {
 
       <div className="actions-stack" style={{ marginTop: 0 }}>
         {(phase === "processing" || phase === "error" || (phase === "ready" && hasVideo)) && (
-          <Link className="btn btn--filled btn--lg btn--block" to={`/i/${id}/revision`}>
-            Ir a la revisión <Icon name="chevron" />
+          <Link className="btn btn--filled btn--lg btn--block" to={after}>
+            {checkout ? "Ver comparación con la entrada" : "Ir a la revisión"} <Icon name="chevron" />
           </Link>
         )}
         {camera && (phase === "ready" || phase === "error") && (
@@ -247,7 +254,7 @@ export function Walkaround() {
             </button>
           </div>
         )}
-        {phase === "ready" && !hasVideo && (
+        {phase === "ready" && !hasVideo && !checkout && (
           <Link className="btn btn--plain btn--block" to={`/i/${id}/revision`}>Saltar (sin vídeo)</Link>
         )}
       </div>

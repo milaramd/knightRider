@@ -500,23 +500,6 @@ func manualTread(element string, pos schema.WheelPos, inner, center, outer *floa
 	return res, nil
 }
 
-// PATCH /api/v1/inspections/{id}/damages/{did}  {status | part | side | type | description_es | merge_into}
-func (s *Server) patchDamage(w http.ResponseWriter, r *http.Request) {
-	var p store.DamagePatch
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&p); err != nil {
-		writeErr(w, 400, err)
-		return
-	}
-	id, did := r.PathValue("id"), r.PathValue("did")
-	p.Actor = "receptionist"
-	if err := s.Store.PatchDamage(r.Context(), id, did, p); err != nil {
-		s.storeErr(w, err)
-		return
-	}
-	s.emit(r.Context(), id, events.DamageUpdated, map[string]any{"id": did, "patch": p})
-	writeJSON(w, 200, map[string]any{"id": did, "ok": true})
-}
-
 func (s *Server) storeErr(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):

@@ -66,6 +66,9 @@ export interface Damage {
   evidence?: { frame_t_s: number; overview_path?: string; crop_path?: string; bbox?: number[]; media_url?: string };
   diagram?: { x: number; y: number };
   group_id: string | null;
+  /** Idempotency key of a damage added by hand on this device (sent with the POST; a retry
+   *  returns the stored row instead of a second damage). */
+  client_id?: string;
 }
 
 export interface Inspection {
@@ -78,11 +81,27 @@ export interface Inspection {
   started_at: string;
 }
 
+/** PATCH /inspections/{id}/damages/{did}: only the fields that changed. "" clears group_id/position. */
+export interface DamagePatch {
+  status?: DamageStatus;
+  part?: string;
+  side?: Side;
+  position?: string;
+  zone_label_es?: string;
+  type?: DamageType;
+  description_es?: string;
+  group_id?: string;
+  evidence?: { media_url: string };
+  diagram?: { x: number; y: number };
+}
+
 export interface InspectionAggregate extends Inspection {
   media: Array<{ id: string; kind: string; wheel_pos: WheelPos | null; sha256: string; ext: string }>;
   tyres: Partial<Record<WheelPos, TyreResult>>;
   tread: Partial<Record<WheelPos, TreadResult>>;
   damages: Damage[];
+  /** The review's single-take video of all the damage (PATCH /inspections/{id} damage_video). */
+  damage_video?: { media_url: string; name?: string } | null;
   /** Latest stored version per kind: CUSTOMER (rodi.report.v1), ANALYSIS (raw walk-around
    *  rodi.intake.v1), INTAKE (reviewed sheet frozen at finalize), ... */
   reports?: Record<string, unknown>;
@@ -187,6 +206,8 @@ export interface FinalizeResult {
 /** One row of GET /api/v1/inspections?unfinished=1 (Home "Recepciones sin terminar"). */
 export interface UnfinishedInspection {
   id: string;
+  /** CHECKOUT rows resume at the walk-around / comparison, not the wheel map. */
+  kind?: Inspection["kind"];
   plate: string;
   status: Exclude<Inspection["status"], "DONE">;
   /** Receptionist name sent at creation; null when the device had none. */
@@ -200,6 +221,7 @@ export interface UnfinishedInspection {
 /** One row of GET /api/v1/reports: latest finalized CUSTOMER report per inspection. */
 export interface ReportListItem {
   inspection_id: string;
+  kind?: Inspection["kind"];
   plate: string;
   version: number;
   created_at: string;
@@ -209,4 +231,20 @@ export interface ReportListItem {
   overall_status: TreadStatus | "";
   summary_es: string;
   created_by: string | null;
+}
+
+/** One row of GET /api/v1/vehicles/{plate}/inspections (newest first). */
+export interface VehicleInspection {
+  id: string;
+  kind: Inspection["kind"];
+  checkin_id: string | null;
+  status: Inspection["status"];
+  created_by: string | null;
+  started_at: string;
+  finished_at: string | null;
+  public_token: string;
+  has_analysis: boolean;
+  has_intake: boolean;
+  has_compare: boolean;
+  damages: { total: number; pending: number; confirmed: number; rejected: number };
 }

@@ -80,18 +80,18 @@ func TestResultsRoundTrip(t *testing.T) {
 
 	// Damages: sequential numbers, evidence and diagram round-trip, patch, AI replace.
 	pos := "upper"
-	d1, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "DOOR_FRONT", Side: schema.Left, Position: &pos,
+	d1, _, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "DOOR_FRONT", Side: schema.Left, Position: &pos,
 		Type: schema.Scratch, Confidence: 0.7, Source: "AI", TStartS: 3.5, TEndS: 4,
 		Evidence: &schema.Evidence{FrameTS: 3.6, OverviewPath: "x_frames/f.jpg", BBox: []float64{.1, .2, .3, .4}},
 		Diagram:  &schema.DiagramPoint{X: .2, Y: .5}, ZoneLabelES: "Puerta delantera izq."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	d2, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "BUMPER_FRONT", Side: schema.Center, Type: schema.Dent, Source: "AI"})
+	d2, _, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "BUMPER_FRONT", Side: schema.Center, Type: schema.Dent, Source: "AI"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	d3, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "HOOD", Side: schema.Center, Type: schema.Dent, Source: "AI", TStartS: 10, TEndS: 11})
+	d3, _, err := pg.AddDamage(ctx, in.ID, schema.Damage{Part: "HOOD", Side: schema.Center, Type: schema.Dent, Source: "AI", TStartS: 10, TEndS: 11})
 	if err != nil {
 		t.Fatal(err)
 	}

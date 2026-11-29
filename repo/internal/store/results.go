@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"time"
 
@@ -88,18 +89,38 @@ func mm1(v *float64) *float64 {
 }
 
 // AddDamage appends one damage with the next sheet number and returns its id.
-func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error) {
+// A damage whose client_id is already stored for the inspection is not inserted
+// again: the stored row's id comes back with created false (idempotent retry).
+func (s *PG) AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, bool, error) {
 	tx, err := s.lockDamages(ctx, inspectionID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer tx.Rollback(ctx)
+	if d.ClientID != "" {
+		var id string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM damages WHERE inspection_id=$1 AND client_id=$2`,
+			inspectionID, d.ClientID).Scan(&id)
+		if err == nil {
+			return id, false, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return "", false, err
+		}
+	}
 	id, err := insertDamage(ctx, tx, inspectionID, d)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	return id, tx.Commit(ctx)
+	if _, err := tx.Exec(ctx, touchReview, inspectionID); err != nil {
+		return "", false, err
+	}
+	return id, true, tx.Commit(ctx)
 }
+
+// touchReview records a change of the stored review (inspections.review_at):
+// a frozen INTAKE older than it no longer is the review.
+const touchReview = `UPDATE inspections SET review_at = clock_timestamp() WHERE id::text = $1`
 
 // lockDamages opens a transaction holding the inspection's damage-number lock.
 func (s *PG) lockDamages(ctx context.Context, inspectionID string) (pgx.Tx, error) {
@@ -154,12 +175,13 @@ func insertDamage(ctx context.Context, tx pgx.Tx, inspectionID string, d schema.
 	err := tx.QueryRow(ctx, `
 		INSERT INTO damages (inspection_id, seq, part, side, position, type, description_es, severity,
 		                     confidence, status, source, t_start_ms, t_end_ms, bbox, diag_x, diag_y,
-		                     group_id, evidence, zone_label_es, updated_by)
+		                     group_id, evidence, zone_label_es, updated_by, client_id)
 		VALUES ($1, coalesce((SELECT max(seq) FROM damages WHERE inspection_id=$1), 0) + 1,
-		        $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'system')
+		        $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
+		        CASE WHEN $10 = 'MANUAL' THEN 'receptionist' ELSE 'system' END, nullif($19, ''))
 		RETURNING id::text`,
 		inspectionID, part, side, d.Position, typ, d.DescriptionES, d.Severity, d.Confidence, status, src,
-		ms(d.TStartS), ms(d.TEndS), nullJSON(bbox), dx, dy, d.GroupID, nullJSON(ev), d.ZoneLabelES).Scan(&id)
+		ms(d.TStartS), ms(d.TEndS), nullJSON(bbox), dx, dy, d.GroupID, nullJSON(ev), d.ZoneLabelES, d.ClientID).Scan(&id)
 	return id, err
 }
 
@@ -216,6 +238,9 @@ next:
 			return nil, err
 		}
 	}
+	if _, err := tx.Exec(ctx, touchReview, inspectionID); err != nil {
+		return nil, err
+	}
 	return ids, tx.Commit(ctx)
 }
 
@@ -234,14 +259,28 @@ func (s *PG) HasNewerJob(ctx context.Context, inspectionID, kind string, jobID i
 	return ok, err
 }
 
-// PatchDamage applies a review edit. merge_into marks the damage REJECTED and
-// groups it with the target (same incident seen twice).
+// PatchDamage applies a review edit; nil fields are left as they are.
+// merge_into marks the damage REJECTED and groups it with the target (same
+// incident seen twice). group_id sets the incident group directly ("" clears
+// it), evidence.media_url attaches the receptionist's photo/video (other
+// evidence keys are kept) and position "" clears the position.
 func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error {
 	status := p.Status
-	var group *string
+	group, setGroup := p.GroupID, p.GroupID != nil
 	if p.MergeInto != nil {
 		r := schema.Rejected
-		status, group = &r, p.MergeInto
+		status, group, setGroup = &r, p.MergeInto, true
+	}
+	if group != nil && *group == "" {
+		group = nil // clear
+	}
+	var mediaURL *string
+	if p.Evidence != nil {
+		mediaURL = p.Evidence.MediaURL
+	}
+	var dx, dy *float64
+	if p.Diagram != nil {
+		dx, dy = &p.Diagram.X, &p.Diagram.Y
 	}
 	actor := p.Actor
 	if actor == "" {
@@ -254,39 +293,75 @@ func (s *PG) PatchDamage(ctx context.Context, inspectionID, damageID string, p D
 		  side           = coalesce($5, side),
 		  type           = coalesce($6, type),
 		  description_es = coalesce($7, description_es),
-		  group_id       = coalesce($8, group_id),
-		  updated_by = $9, updated_at = now()
+		  group_id       = CASE WHEN $8 THEN $9 ELSE group_id END,
+		  position       = CASE WHEN $10::text IS NULL THEN position ELSE nullif($10, '') END,
+		  zone_label_es  = coalesce($11, zone_label_es),
+		  evidence       = CASE WHEN $12::text IS NULL THEN evidence
+		                        ELSE coalesce(evidence, '{}'::jsonb) || jsonb_build_object('media_url', $12::text) END,
+		  diag_x         = coalesce($13, diag_x),
+		  diag_y         = coalesce($14, diag_y),
+		  updated_by = $15, updated_at = now()
 		WHERE inspection_id=$1 AND id::text=$2`,
-		inspectionID, damageID, strPtr(status), p.Part, strPtr(p.Side), strPtr(p.Type), p.DescriptionES, group, actor)
+		inspectionID, damageID, strPtr(status), p.Part, strPtr(p.Side), strPtr(p.Type), p.DescriptionES,
+		setGroup, group, p.Position, p.ZoneLabelES, mediaURL, dx, dy, actor)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return nil
+	_, err = s.Pool.Exec(ctx, touchReview, inspectionID)
+	return err
+}
+
+// GetDamage reads one damage back as a rodi.intake.v1 damage (ErrNotFound if
+// it is not one of the inspection's).
+func (s *PG) GetDamage(ctx context.Context, inspectionID, damageID string) (*schema.Damage, error) {
+	ds, err := s.queryDamages(ctx, `inspection_id=$1 AND id::text=$2`, inspectionID, damageID)
+	if err != nil {
+		return nil, err
+	}
+	if len(ds) == 0 {
+		return nil, ErrNotFound
+	}
+	return &ds[0], nil
 }
 
 // damagesOf reads the damages back as rodi.intake.v1 damage objects.
 func (s *PG) damagesOf(ctx context.Context, inspectionID string) ([]json.RawMessage, error) {
-	rows, err := s.Pool.Query(ctx, `
-		SELECT seq, id::text, part, side, position, zone_label_es, type, description_es, severity,
-		       confidence, status, source, t_start_ms, t_end_ms, evidence, diag_x, diag_y, group_id
-		FROM damages WHERE inspection_id=$1 ORDER BY seq`, inspectionID)
+	ds, err := s.queryDamages(ctx, `inspection_id=$1`, inspectionID)
 	if err != nil {
 		return nil, err
 	}
-	out := []json.RawMessage{}
-	for rows.Next() {
+	out := make([]json.RawMessage, 0, len(ds))
+	for _, d := range ds {
+		b, err := json.Marshal(d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, nil
+}
+
+func (s *PG) queryDamages(ctx context.Context, where string, args ...any) ([]schema.Damage, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT seq, id::text, part, side, position, zone_label_es, type, description_es, severity,
+		       confidence, status, source, t_start_ms, t_end_ms, evidence, diag_x, diag_y, group_id,
+		       coalesce(client_id, '')
+		FROM damages WHERE `+where+` ORDER BY seq`, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (schema.Damage, error) {
 		var d schema.Damage
 		var side, typ, status string
 		var t0, t1 *int
 		var ev []byte
 		var dx, dy *float64
-		if err := rows.Scan(&d.N, &d.ID, &d.Part, &side, &d.Position, &d.ZoneLabelES, &typ, &d.DescriptionES,
-			&d.Severity, &d.Confidence, &status, &d.Source, &t0, &t1, &ev, &dx, &dy, &d.GroupID); err != nil {
-			rows.Close()
-			return nil, err
+		if err := r.Scan(&d.N, &d.ID, &d.Part, &side, &d.Position, &d.ZoneLabelES, &typ, &d.DescriptionES,
+			&d.Severity, &d.Confidence, &status, &d.Source, &t0, &t1, &ev, &dx, &dy, &d.GroupID, &d.ClientID); err != nil {
+			return d, err
 		}
 		d.Side, d.Type, d.Status = schema.Side(side), schema.DamageType(typ), schema.DamageStatus(status)
 		d.Confidence = round(d.Confidence, 3) // real (float32) column
@@ -305,15 +380,28 @@ func (s *PG) damagesOf(ctx context.Context, inspectionID string) ([]json.RawMess
 		if dx != nil && dy != nil {
 			d.Diagram = &schema.DiagramPoint{X: round(*dx, 4), Y: round(*dy, 4)}
 		}
-		b, err := json.Marshal(d)
-		if err != nil {
-			rows.Close()
-			return nil, err
+		return d, nil
+	})
+}
+
+// SetDamageVideo stores (nil: removes) the inspection's single-take video of
+// all the damage.
+func (s *PG) SetDamageVideo(ctx context.Context, inspectionID string, v *schema.DamageVideo) error {
+	var b []byte
+	if v != nil {
+		var err error
+		if b, err = json.Marshal(v); err != nil {
+			return err
 		}
-		out = append(out, b)
 	}
-	rows.Close()
-	return out, rows.Err()
+	tag, err := s.Pool.Exec(ctx, `UPDATE inspections SET damage_video=$2, review_at=clock_timestamp() WHERE id::text=$1`, inspectionID, nullJSON(b))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // jobsOf lists the inspection's jobs (newest last) for the UI and debugging.

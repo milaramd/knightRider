@@ -10,10 +10,14 @@ export type Action =
   | { kind: "status"; n: number; status: DamageStatus }
   | { kind: "merge"; src: number; dst: number }
   | { kind: "unmerge"; n: number }
-  | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number }; media_url?: string }
+  /** client_id: the damage's idempotency key, made by the caller (newClientId) so the reducer stays pure. */
+  | { kind: "add"; zone: TapZone; type: DamageType; t: number; kf?: Keyframe; tap?: { x: number; y: number }; media_url?: string; client_id?: string }
   | { kind: "edit"; n: number; zone: TapZone }
   | { kind: "video"; video: Intake["damage_video"] | null }
   | { kind: "media"; n: number; media_url: string }
+  /** The server stored damage n (POST answered): keep its id for later edits. Matched by
+   *  client_id when given (numbers can change when a draft is reconciled), else by n. */
+  | { kind: "stored"; n: number; id: string; client_id?: string }
   | { kind: "reset"; intake: Intake };
 
 function nextGroup(ds: Damage[]): string {
@@ -57,6 +61,12 @@ export function reduce(s: Intake, a: Action): Intake {
       if (left.length === 1) left[0].group_id = null;
       break;
     }
+    case "stored": {
+      const d = a.client_id ? ds.find((x) => x.client_id === a.client_id) : find(a.n);
+      if (!d || d.id === a.id) return s;
+      d.id = a.id;
+      break;
+    }
     case "media": {
       // Photo attached after creation (e.g. a damage left without evidence once the video was removed).
       const d = find(a.n);
@@ -79,9 +89,11 @@ export function reduce(s: Intake, a: Action): Intake {
       const d: Damage = {
         n, part: a.zone.part, side: a.zone.side, position: a.zone.position || null,
         zone_label_es: zoneLabel(a.zone.part, a.zone.side, a.zone.position),
+        // The receptionist saw it herself: confirmed (the server's default for hand-added damages too).
         type: a.type, description_es: typeES[a.type] ?? "", confidence: 1,
-        status: "PENDING", source: "MANUAL", t_start_s: a.t, t_end_s: a.t,
+        status: "CONFIRMED", source: "MANUAL", t_start_s: a.t, t_end_s: a.t,
         diagram: anchor(a.zone.part, a.zone.side), group_id: null,
+        ...(a.client_id ? { client_id: a.client_id } : {}),
       };
       if (a.kf) {
         d.evidence = { frame_t_s: a.kf.t_s, overview_path: a.kf.path };
@@ -99,18 +111,24 @@ export function reduce(s: Intake, a: Action): Intake {
   return { ...s, damages: ds };
 }
 
-/** Device draft reconciled with the server when the review reopens. The server is the
+/** Unsynced device draft reconciled with the server when the review reopens (before it is
+ *  pushed again, see sync.ts). The server is the
  *  source of truth for every damage with an id: a re-analysis ("grabar otra vuelta")
  *  deletes the PENDING proposals, so a draft damage whose id is gone is dropped; the
- *  draft's copy of a surviving row is kept (it holds this device's edits, some never
- *  PATCHed), server rows the draft lacks are appended, and id-less damages (added by
- *  hand here) stay. Walk/video always come from the latest analysis: the review never
+ *  draft's copy of a surviving row is kept (it holds this device's edits whose PATCH
+ *  failed), server rows the draft lacks are appended, and id-less damages (added by
+ *  hand here, POST not yet stored) stay. Walk/video always come from the latest analysis: the review never
  *  edits them. Damages are renumbered 1..k and lone "same incident" groups cleared.
  *  Finalize does the same server-side (reconcileReviewed in internal/api/finalize_intake.go). */
 export function reconcile(saved: Intake, server: Damage[], analysed?: Pick<Intake, "walk" | "video">): Intake {
   const rows = new Map(server.filter((d) => d.id).map((d) => [d.id!, d]));
+  const byClient = new Map(server.filter((d) => d.id && d.client_id).map((d) => [d.client_id!, d.id!]));
   const seen = new Set<string>();
-  const kept = saved.damages.filter((d) => {
+  // An id-less damage whose client_id is stored is that row: its POST was stored but the
+  // answer never reached the draft (review left before it came, or lost on the network).
+  const withIds = saved.damages.map((d) =>
+    !d.id && d.client_id && byClient.has(d.client_id) ? { ...d, id: byClient.get(d.client_id) } : d);
+  const kept = withIds.filter((d) => {
     if (!d.id) return true;
     if (!rows.has(d.id) || seen.has(d.id)) return false;
     seen.add(d.id);

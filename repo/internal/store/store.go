@@ -67,8 +67,14 @@ type Aggregate struct {
 	TyreSource  map[schema.WheelPos]string `json:"tyre_source"`
 	TreadSource map[schema.WheelPos]string `json:"tread_source"`
 	Damages     []json.RawMessage          `json:"damages"`
+	// DamageVideo is the review's single-take video of all the damage (null if none).
+	DamageVideo *schema.DamageVideo        `json:"damage_video"`
 	Reports     map[string]json.RawMessage `json:"reports"`
 	Jobs        []map[string]any           `json:"jobs"`
+	// ReviewAt is the last change of the stored review (damages, damage video);
+	// IntakeAt when the latest INTAKE was frozen. nil: never / unknown.
+	ReviewAt *time.Time `json:"review_at,omitempty"`
+	IntakeAt *time.Time `json:"intake_at,omitempty"`
 }
 
 // ReportSummary is one row of GET /api/v1/reports (TS: ReportSummary).
@@ -76,6 +82,7 @@ type Aggregate struct {
 // JSON (empty when absent); CreatedBy is the inspection's creator, if known.
 type ReportSummary struct {
 	InspectionID  string    `json:"inspection_id"`
+	Kind          string    `json:"kind"` // CHECKIN | CHECKOUT
 	Plate         string    `json:"plate"`
 	Version       int       `json:"version"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -89,6 +96,7 @@ type ReportSummary struct {
 // (TS: UnfinishedInspection): not DONE, no finalized CUSTOMER report, not dismissed.
 type UnfinishedInspection struct {
 	ID            string    `json:"id"`
+	Kind          string    `json:"kind"` // CHECKIN | CHECKOUT
 	Plate         string    `json:"plate"`
 	Status        string    `json:"status"`
 	CreatedBy     *string   `json:"created_by"`
@@ -97,17 +105,56 @@ type UnfinishedInspection struct {
 	HasWalkaround bool      `json:"has_walkaround"`
 }
 
+// VehicleInspection is one row of GET /api/v1/vehicles/{plate}/inspections
+// (TS: VehicleInspection): what exists for a check-out lookup.
+type VehicleInspection struct {
+	ID          string       `json:"id"`
+	Kind        string       `json:"kind"` // CHECKIN | CHECKOUT
+	CheckinID   *string      `json:"checkin_id"`
+	Status      string       `json:"status"`
+	CreatedBy   *string      `json:"created_by"`
+	StartedAt   time.Time    `json:"started_at"`
+	FinishedAt  *time.Time   `json:"finished_at"`
+	PublicToken string       `json:"public_token"`
+	HasAnalysis bool         `json:"has_analysis"` // walk-around analysed (report ANALYSIS)
+	HasIntake   bool         `json:"has_intake"`   // reviewed intake sheet frozen (report INTAKE)
+	HasCompare  bool         `json:"has_compare"`  // check-out compared with its check-in (report COMPARE)
+	Damages     DamageCounts `json:"damages"`
+}
+
+// DamageCounts by review status.
+type DamageCounts struct {
+	Total     int `json:"total"`
+	Pending   int `json:"pending"`
+	Confirmed int `json:"confirmed"`
+	Rejected  int `json:"rejected"`
+}
+
+// ErrInvalid: the request breaks a rule of the data (API answers 422).
+var ErrInvalid = errors.New("invalid")
+
 // ErrNotFound: no such row (or nothing left to change).
 var ErrNotFound = errors.New("not found")
 
+// DamagePatch is PATCH /inspections/{id}/damages/{did}: nil = unchanged.
 type DamagePatch struct {
-	Status        *schema.DamageStatus `json:"status"`
-	Part          *string              `json:"part"`
-	Side          *schema.Side         `json:"side"`
-	Type          *schema.DamageType   `json:"type"`
-	DescriptionES *string              `json:"description_es"`
-	MergeInto     *string              `json:"merge_into"`
+	Status        *schema.DamageStatus `json:"status,omitempty"`
+	Part          *string              `json:"part,omitempty"`
+	Side          *schema.Side         `json:"side,omitempty"`
+	Position      *string              `json:"position,omitempty"` // "" clears
+	ZoneLabelES   *string              `json:"zone_label_es,omitempty"`
+	Type          *schema.DamageType   `json:"type,omitempty"`
+	DescriptionES *string              `json:"description_es,omitempty"`
+	GroupID       *string              `json:"group_id,omitempty"` // same incident; "" clears
+	MergeInto     *string              `json:"merge_into,omitempty"`
+	Evidence      *EvidencePatch       `json:"evidence,omitempty"`
+	Diagram       *schema.DiagramPoint `json:"diagram,omitempty"`
 	Actor         string               `json:"-"`
+}
+
+// EvidencePatch: the receptionist's photo/video of the damage (DAMAGE media URL).
+type EvidencePatch struct {
+	MediaURL *string `json:"media_url,omitempty"`
 }
 
 // Store is what the API and job handlers depend on.
@@ -123,7 +170,9 @@ type Store interface {
 	// manual entry or a better AUTO result was kept).
 	UpsertTyre(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TyreResult, source string) (bool, error)
 	UpsertTread(ctx context.Context, inspectionID string, pos schema.WheelPos, r *schema.TreadResult, source string) (bool, error)
-	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (string, error)
+	// AddDamage stores one damage; with a client_id already stored for the
+	// inspection it returns that row's id and created=false instead (idempotent POST).
+	AddDamage(ctx context.Context, inspectionID string, d schema.Damage) (id string, created bool, err error)
 	// SaveReport stores a new version of a rendered report (kind CUSTOMER|INTAKE|COMPARE|ANALYSIS;
 	// ANALYSIS is the raw walk-around result, INTAKE only the reviewed/finalized sheet)
 	// and returns its version number. Old versions are kept (audit).
@@ -134,10 +183,16 @@ type Store interface {
 	// ListUnfinished returns inspections still in progress (newest first, at most
 	// limit rows) for the Home "Recepciones sin terminar" section.
 	ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspection, error)
+	// ListVehicleInspections returns a vehicle's inspections (plate normalized), newest first.
+	ListVehicleInspections(ctx context.Context, plate string) ([]VehicleInspection, error)
 	// DismissInspection soft-hides an inspection from ListUnfinished (sets
 	// dismissed_at; data is kept). ErrNotFound if unknown or already dismissed.
 	DismissInspection(ctx context.Context, id string) error
 	PatchDamage(ctx context.Context, inspectionID, damageID string, p DamagePatch) error
+	// GetDamage reads one stored damage back (ErrNotFound if not the inspection's).
+	GetDamage(ctx context.Context, inspectionID, damageID string) (*schema.Damage, error)
+	// SetDamageVideo stores (nil removes) the review's single-take video of all the damage.
+	SetDamageVideo(ctx context.Context, inspectionID string, v *schema.DamageVideo) error
 	// ReplaceAIDamages swaps PENDING AI proposals for a new walk-around analysis
 	// (one transaction, reviewed damages kept and not duplicated); ids align with ds, "" = skipped.
 	ReplaceAIDamages(ctx context.Context, inspectionID string, ds []schema.Damage) ([]string, error)
@@ -198,19 +253,40 @@ func newToken() string {
 }
 
 func (s *PG) CreateInspection(ctx context.Context, in NewInspection) (*Inspection, error) {
-	plate := NormalizePlate(in.Plate)
-	if plate == "" {
-		return nil, fmt.Errorf("plate required")
-	}
 	kind := in.Kind
 	if kind == "" {
 		kind = "CHECKIN"
+	}
+	if kind == "CHECKOUT" && in.CheckinID == nil {
+		return nil, fmt.Errorf("%w: a check-out needs checkin_id", ErrInvalid)
 	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+	if in.CheckinID != nil {
+		// The check-in must exist and be one; the check-out is of the same car unless a plate is given.
+		var ciKind, ciPlate string
+		err := tx.QueryRow(ctx, `SELECT i.kind, v.plate FROM inspections i JOIN vehicles v ON v.id = i.vehicle_id
+			WHERE i.id::text = $1`, *in.CheckinID).Scan(&ciKind, &ciPlate)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: check-in %s not found", ErrInvalid, *in.CheckinID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if ciKind != "CHECKIN" || kind != "CHECKOUT" {
+			return nil, fmt.Errorf("%w: checkin_id must point a CHECKOUT at a CHECKIN", ErrInvalid)
+		}
+		if NormalizePlate(in.Plate) == "" {
+			in.Plate = ciPlate
+		}
+	}
+	plate := NormalizePlate(in.Plate)
+	if plate == "" {
+		return nil, fmt.Errorf("plate required")
+	}
 	var vid string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO vehicles (plate) VALUES ($1)
@@ -324,7 +400,7 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 		rows.Close()
 	}
 	// Latest version of each report kind (L4 CUSTOMER, L5 ANALYSIS/INTAKE/COMPARE).
-	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data FROM reports
+	rows, err = s.Pool.Query(ctx, `SELECT DISTINCT ON (kind) kind, data, created_at FROM reports
 		WHERE inspection_id = $1 ORDER BY kind, version DESC`, id)
 	if err != nil {
 		return nil, err
@@ -332,13 +408,27 @@ func (s *PG) GetAggregate(ctx context.Context, id string) (*Aggregate, error) {
 	for rows.Next() {
 		var kind string
 		var data json.RawMessage
-		if err := rows.Scan(&kind, &data); err != nil {
+		var at time.Time
+		if err := rows.Scan(&kind, &data, &at); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		agg.Reports[kind] = data
+		if kind == "INTAKE" {
+			agg.IntakeAt = &at
+		}
 	}
 	rows.Close()
+	var dv []byte
+	if err := s.Pool.QueryRow(ctx, `SELECT damage_video, review_at FROM inspections WHERE id = $1`, id).Scan(&dv, &agg.ReviewAt); err != nil {
+		return nil, err
+	}
+	if len(dv) > 0 {
+		var v schema.DamageVideo
+		if json.Unmarshal(dv, &v) == nil && v.MediaURL != "" {
+			agg.DamageVideo = &v
+		}
+	}
 	if agg.Damages, err = s.damagesOf(ctx, id); err != nil {
 		return nil, err
 	}
@@ -392,8 +482,9 @@ func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any
 		RETURNING version`, inspectionID, kind, b).Scan(&v); err != nil {
 		return 0, err
 	}
-	// Freezing the customer report is what ends an inspection.
-	if kind == "CUSTOMER" {
+	// Freezing the customer report is what ends an inspection; for a check-out,
+	// storing its comparison with the check-in does too.
+	if kind == "CUSTOMER" || kind == "COMPARE" {
 		if _, err := tx.Exec(ctx, `
 			UPDATE inspections SET status = 'DONE', finished_at = coalesce(finished_at, now())
 			WHERE id = $1`, inspectionID); err != nil {
@@ -406,7 +497,7 @@ func (s *PG) SaveReport(ctx context.Context, inspectionID, kind string, data any
 func (s *PG) ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspection, error) {
 	// The NOT EXISTS also covers inspections finalized before SaveReport set DONE.
 	rows, err := s.Pool.Query(ctx, `
-		SELECT i.id::text, v.plate, i.status, nullif(i.created_by, ''), i.started_at,
+		SELECT i.id::text, i.kind, v.plate, i.status, nullif(i.created_by, ''), i.started_at,
 		       (SELECT count(*) FROM media m WHERE m.inspection_id = i.id AND m.parent_media_id IS NULL),
 		       EXISTS (SELECT 1 FROM media m WHERE m.inspection_id = i.id AND m.kind = 'WALKAROUND')
 		FROM inspections i
@@ -420,7 +511,34 @@ func (s *PG) ListUnfinished(ctx context.Context, limit int) ([]UnfinishedInspect
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (UnfinishedInspection, error) {
 		var x UnfinishedInspection
-		err := r.Scan(&x.ID, &x.Plate, &x.Status, &x.CreatedBy, &x.StartedAt, &x.MediaCount, &x.HasWalkaround)
+		err := r.Scan(&x.ID, &x.Kind, &x.Plate, &x.Status, &x.CreatedBy, &x.StartedAt, &x.MediaCount, &x.HasWalkaround)
+		return x, err
+	})
+}
+
+func (s *PG) ListVehicleInspections(ctx context.Context, plate string) ([]VehicleInspection, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT i.id::text, i.kind, i.checkin_id::text, i.status, nullif(i.created_by, ''), i.started_at,
+		       i.finished_at, i.public_token,
+		       EXISTS (SELECT 1 FROM reports r WHERE r.inspection_id = i.id AND r.kind = 'ANALYSIS'),
+		       EXISTS (SELECT 1 FROM reports r WHERE r.inspection_id = i.id AND r.kind = 'INTAKE'),
+		       EXISTS (SELECT 1 FROM reports r WHERE r.inspection_id = i.id AND r.kind = 'COMPARE'),
+		       count(d.id), count(d.id) FILTER (WHERE d.status = 'PENDING'),
+		       count(d.id) FILTER (WHERE d.status = 'CONFIRMED'), count(d.id) FILTER (WHERE d.status = 'REJECTED')
+		FROM inspections i
+		JOIN vehicles v ON v.id = i.vehicle_id
+		LEFT JOIN damages d ON d.inspection_id = i.id
+		WHERE v.plate = $1
+		GROUP BY i.id
+		ORDER BY i.started_at DESC`, NormalizePlate(plate))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (VehicleInspection, error) {
+		var x VehicleInspection
+		err := r.Scan(&x.ID, &x.Kind, &x.CheckinID, &x.Status, &x.CreatedBy, &x.StartedAt, &x.FinishedAt,
+			&x.PublicToken, &x.HasAnalysis, &x.HasIntake, &x.HasCompare,
+			&x.Damages.Total, &x.Damages.Pending, &x.Damages.Confirmed, &x.Damages.Rejected)
 		return x, err
 	})
 }
@@ -440,7 +558,7 @@ func (s *PG) DismissInspection(ctx context.Context, id string) error {
 
 func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT r.inspection_id::text, v.plate, r.version, r.created_at, i.public_token,
+		SELECT r.inspection_id::text, i.kind, v.plate, r.version, r.created_at, i.public_token,
 		       coalesce(r.data->>'overall_status', ''), coalesce(r.data->>'summary_es', ''),
 		       nullif(i.created_by, '')
 		FROM (SELECT DISTINCT ON (inspection_id) inspection_id, version, created_at, data
@@ -455,7 +573,7 @@ func (s *PG) ListReports(ctx context.Context, limit int) ([]ReportSummary, error
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (ReportSummary, error) {
 		var x ReportSummary
-		err := r.Scan(&x.InspectionID, &x.Plate, &x.Version, &x.CreatedAt, &x.PublicToken,
+		err := r.Scan(&x.InspectionID, &x.Kind, &x.Plate, &x.Version, &x.CreatedAt, &x.PublicToken,
 			&x.OverallStatus, &x.SummaryES, &x.CreatedBy)
 		return x, err
 	})

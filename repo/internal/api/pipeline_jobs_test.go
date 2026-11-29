@@ -390,3 +390,35 @@ func TestIntakeForFinalizeReconcilesReviewed(t *testing.T) {
 		t.Errorf("walk/video not from the latest analysis: %+v %+v", fresh.Walk, fresh.Video)
 	}
 }
+
+// A hand-added damage whose POST was stored but whose answer never reached the
+// draft (review left, response lost) is still id-less in the draft: its
+// client_id makes it the stored row, not a second damage.
+func TestIntakeForFinalizeMatchesClientID(t *testing.T) {
+	fs := newFake()
+	for _, d := range []schema.Damage{
+		{ID: "d1", Part: "DOOR_FRONT", Status: schema.Confirmed, Source: "MANUAL", ClientID: "k1"},
+		{ID: "d2", Part: "HOOD", Status: schema.Rejected, Source: "MANUAL", ClientID: "k3"}} {
+		raw, _ := json.Marshal(d)
+		fs.agg.Damages = append(fs.agg.Damages, raw)
+	}
+	rev := schema.NewIntake(fs.agg.ID, "walk.mp4")
+	rev.Damages = []schema.Damage{
+		{Part: "DOOR_FRONT", Status: schema.Confirmed, Source: "MANUAL", ClientID: "k1", DescriptionES: "draft"},
+		{Part: "ROOF", Status: schema.Confirmed, Source: "MANUAL", ClientID: "k2"}, // never stored: stays
+	}
+	fresh, _, err := intakeForFinalize(fs.agg, rev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range fresh.Damages {
+		got = append(got, d.ID+":"+d.Part)
+	}
+	if want := "d1:DOOR_FRONT :ROOF"; strings.Join(got, " ") != want {
+		t.Errorf("damages %v, want %s (one DOOR_FRONT)", got, want)
+	}
+	if fresh.Damages[0].DescriptionES != "draft" {
+		t.Errorf("the draft's copy of the matched row must win: %+v", fresh.Damages[0])
+	}
+}

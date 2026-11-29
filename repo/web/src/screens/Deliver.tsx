@@ -8,6 +8,8 @@ import { Alert, Icon, toast, useLens } from "../ui/glass";
 import "../report/report.css";
 import { finishDraft, getDraft, patchDraft, type FrozenReport } from "../drafts";
 import { draft as reviewDraft } from "../l5/api";
+import { draftToSend } from "../l5/sync";
+import { deliverFingerprint } from "../fingerprint";
 
 /**
  * Step 6: freeze the customer report and hand it over.
@@ -15,8 +17,9 @@ import { draft as reviewDraft } from "../l5/api";
  * /i/demo-<name>/entregar works without a DB when the API runs with RODI_DEMO_DIR.
  * Finalize runs once per inspection on this device (each call creates a new report version);
  * reloads re-read the frozen report by its public token. "Regenerar" forces a new version.
- * The damage review kept on this device (l5 draft) is sent along, so the frozen intake sheet is the
- * reviewed one, not the raw server rows.
+ * The damage review is stored on the server as it is edited, so finalize builds the intake sheet from
+ * the DB. Only when this device holds review changes the server lacks (a call failed) is its draft
+ * sent along, so the frozen sheet is still the reviewed one.
  * TODO(L5): intake sheet PDF link next to the customer report.
  */
 type Frozen = FrozenReport;
@@ -24,15 +27,11 @@ const load = (id: string): Frozen | null => {
   const r = getDraft(id)?.report;
   return r && typeof r.token === "string" ? r : null;
 };
-/** What the customer report is built from. If the receptionist went back with the flow arrows
- *  and changed any of it (plate, photos, manual values), the frozen report is regenerated. */
-const fingerprint = (a: InspectionAggregate) =>
-  JSON.stringify([
-    a.plate,
-    a.media.map((m) => m.id).sort(),
-    Object.entries(a.tyres).sort().map(([p, t]) => [p, t?.normalized, t?.dot_week, t?.dot_year, t?.source]),
-    Object.entries(a.tread).sort().map(([p, t]) => [p, t?.inner_mm, t?.center_mm, t?.outer_mm, t?.method]),
-  ]);
+/** What the customer report and the intake sheet are built from (plate, photos, manual values,
+ *  the damage review). If the receptionist went back with the flow arrows and changed any of it,
+ *  both are frozen again. */
+const fingerprint = (id: string) => (a: InspectionAggregate) =>
+  deliverFingerprint(a, draftToSend(id, reviewDraft.load(id)));
 const save = (id: string, f: Frozen) => {
   patchDraft(id, { report: f });
 };
@@ -50,8 +49,8 @@ export function Deliver() {
   const finalize = useCallback((fp?: string) => {
     setError(null);
     setBusy(true);
-    const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint, () => undefined);
-    Promise.all([api.finalize(id, reviewDraft.load(id) ?? undefined), fpNow])
+    const fpNow = fp !== undefined ? Promise.resolve(fp) : api.getInspection(id).then(fingerprint(id), () => undefined);
+    Promise.all([api.finalize(id, draftToSend(id, reviewDraft.load(id)) ?? undefined), fpNow])
       .then(([f, fp]) => {
         setReport(f.report);
         setUrl(f.public_url);
@@ -69,7 +68,7 @@ export function Deliver() {
     const demo = id.startsWith("demo-");
     const frozen = demo ? { token: id, url: `${window.location.origin}/r/${id}`, version: null } : load(id);
     if (!frozen) return finalize();
-    const current: Promise<string | undefined> = demo ? Promise.resolve(undefined) : api.getInspection(id).then(fingerprint, () => undefined);
+    const current: Promise<string | undefined> = demo ? Promise.resolve(undefined) : api.getInspection(id).then(fingerprint(id), () => undefined);
     current
       .then((fp) => {
         // Data changed since the report was frozen: new version. Old entries (no fp) are kept.

@@ -24,15 +24,23 @@ import (
 //
 // and freezes, next to the CUSTOMER report, an INTAKE version. Source of the
 // intake, first match wins:
-//  1. the reviewed intake in the body, reconciled with the DB: a damage whose
-//     id is no longer stored (a re-analysis replaced the PENDING proposals) is
-//     dropped, stored proposals the draft lacks are added (minus REJECTED),
-//     id-less damages (added by hand on the device) stay, and walk/video come
-//     from the latest raw analysis (report kind ANALYSIS) when there is one;
-//  2. damages stored in the DB (agg.Damages minus REJECTED), with walk/video
-//     from the raw walk-around analysis (report kind ANALYSIS);
-//  3. otherwise none: the latest stored INTAKE (if any) is returned unchanged
-//     and nothing new is saved. We never invent an empty "sin daños" sheet.
+//  1. the reviewed intake in the body (sent only when the device holds review
+//     edits it could not store), reconciled with the DB: a damage whose id is
+//     no longer stored (a re-analysis replaced the PENDING proposals) is
+//     dropped, stored damages the draft lacks are added (minus REJECTED),
+//     an id-less damage whose client_id is stored is that row (the POST was
+//     stored but its answer never reached the draft), other id-less damages
+//     (added by hand on the device, POST not yet stored) stay, and walk/video come from the latest raw analysis (report kind ANALYSIS)
+//     when there is one;
+//  2. the review stored in the DB: the damage rows (AI proposals as reviewed
+//     plus the receptionist's hand-added ones, minus REJECTED) and the
+//     single-take damage video, with walk/video from the raw walk-around
+//     analysis (report kind ANALYSIS). Used when the device holds no unsynced
+//     review, which is the normal case now that every edit is stored
+//     (damages.go). An analysis that found nothing gives a "sin daños" sheet;
+//  3. otherwise (no damage, no damage video, no analysis) none: the latest
+//     stored INTAKE (if any) is returned unchanged and nothing new is saved.
+//     Without an analysis we never invent an empty "sin daños" sheet.
 //
 // The raw analysis is never served as the sheet: the routes below read INTAKE
 // only, which exists once finalize froze a reviewed intake.
@@ -104,7 +112,7 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 		if fresh, err = reconcileReviewed(agg, reviewed); err != nil {
 			return nil, stored, err
 		}
-	case len(agg.Damages) > 0:
+	case len(agg.Damages) > 0 || agg.DamageVideo != nil || agg.Reports["ANALYSIS"] != nil:
 		fresh = schema.NewIntake(agg.ID, "")
 		var analysis schema.Intake
 		if b, ok := agg.Reports["ANALYSIS"]; ok && json.Unmarshal(b, &analysis) == nil {
@@ -113,6 +121,7 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 			cp := *stored
 			fresh = &cp
 		}
+		fresh.DamageVideo = agg.DamageVideo
 		fresh.Damages = make([]schema.Damage, 0, len(agg.Damages))
 		for _, raw := range agg.Damages {
 			var d schema.Damage
@@ -141,11 +150,12 @@ func intakeForFinalize(agg *store.Aggregate, reviewed *schema.Intake) (fresh, st
 // reconcileReviewed makes the DB the source of truth for every damage that
 // has a server id: a device draft saved before a re-analysis still carries the
 // deleted proposals (dead ids) and the previous video's walk, and must not
-// freeze them on the sheet. The draft's copy of a surviving row wins: it holds
-// the receptionist's edits, some of which are never PATCHed (zone, photo).
+// freeze them on the sheet. The draft's copy of a surviving row wins: the draft
+// is only sent when some of its edits failed to reach the server.
 func reconcileReviewed(agg *store.Aggregate, reviewed *schema.Intake) (*schema.Intake, error) {
 	out := *reviewed
 	rows := make(map[string]schema.Damage, len(agg.Damages))
+	byClient := map[string]string{} // client_id → stored id
 	order := make([]string, 0, len(agg.Damages))
 	for _, raw := range agg.Damages {
 		var d schema.Damage
@@ -155,11 +165,19 @@ func reconcileReviewed(agg *store.Aggregate, reviewed *schema.Intake) (*schema.I
 		if d.ID != "" {
 			rows[d.ID] = d
 			order = append(order, d.ID)
+			if d.ClientID != "" {
+				byClient[d.ClientID] = d.ID
+			}
 		}
 	}
 	seen := map[string]bool{}
 	out.Damages = make([]schema.Damage, 0, len(reviewed.Damages)+len(order))
 	for _, d := range reviewed.Damages {
+		if d.ID == "" && d.ClientID != "" {
+			// Added by hand on the device and stored, but the POST's answer never
+			// reached the draft: it is that row, not a new damage.
+			d.ID = byClient[d.ClientID]
+		}
 		if d.ID != "" {
 			if _, ok := rows[d.ID]; !ok || seen[d.ID] {
 				continue // deleted by a re-analysis (or listed twice): stale

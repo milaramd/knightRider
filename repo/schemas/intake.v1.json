@@ -40,7 +40,8 @@
           "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
           "description": "Top-view coordinates (schemas/zones.json diagram convention)."
         },
-        "group_id": {"type": ["string", "null"], "description": "Same incident (e.g. elisenda items 1–4)."}
+        "group_id": {"type": ["string", "null"], "description": "Same incident (e.g. elisenda items 1–4)."},
+        "client_id": {"type": "string", "maxLength": 64, "description": "Idempotency key of a damage added by hand on the device (sent with the POST)."}
       }
     }
   },
