@@ -95,10 +95,11 @@
 
 /* Sticky action bar at the bottom of the review */
 .footer-acts { position: sticky; bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); z-index: 40;
-  display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl); }
+  display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-2xl);
+  transition: bottom var(--dur-base) var(--ease-out); }
 .footer-acts .btn { flex: 1 1 auto; }
-/* /l5/* routes are top-level, so the fixed tab bar (≈70px, 12px off the bottom) is on screen: sit above it */
-.app:has(> .app-tabbar) .footer-acts { bottom: calc(12px + 70px + var(--sp-3) + env(safe-area-inset-bottom)); }
+/* While the fixed tab bar (≈70px, 12px off the bottom) is on screen, sit above it; drop down when it slides away */
+.app:has(> .app-tabbar:not(.is-hidden)) .footer-acts { bottom: calc(12px + 70px + var(--sp-3) + env(safe-area-inset-bottom)); }
 
 /* Processed videos index */
 .l5-videos .list-item .badge { flex: none; }
