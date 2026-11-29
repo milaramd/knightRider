@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  currentPass, gaugeRequired, median, mm, nextZone, parseGauge, photoExt, sizeForTyre, slug, summaryGate, zonesDone, type L3Tyre,
+  boundTo, currentPass, gaugeRequired, median, mm, nextZone, parseGauge, photoExt, sizeForTyre, slug, summaryGate, targetKey, zonesDone,
+  type Bound, type L3Target, type L3Tyre,
 } from "./logic";
 
 const tyre: L3Tyre = {
@@ -77,5 +78,42 @@ describe("calibration bench logic", () => {
     expect(sizeForTyre(t01)).toBe("205/55 R16");
     expect(sizeForTyre(t02)).toBe("");
     expect(sizeForTyre(undefined)).toBe(""); // a new tyre, or an id still being typed
+  });
+});
+
+describe("gauge reading bound to its groove", () => {
+  const base: L3Target = { tyre: "t03", method: "stick", operator: "Anna Pérez", pass: 1, zone: "CENTER", retake: false };
+  const typedFor = (t: L3Target, value: string): Bound<string> => ({ key: targetKey(t), value });
+
+  it("is used for the groove it was typed for", () => {
+    const b = typedFor(base, "5,1");
+    expect(boundTo(b, targetKey(base))).toBe("5,1");
+    expect(boundTo(b, targetKey({ ...base, operator: " anna pérez " }))).toBe("5,1"); // same operator folder
+    expect(boundTo(null, targetKey(base))).toBeNull();
+  });
+
+  it("is dropped by a retake tap on another groove (review scenario A)", () => {
+    // CENTER reading typed, then INNER tapped to retake it: INNER must not get 5,1.
+    const b = typedFor(base, "5,1");
+    expect(boundTo(b, targetKey({ ...base, zone: "INNER", retake: true }))).toBeNull();
+  });
+
+  it("is dropped by a method switch that brings back INNER (review scenario B)", () => {
+    const b = typedFor(base, "5,1");
+    expect(boundTo(b, targetKey({ ...base, method: "coin", zone: "INNER" }))).toBeNull();
+    expect(boundTo(b, targetKey({ ...base, method: "coin" }))).toBeNull(); // even the same groove
+  });
+
+  it("is dropped by any other change of target", () => {
+    const b = typedFor(base, "5,1");
+    const others: L3Target[] = [
+      { ...base, tyre: "t04" },
+      { ...base, operator: "Marcel" },
+      { ...base, pass: 2 },
+      { ...base, zone: "OUTER" }, // another phone shot CENTER meanwhile
+      { ...base, retake: true }, // same groove, now a retake (a reading there corrects the label)
+      { ...base, zone: null }, // pass complete
+    ];
+    for (const t of others) expect(boundTo(b, targetKey(t))).toBeNull();
   });
 });

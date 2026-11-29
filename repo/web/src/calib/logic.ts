@@ -110,6 +110,25 @@ export function gaugeRequired(tyre: L3Tyre | undefined, zone: Zone): boolean {
   return !(tyre?.gauge[zone]?.length);
 }
 
+/** What a typed gauge reading (or a photo waiting for one) is for: one groove of one pass of one
+ *  tyre, method and operator, as a first shot or a retake. */
+export interface L3Target { tyre: string; method: Method; operator: string; pass: number; zone: Zone | null; retake: boolean }
+
+/** Key of a target; operator compared by its folder name, like the server. */
+export function targetKey(t: L3Target): string {
+  return [t.tyre, t.method, slug(t.operator), t.pass, t.zone ?? "-", t.retake ? "retake" : "first"].join("|");
+}
+
+/** A value bound to the target it was entered for. */
+export interface Bound<T> { key: string; value: T }
+
+/** The bound value only while its target is still the current one: a reading typed for CENTER
+ *  must never be saved against INNER after a retake tap, a method/operator/pass/tyre switch or a
+ *  progress update from another phone. Any change of target drops it, whatever the code path. */
+export function boundTo<T>(b: Bound<T> | null, key: string): T | null {
+  return b != null && b.key === key ? b.value : null;
+}
+
 export function median(v: number[]): number | null {
   if (!v.length) return null;
   const s = [...v].sort((a, b) => a - b);

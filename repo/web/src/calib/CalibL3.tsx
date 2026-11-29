@@ -10,9 +10,9 @@ import { Alert, Icon, Segmented, toast } from "../ui/glass";
 import { useHideTabBar } from "../ui/scrollHide";
 import { CalibError, calibApi } from "./api";
 import {
-  currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, photoExt, sessionsOf, setOperator, sizeForTyre, slug,
-  zonesDone,
-  type CalibSummary,
+  boundTo, currentPass, gaugeRequired, getOperator, median, mm, nextZone, parseGauge, photoExt, sessionsOf, setOperator, sizeForTyre,
+  slug, targetKey, zonesDone,
+  type Bound, type CalibSummary,
 } from "./logic";
 import { usePreview } from "./usePreview";
 
@@ -33,8 +33,10 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   const [method, setMethod] = useState<Method>(order[0]);
   const [pass, setPass] = useState(1);
   const [retake, setRetake] = useState<Zone | null>(null);
-  const [gauge, setGauge] = useState("");
-  const [pending, setPending] = useState<{ file: CapturedFile; url: string } | null>(null);
+  // The typed reading and a photo waiting for it are bound to the groove they were meant for
+  // (`target` below): they only count while that is still the target.
+  const [typed, setTyped] = useState<Bound<string> | null>(null);
+  const [pendingB, setPendingB] = useState<Bound<{ file: CapturedFile; url: string }> | null>(null);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -52,7 +54,22 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   const zone = retake ?? nextZone(done);
   const complete = zone == null;
   const required = zone ? gaugeRequired(tyreObj, zone) : false;
+  const target = targetKey({ tyre, method, operator, pass, zone, retake: retake != null });
+  const gauge = boundTo(typed, target) ?? "";
+  const pending = boundTo(pendingB, target);
   const g = parseGauge(gauge);
+  const setGauge = (value: string) => setTyped({ key: target, value });
+
+  // Any change of target other than a save (retake tap, method, operator, pass, tyre, another
+  // phone's progress) drops what was typed or shot for the old one; boundTo already hides it.
+  useEffect(() => {
+    setTyped((t) => (t && t.key !== target ? null : t));
+    setPendingB((p) => {
+      if (!p || p.key === target) return p;
+      URL.revokeObjectURL(p.value.url);
+      return null;
+    });
+  }, [target]);
 
   // Another tyre / method / operator: resume its last pass. A photo still waiting for its
   // reading was shot for the old selection: drop it, never save it under the new one.
@@ -62,10 +79,9 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
     setRetake(null);
     clearPending();
   }, [selKey, !!summary]); // only when the selection changes, not on every upload
-  // Another tyre: its own size (or none) and no reading typed for the old one.
+  // Another tyre: its own size (or none).
   useEffect(() => {
     setSize(sizeForTyre(tyreObj));
-    setGauge("");
   }, [tyre]);
   // A tyre getting its first photo (maybe on another phone) brings the size saved with it.
   useEffect(() => {
@@ -88,14 +104,20 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   const levelOK = elev != null && elev >= guide.elev[0] && elev <= guide.elev[1];
 
   function clearPending() {
-    setPending((p) => {
-      if (p) URL.revokeObjectURL(p.url);
+    setPendingB((p) => {
+      if (p) URL.revokeObjectURL(p.value.url);
       return null;
     });
   }
 
+  /** Drop the reading typed for `key` (one meanwhile typed for another target is left alone). */
+  function clearGauge(key: string) {
+    setTyped((t) => (t && t.key === key ? null : t));
+  }
+
   async function save(file: CapturedFile, reading: number | null) {
     if (!zone) return;
+    const key = target;
     setBusy(true);
     setErr(null);
     file.name = `p${pass}_${zone.toLowerCase()}.${photoExt(file)}`;
@@ -105,7 +127,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
       setOperator(operator);
       onSummary(res.summary);
       clearPending();
-      setGauge("");
+      clearGauge(key);
       setRetake(null);
       const t = res.summary.l3.tyres.find((x) => x.id === tyre);
       const now = zonesDone(t, method, operator, pass);
@@ -122,7 +144,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
         // That groove already has a photo (another phone under the same name, or a lost
         // answer): drop this one and reload the progress so the pass shows it as done.
         clearPending();
-        setGauge("");
+        clearGauge(key);
         calibApi.summary().then(onSummary, () => {});
       }
     } finally {
@@ -135,9 +157,9 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
     if (g != null) return save(file, g);
     if (!required && gauge.trim() === "") return save(file, null);
     const url = URL.createObjectURL(file.blob);
-    setPending((p) => {
-      if (p) URL.revokeObjectURL(p.url);
-      return { file, url };
+    setPendingB((p) => {
+      if (p) URL.revokeObjectURL(p.value.url);
+      return { key: target, value: { file, url } };
     });
     gaugeInput.current?.focus();
   }
@@ -166,7 +188,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
   function newPass(p: number) {
     setPass(p);
     setRetake(null);
-    setGauge("");
+    setTyped(null);
     clearPending();
   }
 
@@ -323,7 +345,7 @@ export function CalibL3({ summary, onSummary }: { summary: CalibSummary | null; 
             }}
           >
             <label className="label" htmlFor="cl3-gauge">
-              Profundímetro · surco {LABEL[zone]} (mm){required && <span className="req">*</span>}
+              Lectura para surco {LABEL[zone]}{retake ? " (repetición)" : ""} · mm{required && <span className="req">*</span>}
             </label>
             <div className="sidewall-manual">
               <input
