@@ -11,7 +11,8 @@
 // (null is the right answer, anything else is an invention); "?" = in the photo but illegible;
 // empty = not scored. One sub-directory (or one image) per tyre, as for rodi-grade l2.
 //
-// run caches the raw worker response per tyre in <out>/raw/<files>.json (+ .wall = seconds);
+// run caches the raw worker response per tyre in <out>/raw/<dir>_<file>[+<dir>_<file>...].json
+// (+ .wall = seconds; see CacheKey);
 // delete raw/ after changing worker variants. It writes one rodi.tyre.v1 per tyre (the offline
 // OCR path, exactly what rodi-grade l2 returns with no VLM configured), report.json, and prints
 // the report plus the ablation table. The VLM path is measured with `score` on rodi-grade
@@ -120,13 +121,18 @@ func main() {
 
 var reKey = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
-// CacheKey names a worker response by the sorted upload file names.
+// CacheKey names a worker response by the sorted upload file names, each prefixed with its
+// parent directory: with one sub-directory per tyre the file names repeat ("size.jpg",
+// "dot.jpg"), and a name-only key served every tyre the first tyre's response.
 func CacheKey(images []media.Image) string {
 	var names []string
 	for _, im := range images {
 		n := im.Name
 		if n == "" {
 			n = filepath.Base(im.Path)
+		}
+		if im.Path != "" {
+			n = filepath.Base(filepath.Dir(im.Path)) + "/" + n
 		}
 		names = append(names, n)
 	}
@@ -140,7 +146,9 @@ type cachedOCR struct {
 	wall map[string]float64 // key -> seconds (worker wall time incl. upload)
 }
 
-// key is CacheKey plus the backend when it is not our worker (old caches stay valid).
+// key is CacheKey plus the backend when it is not our worker. Caches written before CacheKey
+// took the tyre directory (name-only keys, where every tyre got the first tyre's response) no
+// longer match and are re-read from the worker: delete those raw/ files.
 func (c *cachedOCR) key(images []media.Image) string {
 	k := CacheKey(images)
 	if b := c.live.Backend(infer.CapOCR); b != "worker" {
@@ -204,7 +212,9 @@ func ablations() []ablation {
 		}, nil},
 		{"no tiles", func(l infer.OCRLine) bool { return !strings.Contains(l.Variant, "#t") }, nil},
 		{"no +row joins", func(l infer.OCRLine) bool { return !strings.HasSuffix(l.Variant, "+row") }, nil},
-		{"0 deg only", func(l infer.OCRLine) bool { return isUnwrap(l) || strings.Contains(l.Variant, "@0") }, nil},
+		// a no-op on the worker's default (0° only) output. On a cache made with RODI_OCR_ROTATIONS=-4,0,4 it
+		// simulates the 0° default, whose full-frame groups the vote weights x3 (tyrecode.rotationWeight)
+		{"0 deg only (no-op unless RODI_OCR_ROTATIONS adds angles)", func(l infer.OCRLine) bool { return isUnwrap(l) || strings.Contains(l.Variant, "@0") }, nil},
 		{"no emboss", func(l infer.OCRLine) bool { return !strings.HasPrefix(l.Variant, "emboss@") }, nil},
 		{"no unwrap:inv", func(l infer.OCRLine) bool { return !strings.HasPrefix(l.Variant, "unwrap:inv") }, nil},
 	}

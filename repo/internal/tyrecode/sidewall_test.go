@@ -112,7 +112,7 @@ func TestVoteOCRCloseUps(t *testing.T) {
 		L("DOTT8H7", 0.9, "flat@0#t0", "dot.jpg"),
 		L("8HAK3417", 0.9, "flat@0#t2", "dot.jpg"),
 		L("8HAK 3417", 0.9, "inv@0#t2", "dot.jpg"),
-		L("2023", 0.9, "flat@0", "size.jpg"), // bare 4 digits elsewhere: half weight
+		L("2023", 0.9, "flat@0#t1", "size.jpg"), // bare 4 digits elsewhere: half weight (a tile: a full-frame 0° kind would weigh 3, see vote_equiv)
 	}, l2ref, DefaultVoteOptions())
 	if keyOf(v.DOT) != "3417" {
 		t.Errorf("tile DOT vote: %+v", v.DOT)
@@ -124,8 +124,8 @@ func TestVoteOCRCloseUps(t *testing.T) {
 		t.Errorf("empty vote: %+v", res)
 	}
 
-	// one weak view: value kept, amber
-	res = ResultFromVote(ctx, "t3", VoteOCR([]infer.OCRLine{L("195/65 R15", 0.6, "flat@0", "a.jpg")}, l2ref, DefaultVoteOptions()), NewDecoder(), l2ref)
+	// one weak view (a tile: a full-frame 0° kind stands for 3 angles): value kept, amber
+	res = ResultFromVote(ctx, "t3", VoteOCR([]infer.OCRLine{L("195/65 R15", 0.6, "flat@0#t1", "a.jpg")}, l2ref, DefaultVoteOptions()), NewDecoder(), l2ref)
 	if !res.OK || res.WidthMM == nil || !slices.Contains(res.Warnings, "LOW_CONFIDENCE_SIZE") {
 		t.Errorf("weak vote should be amber: %+v", res.Warnings)
 	}
@@ -164,13 +164,38 @@ func TestVoteOCRUnwrapJoinsAndGroups(t *testing.T) {
 	}
 }
 
+func TestVoteOCRRotationWeight(t *testing.T) {
+	// the full equivalence with the old 3-angle pipeline is TestVoteEquivGolden (vote_equiv_test.go)
+	for v, want := range map[string]float64{"flat@0": 0, "inv@-4": -4, "gray@4+row": 4, "tophat@0+row": 0} {
+		if a, ok := directAngle(v); !ok || a != want {
+			t.Errorf("directAngle(%q) = %v %v", v, a, ok)
+		}
+	}
+	for _, v := range []string{"flat@0#t1", "inv@0#t2+row", "unwrap:flat:out", "hack26:flat@0", "plate@0", "flat"} {
+		if _, ok := directAngle(v); ok {
+			t.Errorf("%q is not a full-frame direct variant", v)
+		}
+	}
+	// 0°-only response: a full-frame 0° group stands for legacyRotations groups, nothing else does
+	w := rotationWeight([]infer.OCRLine{L("x", 1, "flat@0", "a.jpg"), L("x", 1, "inv@0#t1", "a.jpg")})
+	if w("a.jpg|flat@0") != legacyRotations || w("a.jpg|inv@0#t1") != 1 || w("a.jpg|unwrap:flat:out") != 1 {
+		t.Errorf("0°-only weights %d %d %d", w("a.jpg|flat@0"), w("a.jpg|inv@0#t1"), w("a.jpg|unwrap:flat:out"))
+	}
+	// one rotated line anywhere (opt-in RODI_OCR_ROTATIONS): every group counts 1, as before
+	w = rotationWeight([]infer.OCRLine{L("x", 1, "flat@0", "a.jpg"), L("y", 1, "gray@4+row", "b.jpg")})
+	if w("a.jpg|flat@0") != 1 {
+		t.Errorf("3-angle response: flat@0 weighs %d", w("a.jpg|flat@0"))
+	}
+}
+
 func TestVoteOCRConfidenceFloorAndRepairs(t *testing.T) {
 	// a lone weak read among disagreeing ones stays below MinConf and is not emitted
+	// (tiles, one view each: four full-frame 0° kinds would stand for 3 views each)
 	lines := []infer.OCRLine{
-		L("205/55R16", 0.3, "flat@0", "a.jpg"),
-		L("215/55R16", 0.3, "inv@0", "a.jpg"),
-		L("225/55R16", 0.3, "gray@0", "a.jpg"),
-		L("235/55R16", 0.3, "tophat@0", "a.jpg"),
+		L("205/55R16", 0.3, "flat@0#t0", "a.jpg"),
+		L("215/55R16", 0.3, "inv@0#t0", "a.jpg"),
+		L("225/55R16", 0.3, "flat@0#t1", "a.jpg"),
+		L("235/55R16", 0.3, "inv@0#t1", "a.jpg"),
 	}
 	v := VoteOCR(lines, l2ref, DefaultVoteOptions())
 	if v.Size != nil || len(v.Dropped) != 1 {

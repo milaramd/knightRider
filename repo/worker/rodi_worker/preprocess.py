@@ -7,7 +7,7 @@ Three parts, one module:
 
 2. Close-up ensemble (option A, the primary path for our own capture protocol):
        gray -> downscale (long side <= MAX_SIDE) -> flatten (divide by Gaussian blur, sigma ~25)
-            -> CLAHE -> {gray, flat, emboss, inv, tophat} x {-4deg, 0deg, +4deg}
+            -> CLAHE -> {gray, flat, emboss, inv, tophat} at 0deg (RODI_OCR_ROTATIONS=-4,0,4: x3 angles)
             + 3 overlapping half-width tiles of flat@0 / inv@0 on wide images (curved long lines)
    Why each variant exists:
        flat    illumination-flattened + CLAHE: raking light gives a bright edge and a shadow per
@@ -65,7 +65,10 @@ decode = decode_upright  # option A name
 
 MAX_SIDE = int(os.environ.get("RODI_OCR_MAX_SIDE", "1600"))
 DEFAULT_KINDS = ("gray", "flat", "emboss", "inv", "tophat")  # gray kept: best single variant for size on the synthetic bench
-DEFAULT_ROTATIONS = (-4.0, 0.0, 4.0)
+# 0° only: on 2026-11-29 the ±4° passes doubled sidewall OCR time on CPU (74 s -> 38 s
+# for 2 photos) with identical results on the synthetic bench; RODI_OCR_ROTATIONS=-4,0,4
+# restores them.
+DEFAULT_ROTATIONS = (0.0,)
 ALL_KINDS = ("gray", "flat", "emboss", "inv", "tophat")
 
 

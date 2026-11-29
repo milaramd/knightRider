@@ -40,7 +40,7 @@ Code: `repo/internal/infer/hack26.go`, wired in `infer.New` (logs once which URL
 
 | Level | Ours (README, 2026-11-28) | Theirs | Suggestion |
 |---|---|---|---|
-| L2 OCR | RapidOCR 21-view ensemble + wheel unwrap + VLM fallback, 86 % all-fields on synthetic | RapidOCR PP-OCRv5 mobile, up to 6 passes, ONNX | **A/B on real photos** with `rodi-l2bench`. Same engine family, so expect similar results |
+| L2 OCR | RapidOCR 11-view ensemble (21 with `RODI_OCR_ROTATIONS=-4,0,4`) + wheel unwrap + VLM fallback, 86 % all-fields on synthetic | RapidOCR PP-OCRv5 mobile, up to 6 passes, ONNX | **A/B on real photos** with `rodi-l2bench`. Same engine family, so expect similar results |
 | L3 depth | Stick 0.16 mm / coin 0.19 / card 0.29 MAE (synthetic) | mm only from a **cross-section view with an ArUco marker** (DICT_4X4_50). Top-down, neural and TWI give no mm. Their STATUS says not validated on real tyres | **Keep ours.** Their protocol needs a different photo than our capture screens ask for |
 | L5 damage | Recall **not measured**: no damage model trained (CarDD licence) | Trained ColCar **YOLO11m-seg ONNX**, CPU | **Take theirs.** Run with `RODI_L5_PROPOSER=yolo RODI_HACK26_CAPS=damage` (or `ocr,damage`) |
 

@@ -2,7 +2,8 @@ package tyrecode
 
 // L2 sidewall reader (review merge of options A, B and C).
 //
-//	photos ─▶ worker /ocr/sidewall: option A's close-up ensemble (21 views per photo) and, when a
+//	photos ─▶ worker /ocr/sidewall: option A's close-up ensemble (5 contrast kinds at 0°
+//	          + 6 tiles = 11 views per photo; ±4° opt-in, see sidewall_vote.go) and, when a
 //	          wheel/rim ellipse is found, option B's polar unwrap of the sidewall annulus
 //	        ─▶ VoteOCR (sidewall_vote.go): every line + joins ─▶ L1 Parser.Score / Candidates
 //	           ─▶ field-wise vote (size, load_speed, dot) with per-field confidence

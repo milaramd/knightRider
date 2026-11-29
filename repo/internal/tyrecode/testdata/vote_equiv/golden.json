@@ -1,0 +1,2884 @@
+{
+  "baseline": "7d6cb51 (origin/main before PR #28)",
+  "cases": {
+    "closeups_two_photos": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.742,
+        "weight": 4.667,
+        "total": 6.287,
+        "support": 6,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 8.103,
+        "total": 8.103,
+        "support": 12,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 1,
+        "weight": 2.993,
+        "total": 2.993,
+        "support": 6,
+        "from_text": "3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55 R16 91V",
+          "score": 0.824,
+          "variant": "flat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/55R16 91V",
+          "score": 0.732,
+          "variant": "inv@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/56 R16 91V",
+          "score": 0.605,
+          "variant": "emboss@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/65 R16 9IV",
+          "score": 0.54,
+          "variant": "tophat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "3423",
+          "score": 0.513,
+          "variant": "flat@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "flat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 3423",
+          "score": 0.27,
+          "variant": "flat@*",
+          "image": "dot.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55 R16 91V | 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [],
+        "confidence": 0.845,
+        "fields_confidence": {
+          "dot": 1,
+          "load_speed": 1,
+          "size": 0.742
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.845,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.845,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55 R16 91V",
+            "score": 0.824,
+            "variant": "flat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.732,
+            "variant": "inv@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/56 R16 91V",
+            "score": 0.605,
+            "variant": "emboss@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/65 R16 9IV",
+            "score": 0.54,
+            "variant": "tophat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "3423",
+            "score": 0.513,
+            "variant": "flat@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "flat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 3423",
+            "score": 0.27,
+            "variant": "flat@*",
+            "image": "dot.jpg"
+          }
+        ]
+      }
+    },
+    "flag_from_a_tile_and_a_kind": {
+      "size": {
+        "value": "225/45ZR17",
+        "confidence": 1,
+        "weight": 3.294,
+        "total": 3.294,
+        "support": 4,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "94W",
+        "confidence": 1,
+        "weight": 3.294,
+        "total": 3.294,
+        "support": 4,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [
+        "XL"
+      ],
+      "composed": "225/45ZR17 94W XL",
+      "dropped": [],
+      "top": [
+        {
+          "text": "225/45 ZR17 94W XL",
+          "score": 0.824,
+          "variant": "flat@*#t1",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "225/45 ZR17 94W XL",
+        "normalized": "225/45 ZR17 94W XL",
+        "tyre_class": null,
+        "width_mm": 225,
+        "aspect_pct": 45,
+        "construction": "R",
+        "zr": true,
+        "rim_in": 17,
+        "load_index": 94,
+        "load_index_dual": null,
+        "load_kg": 670,
+        "load_kg_dual": null,
+        "speed_symbol": "W",
+        "speed_kmh": 270,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [
+          "XL"
+        ],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.8,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.8,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.8,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "225/45 ZR17 94W XL",
+            "score": 0.824,
+            "variant": "flat@*#t1",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "flag_from_two_tiles": {
+      "size": {
+        "value": "225/45ZR17",
+        "confidence": 0.667,
+        "weight": 1.647,
+        "total": 1.647,
+        "support": 2,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "94W",
+        "confidence": 0.667,
+        "weight": 1.647,
+        "total": 1.647,
+        "support": 2,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [
+        "XL"
+      ],
+      "composed": "225/45ZR17 94W XL",
+      "dropped": [],
+      "top": [
+        {
+          "text": "225/45 ZR17 94W XL",
+          "score": 0.824,
+          "variant": "flat@*#t1",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "225/45 ZR17 94W XL",
+        "normalized": "225/45 ZR17 94W XL",
+        "tyre_class": null,
+        "width_mm": 225,
+        "aspect_pct": 45,
+        "construction": "R",
+        "zr": true,
+        "rim_in": 17,
+        "load_index": 94,
+        "load_index_dual": null,
+        "load_kg": 670,
+        "load_kg_dual": null,
+        "speed_symbol": "W",
+        "speed_kmh": 270,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [
+          "XL"
+        ],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.534,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0.667,
+          "size": 0.667
+        },
+        "candidates": [
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.534,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.534,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "225/45 ZR17 94W XL",
+            "score": 0.824,
+            "variant": "flat@*#t1",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "four_way_split_weak": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.25,
+        "weight": 0.675,
+        "total": 2.7,
+        "support": 3,
+        "from_text": "205/55R16",
+        "repaired": false
+      },
+      "load_speed": null,
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16",
+          "score": 0.225,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "215/55R16",
+          "score": 0.225,
+          "variant": "inv@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "225/55R16",
+          "score": 0.225,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "235/55R16",
+          "score": 0.225,
+          "variant": "tophat@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16",
+        "normalized": "205/55 R16",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "LOAD_SPEED_UNREAD",
+          "LOW_CONFIDENCE_SIZE",
+          "NO_DOT"
+        ],
+        "confidence": 0.15,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0,
+          "size": 0.25
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.15,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.15,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.225,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "215/55R16",
+            "score": 0.225,
+            "variant": "inv@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "225/55R16",
+            "score": 0.225,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "235/55R16",
+            "score": 0.225,
+            "variant": "tophat@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "nothing_readable": {
+      "size": null,
+      "load_speed": null,
+      "dot": null,
+      "flags": [],
+      "composed": "",
+      "dropped": [],
+      "top": null,
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": false,
+        "error": "no field read from the sidewall; enter it manually",
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": null,
+        "normalized": null,
+        "tyre_class": null,
+        "width_mm": null,
+        "aspect_pct": null,
+        "construction": null,
+        "zr": false,
+        "rim_in": null,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "LOAD_SPEED_UNREAD",
+          "NO_DOT",
+          "SIZE_UNREAD"
+        ],
+        "confidence": 0,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0,
+          "size": 0
+        },
+        "candidates": [
+          {
+            "text": "size=-|ls=-|dot=-",
+            "score": 0,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=-|ls=-|dot=-",
+            "score": 0,
+            "variant": "stage:ocr_vote"
+          }
+        ]
+      }
+    },
+    "optin_angles_disagree": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.809,
+        "weight": 2.705,
+        "total": 3.345,
+        "support": 4,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 3.294,
+        "total": 3.294,
+        "support": 5,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 0.333,
+        "weight": 0.513,
+        "total": 0.513,
+        "support": 1,
+        "from_text": "3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16 91V",
+          "score": 0.641,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16",
+          "score": 0.6,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55 R16 91V XL",
+          "score": 0.549,
+          "variant": "flat@*+row",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16 91V XL",
+          "score": 0.549,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "3423",
+          "score": 0.513,
+          "variant": "tophat@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V XL",
+          "score": 0.381,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_DOT"
+        ],
+        "confidence": 0.752,
+        "fields_confidence": {
+          "dot": 0.333,
+          "load_speed": 1,
+          "size": 0.809
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.752,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.752,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16 91V",
+            "score": 0.641,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.6,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55 R16 91V XL",
+            "score": 0.549,
+            "variant": "flat@*+row",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16 91V XL",
+            "score": 0.549,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "3423",
+            "score": 0.513,
+            "variant": "tophat@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V XL",
+            "score": 0.381,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "optin_closeups_mixed_angles": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.495,
+        "weight": 1.556,
+        "total": 2.096,
+        "support": 2,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 2.701,
+        "total": 2.701,
+        "support": 4,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 0.667,
+        "weight": 0.998,
+        "total": 0.998,
+        "support": 2,
+        "from_text": "3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55 R16 91V",
+          "score": 0.824,
+          "variant": "flat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/55R16 91V",
+          "score": 0.732,
+          "variant": "inv@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/56 R16 91V",
+          "score": 0.605,
+          "variant": "emboss@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "205/65 R16 9IV",
+          "score": 0.54,
+          "variant": "tophat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "3423",
+          "score": 0.513,
+          "variant": "flat@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "flat@*+row",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 3423",
+          "score": 0.27,
+          "variant": "flat@*",
+          "image": "dot.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55 R16 91V | 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_SIZE"
+        ],
+        "confidence": 0.63,
+        "fields_confidence": {
+          "dot": 0.667,
+          "load_speed": 1,
+          "size": 0.495
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.63,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.63,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55 R16 91V",
+            "score": 0.824,
+            "variant": "flat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.732,
+            "variant": "inv@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/56 R16 91V",
+            "score": 0.605,
+            "variant": "emboss@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "205/65 R16 9IV",
+            "score": 0.54,
+            "variant": "tophat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "3423",
+            "score": 0.513,
+            "variant": "flat@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "flat@*+row",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 3423",
+            "score": 0.27,
+            "variant": "flat@*",
+            "image": "dot.jpg"
+          }
+        ]
+      }
+    },
+    "optin_kind_without_rotated_reads": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.746,
+        "weight": 2.425,
+        "total": 3.248,
+        "support": 3,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 3.248,
+        "total": 3.248,
+        "support": 4,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 0.333,
+        "weight": 0.48,
+        "total": 0.48,
+        "support": 1,
+        "from_text": "DOT 3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16 91V XL",
+          "score": 0.824,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "DOT 3423",
+          "score": 0.48,
+          "variant": "inv@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | DOT 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_DOT"
+        ],
+        "confidence": 0.714,
+        "fields_confidence": {
+          "dot": 0.333,
+          "load_speed": 1,
+          "size": 0.746
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.714,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.714,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16 91V XL",
+            "score": 0.824,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "DOT 3423",
+            "score": 0.48,
+            "variant": "inv@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "review1_tiles_outvote_one_kind": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.6,
+        "weight": 2.471,
+        "total": 4.118,
+        "support": 3,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 4.118,
+        "total": 4.118,
+        "support": 5,
+        "from_text": "205/65R16 91V",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16 91V",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16 91V",
+          "score": 0.824,
+          "variant": "flat@*#t1",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "flat@*#t1",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | 205/65R16 91V",
+        "normalized": "205/55 R16 91V",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.56,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 0.6
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.56,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.56,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16 91V",
+            "score": 0.824,
+            "variant": "flat@*#t1",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "flat@*#t1",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "review2_one_kind_right_three_wrong": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.273,
+        "weight": 2.025,
+        "total": 7.425,
+        "support": 3,
+        "from_text": "205/55R16",
+        "repaired": false
+      },
+      "load_speed": null,
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16",
+          "score": 0.675,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16",
+          "score": 0.6,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "215/55R16",
+          "score": 0.6,
+          "variant": "inv@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "225/55R16",
+          "score": 0.6,
+          "variant": "tophat@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16",
+        "normalized": "205/55 R16",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "LOAD_SPEED_UNREAD",
+          "LOW_CONFIDENCE_SIZE",
+          "NO_DOT"
+        ],
+        "confidence": 0.164,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0,
+          "size": 0.273
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.164,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.164,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.675,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16",
+            "score": 0.6,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "215/55R16",
+            "score": 0.6,
+            "variant": "inv@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "225/55R16",
+            "score": 0.6,
+            "variant": "tophat@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "review3_one_kind_reads_everything": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 1,
+        "weight": 2.471,
+        "total": 2.471,
+        "support": 3,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 2.471,
+        "total": 2.471,
+        "support": 3,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 1,
+        "weight": 1.62,
+        "total": 1.62,
+        "support": 3,
+        "from_text": "DOT 4B2X 3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 4B2X 3423",
+          "score": 0.54,
+          "variant": "gray@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "gray@*",
+          "image": "size.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | DOT 4B2X 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [],
+        "confidence": 1,
+        "fields_confidence": {
+          "dot": 1,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 1,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 1,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 4B2X 3423",
+            "score": 0.54,
+            "variant": "gray@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "gray@*",
+            "image": "size.jpg"
+          }
+        ]
+      }
+    },
+    "review4_flags_one_kind": {
+      "size": {
+        "value": "225/45ZR17",
+        "confidence": 1,
+        "weight": 7,
+        "total": 7,
+        "support": 9,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "94W",
+        "confidence": 1,
+        "weight": 7,
+        "total": 7,
+        "support": 9,
+        "from_text": "225/45 ZR17 94W XL",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [
+        "M+S",
+        "XL"
+      ],
+      "composed": "225/45ZR17 94W M+S XL",
+      "dropped": [],
+      "top": [
+        {
+          "text": "225/45 ZR17 94W XL",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "225/45 ZR17 94W",
+          "score": 0.778,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "225/45ZR17 94W M+S",
+          "score": 0.732,
+          "variant": "inv@*+row",
+          "image": "a.jpg"
+        },
+        {
+          "text": "94W",
+          "score": 0.27,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "225/45 ZR17 94W XL",
+        "normalized": "225/45 ZR17 94W M+S XL",
+        "tyre_class": null,
+        "width_mm": 225,
+        "aspect_pct": 45,
+        "construction": "R",
+        "zr": true,
+        "rim_in": 17,
+        "load_index": 94,
+        "load_index_dual": null,
+        "load_kg": 670,
+        "load_kg_dual": null,
+        "speed_symbol": "W",
+        "speed_kmh": 270,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [
+          "M+S",
+          "XL"
+        ],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.8,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.8,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=225/45ZR17|ls=94W|dot=-",
+            "score": 0.8,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "225/45 ZR17 94W XL",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "225/45 ZR17 94W",
+            "score": 0.778,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "225/45ZR17 94W M+S",
+            "score": 0.732,
+            "variant": "inv@*+row",
+            "image": "a.jpg"
+          },
+          {
+            "text": "94W",
+            "score": 0.27,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "round1_one_right_two_wrong": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.36,
+        "weight": 2.025,
+        "total": 5.625,
+        "support": 3,
+        "from_text": "205/55R16",
+        "repaired": false
+      },
+      "load_speed": null,
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16",
+          "score": 0.675,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16",
+          "score": 0.6,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "215/55R16",
+          "score": 0.6,
+          "variant": "inv@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16",
+        "normalized": "205/55 R16",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "LOAD_SPEED_UNREAD",
+          "LOW_CONFIDENCE_SIZE",
+          "NO_DOT"
+        ],
+        "confidence": 0.216,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0,
+          "size": 0.36
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.216,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=-|dot=-",
+            "score": 0.216,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.675,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16",
+            "score": 0.6,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "215/55R16",
+            "score": 0.6,
+            "variant": "inv@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "round1_three_kinds_agree": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 1,
+        "weight": 7.412,
+        "total": 7.412,
+        "support": 9,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 7.412,
+        "total": 7.412,
+        "support": 9,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16 91V",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.286,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V",
+        "normalized": "205/55 R16 91V",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.8,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.8,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.8,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.286,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "service_tail_garbled_rim": {
+      "size": {
+        "value": "175/40R20",
+        "confidence": 1,
+        "weight": 2.025,
+        "total": 2.025,
+        "support": 3,
+        "from_text": "175/40R20",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "98T",
+        "confidence": 1,
+        "weight": 1.048,
+        "total": 1.048,
+        "support": 4,
+        "from_text": "98T",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [],
+      "composed": "175/40R20 98T",
+      "dropped": [],
+      "top": [
+        {
+          "text": "175/40R20",
+          "score": 0.675,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "98T",
+          "score": 0.286,
+          "variant": "flat@*#t2",
+          "image": "a.jpg"
+        },
+        {
+          "text": "098T",
+          "score": 0.254,
+          "variant": "emboss@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "175/40R20 | 98T",
+        "normalized": "175/40 R20 98T",
+        "tyre_class": null,
+        "width_mm": 175,
+        "aspect_pct": 40,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 20,
+        "load_index": 98,
+        "load_index_dual": null,
+        "load_kg": 750,
+        "load_kg_dual": null,
+        "speed_symbol": "T",
+        "speed_kmh": 190,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.8,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=175/40R20|ls=98T|dot=-",
+            "score": 0.8,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=175/40R20|ls=98T|dot=-",
+            "score": 0.8,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "175/40R20",
+            "score": 0.675,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "98T",
+            "score": 0.286,
+            "variant": "flat@*#t2",
+            "image": "a.jpg"
+          },
+          {
+            "text": "098T",
+            "score": 0.254,
+            "variant": "emboss@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "single_weak_kind": {
+      "size": {
+        "value": "195/65R15",
+        "confidence": 1,
+        "weight": 1.35,
+        "total": 1.35,
+        "support": 3,
+        "from_text": "195/65 R15",
+        "repaired": false
+      },
+      "load_speed": null,
+      "dot": null,
+      "flags": [],
+      "composed": "195/65R15",
+      "dropped": [],
+      "top": [
+        {
+          "text": "195/65 R15",
+          "score": 0.45,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "195/65 R15",
+        "normalized": "195/65 R15",
+        "tyre_class": null,
+        "width_mm": 195,
+        "aspect_pct": 65,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 15,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "LOAD_SPEED_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.6,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 0,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=195/65R15|ls=-|dot=-",
+            "score": 0.6,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=195/65R15|ls=-|dot=-",
+            "score": 0.6,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "195/65 R15",
+            "score": 0.45,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "split_boxes_with_row": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 1,
+        "weight": 4.772,
+        "total": 4.772,
+        "support": 7,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 4.772,
+        "total": 4.772,
+        "support": 7,
+        "from_text": "205/55 R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 1,
+        "weight": 1.454,
+        "total": 1.454,
+        "support": 3,
+        "from_text": "3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55 R16 91V",
+          "score": 0.732,
+          "variant": "gray@*+row",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55 R16",
+          "score": 0.638,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55 R16 9IV",
+          "score": 0.63,
+          "variant": "flat@*+row",
+          "image": "a.jpg"
+        },
+        {
+          "text": "R16 91V",
+          "score": 0.62,
+          "variant": "inv@*#t2",
+          "image": "a.jpg"
+        },
+        {
+          "text": "R16 9IV",
+          "score": 0.532,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.508,
+          "variant": "gray@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "3423",
+          "score": 0.485,
+          "variant": "flat@*",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "DOT EX2N 4C3T 3423",
+          "score": 0.36,
+          "variant": "flat@*+row",
+          "image": "dot.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55 R16 91V | 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [],
+        "confidence": 1,
+        "fields_confidence": {
+          "dot": 1,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 1,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 1,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55 R16 91V",
+            "score": 0.732,
+            "variant": "gray@*+row",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55 R16",
+            "score": 0.638,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55 R16 9IV",
+            "score": 0.63,
+            "variant": "flat@*+row",
+            "image": "a.jpg"
+          },
+          {
+            "text": "R16 91V",
+            "score": 0.62,
+            "variant": "inv@*#t2",
+            "image": "a.jpg"
+          },
+          {
+            "text": "R16 9IV",
+            "score": 0.532,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.508,
+            "variant": "gray@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "3423",
+            "score": 0.485,
+            "variant": "flat@*",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "DOT EX2N 4C3T 3423",
+            "score": 0.36,
+            "variant": "flat@*+row",
+            "image": "dot.jpg"
+          }
+        ]
+      }
+    },
+    "tile_and_kind_tie": {
+      "size": {
+        "value": "215/60R16",
+        "confidence": 0.5,
+        "weight": 2.196,
+        "total": 4.392,
+        "support": 3,
+        "from_text": "215/60R16 95H",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "95H",
+        "confidence": 1,
+        "weight": 4.392,
+        "total": 4.392,
+        "support": 6,
+        "from_text": "215/60R16 95H",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [],
+      "composed": "215/60R16 95H",
+      "dropped": [],
+      "top": [
+        {
+          "text": "215/60R16 95H",
+          "score": 0.732,
+          "variant": "flat@*#t0",
+          "image": "a.jpg"
+        },
+        {
+          "text": "215/65R16 95H",
+          "score": 0.732,
+          "variant": "emboss@*",
+          "image": "a.jpg"
+        },
+        {
+          "text": "95H",
+          "score": 0.254,
+          "variant": "flat@*#t0",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "215/60R16 95H",
+        "normalized": "215/60 R16 95H",
+        "tyre_class": null,
+        "width_mm": 215,
+        "aspect_pct": 60,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 95,
+        "load_index_dual": null,
+        "load_kg": 690,
+        "load_kg_dual": null,
+        "speed_symbol": "H",
+        "speed_kmh": 210,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.5,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 0.5
+        },
+        "candidates": [
+          {
+            "text": "size=215/60R16|ls=95H|dot=-",
+            "score": 0.5,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=215/60R16|ls=95H|dot=-",
+            "score": 0.5,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "215/60R16 95H",
+            "score": 0.732,
+            "variant": "flat@*#t0",
+            "image": "a.jpg"
+          },
+          {
+            "text": "215/65R16 95H",
+            "score": 0.732,
+            "variant": "emboss@*",
+            "image": "a.jpg"
+          },
+          {
+            "text": "95H",
+            "score": 0.254,
+            "variant": "flat@*#t0",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "tiles_and_bare_dot_elsewhere": {
+      "size": null,
+      "load_speed": null,
+      "dot": {
+        "value": "2023",
+        "confidence": 0.74,
+        "weight": 1.539,
+        "total": 2.079,
+        "support": 3,
+        "from_text": "2023",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "DOT 2023",
+      "dropped": [],
+      "top": [
+        {
+          "text": "2023",
+          "score": 0.513,
+          "variant": "flat@*",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 2023",
+          "score": 0.27,
+          "variant": "flat@*",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 3417",
+          "score": 0.27,
+          "variant": "flat@*#t2",
+          "image": "dot.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "2023",
+        "normalized": "DOT 2023",
+        "tyre_class": null,
+        "width_mm": null,
+        "aspect_pct": null,
+        "construction": null,
+        "zr": false,
+        "rim_in": null,
+        "load_index": null,
+        "load_index_dual": null,
+        "load_kg": null,
+        "load_kg_dual": null,
+        "speed_symbol": null,
+        "speed_kmh": null,
+        "speed_open_ended": false,
+        "dot_raw": "2023",
+        "dot_week": 20,
+        "dot_year": 2023,
+        "manufactured_on": "2023-05-15",
+        "age_years": 3,
+        "age_months": 42,
+        "flags": [],
+        "warnings": [
+          "LOAD_SPEED_UNREAD",
+          "SIZE_UNREAD"
+        ],
+        "confidence": 0.148,
+        "fields_confidence": {
+          "dot": 0.74,
+          "load_speed": 0,
+          "size": 0
+        },
+        "candidates": [
+          {
+            "text": "size=-|ls=-|dot=2023",
+            "score": 0.148,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=-|ls=-|dot=2023",
+            "score": 0.148,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "2023",
+            "score": 0.513,
+            "variant": "flat@*",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 2023",
+            "score": 0.27,
+            "variant": "flat@*",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 3417",
+            "score": 0.27,
+            "variant": "flat@*#t2",
+            "image": "dot.jpg"
+          }
+        ]
+      }
+    },
+    "tiles_only": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.333,
+        "weight": 0.732,
+        "total": 0.732,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 0.333,
+        "weight": 0.732,
+        "total": 0.732,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3417",
+        "confidence": 0.667,
+        "weight": 0.54,
+        "total": 0.54,
+        "support": 2,
+        "from_text": "DOT 3417",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3417",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.732,
+          "variant": "flat@*#t1",
+          "image": "size.jpg"
+        },
+        {
+          "text": "DOT 3417",
+          "score": 0.27,
+          "variant": "flat@*#t2",
+          "image": "dot.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.254,
+          "variant": "flat@*#t1",
+          "image": "size.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | DOT 3417",
+        "normalized": "205/55 R16 91V DOT 3417",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3417",
+        "dot_week": 34,
+        "dot_year": 2017,
+        "manufactured_on": "2017-08-21",
+        "age_years": 9,
+        "age_months": 111,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_LOAD_SPEED",
+          "LOW_CONFIDENCE_SIZE"
+        ],
+        "confidence": 0.4,
+        "fields_confidence": {
+          "dot": 0.667,
+          "load_speed": 0.333,
+          "size": 0.333
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3417",
+            "score": 0.4,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3417",
+            "score": 0.4,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.732,
+            "variant": "flat@*#t1",
+            "image": "size.jpg"
+          },
+          {
+            "text": "DOT 3417",
+            "score": 0.27,
+            "variant": "flat@*#t2",
+            "image": "dot.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.254,
+            "variant": "flat@*#t1",
+            "image": "size.jpg"
+          }
+        ]
+      }
+    },
+    "unwrap_alone": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.333,
+        "weight": 1.647,
+        "total": 1.647,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 0.333,
+        "weight": 1.647,
+        "total": 1.647,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 0.333,
+        "weight": 0.8,
+        "total": 0.8,
+        "support": 1,
+        "from_text": "205/55R16 91V DOT AB1C DE2F 3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "unwrap:inv:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16 91V DOT AB1C DE2F 3423",
+          "score": 0.8,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16",
+          "score": 0.712,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V DOT AB1C DE2F 3423",
+          "score": 0.588,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.572,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "DOT AB1C DE2F 3423",
+          "score": 0.48,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | 205/55R16 91V DOT AB1C DE2F 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_DOT",
+          "LOW_CONFIDENCE_LOAD_SPEED",
+          "LOW_CONFIDENCE_SIZE"
+        ],
+        "confidence": 0.333,
+        "fields_confidence": {
+          "dot": 0.333,
+          "load_speed": 0.333,
+          "size": 0.333
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.333,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.333,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "unwrap:inv:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16 91V DOT AB1C DE2F 3423",
+            "score": 0.8,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.712,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V DOT AB1C DE2F 3423",
+            "score": 0.588,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.572,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "DOT AB1C DE2F 3423",
+            "score": 0.48,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "unwrap_plus_one_kind_agree": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 1,
+        "weight": 3.569,
+        "total": 3.569,
+        "support": 4,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 1,
+        "weight": 3.569,
+        "total": 3.569,
+        "support": 4,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": null,
+      "flags": [],
+      "composed": "205/55R16 91V",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "unwrap:inv:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16",
+          "score": 0.712,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.572,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V",
+        "normalized": "205/55 R16 91V",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": null,
+        "dot_week": null,
+        "dot_year": null,
+        "manufactured_on": null,
+        "age_years": null,
+        "age_months": null,
+        "flags": [],
+        "warnings": [
+          "DOT_UNREAD",
+          "NO_DOT"
+        ],
+        "confidence": 0.8,
+        "fields_confidence": {
+          "dot": 0,
+          "load_speed": 1,
+          "size": 1
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.8,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=-",
+            "score": 0.8,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "unwrap:inv:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.712,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.572,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    },
+    "unwrap_plus_one_kind_disagree": {
+      "size": {
+        "value": "205/55R16",
+        "confidence": 0.216,
+        "weight": 1.647,
+        "total": 2.547,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "load_speed": {
+        "value": "91V",
+        "confidence": 0.333,
+        "weight": 1.647,
+        "total": 1.647,
+        "support": 1,
+        "from_text": "205/55R16 91V",
+        "repaired": false
+      },
+      "dot": {
+        "value": "3423",
+        "confidence": 0.333,
+        "weight": 0.8,
+        "total": 0.8,
+        "support": 1,
+        "from_text": "205/55R16 91V DOT AB1C DE2F 3423",
+        "repaired": false
+      },
+      "flags": [],
+      "composed": "205/55R16 91V DOT 3423",
+      "dropped": [],
+      "top": [
+        {
+          "text": "205/55R16 91V",
+          "score": 0.824,
+          "variant": "unwrap:inv:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16 91V DOT AB1C DE2F 3423",
+          "score": 0.8,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/55R16",
+          "score": 0.712,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V DOT AB1C DE2F 3423",
+          "score": 0.588,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "91V",
+          "score": 0.572,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "DOT AB1C DE2F 3423",
+          "score": 0.48,
+          "variant": "unwrap:flat:out",
+          "image": "a.jpg"
+        },
+        {
+          "text": "205/65R16",
+          "score": 0.3,
+          "variant": "flat@*",
+          "image": "a.jpg"
+        }
+      ],
+      "result": {
+        "schema": "rodi.tyre.v1",
+        "level": 2,
+        "element": "t",
+        "ok": true,
+        "elapsed_ms": 0,
+        "source": "ocr",
+        "raw_text": "205/55R16 91V | 205/55R16 91V DOT AB1C DE2F 3423",
+        "normalized": "205/55 R16 91V DOT 3423",
+        "tyre_class": null,
+        "width_mm": 205,
+        "aspect_pct": 55,
+        "construction": "R",
+        "zr": false,
+        "rim_in": 16,
+        "load_index": 91,
+        "load_index_dual": null,
+        "load_kg": 615,
+        "load_kg_dual": null,
+        "speed_symbol": "V",
+        "speed_kmh": 240,
+        "speed_open_ended": false,
+        "dot_raw": "3423",
+        "dot_week": 34,
+        "dot_year": 2023,
+        "manufactured_on": "2023-08-21",
+        "age_years": 3,
+        "age_months": 39,
+        "flags": [],
+        "warnings": [
+          "LOW_CONFIDENCE_DOT",
+          "LOW_CONFIDENCE_LOAD_SPEED",
+          "LOW_CONFIDENCE_SIZE"
+        ],
+        "confidence": 0.263,
+        "fields_confidence": {
+          "dot": 0.333,
+          "load_speed": 0.333,
+          "size": 0.216
+        },
+        "candidates": [
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.263,
+            "variant": "stage:final"
+          },
+          {
+            "text": "size=205/55R16|ls=91V|dot=3423",
+            "score": 0.263,
+            "variant": "stage:ocr_vote"
+          },
+          {
+            "text": "205/55R16 91V",
+            "score": 0.824,
+            "variant": "unwrap:inv:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16 91V DOT AB1C DE2F 3423",
+            "score": 0.8,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/55R16",
+            "score": 0.712,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V DOT AB1C DE2F 3423",
+            "score": 0.588,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "91V",
+            "score": 0.572,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "DOT AB1C DE2F 3423",
+            "score": 0.48,
+            "variant": "unwrap:flat:out",
+            "image": "a.jpg"
+          },
+          {
+            "text": "205/65R16",
+            "score": 0.3,
+            "variant": "flat@*",
+            "image": "a.jpg"
+          }
+        ]
+      }
+    }
+  }
+}

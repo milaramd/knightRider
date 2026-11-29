@@ -18,3 +18,11 @@ func TestCachedOCRKeyedByBackend(t *testing.T) {
 		t.Errorf("keys %q %q", w.key(ims), h.key(ims))
 	}
 }
+
+func TestCacheKeyPerTyreDirectory(t *testing.T) {
+	a := []media.Image{{Path: "/in/syn-1/size.jpg", Name: "size.jpg"}, {Path: "/in/syn-1/dot.jpg", Name: "dot.jpg"}}
+	b := []media.Image{{Path: "/in/syn-2/size.jpg", Name: "size.jpg"}, {Path: "/in/syn-2/dot.jpg", Name: "dot.jpg"}}
+	if CacheKey(a) == CacheKey(b) {
+		t.Fatalf("two tyres share cache key %q", CacheKey(a))
+	}
+}
