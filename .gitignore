@@ -22,3 +22,7 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Claude Code: worktrees and local settings stay local, skills are shared
+.claude/worktrees/
+.claude/settings.local.json
